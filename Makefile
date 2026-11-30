@@ -9,8 +9,9 @@ GIT_HASH  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | grep -q . && echo -dirty || echo "")
 LDFLAGS   := -s -w -X 'main.version=$(VERSION)' -X 'main.gitCommit=$(GIT_HASH)$(GIT_DIRTY)'
 
-# 根 module 是库（组件作为包）；app/ 是嵌套 module（应用），desktop/examples 亦为嵌套 module。
-.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet tidy examples clean
+# 根 module 是库：lib/ 抽离集（未来独立仓库）+ components/ doge 侧可选件 + harness/ 电池；
+# app/ 是嵌套 module（应用），desktop/examples 亦为嵌套 module。
+.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet guard tidy examples clean
 
 build: ## build for the current platform
 	cd app && go build -trimpath -o ../dist/doge -ldflags "$(LDFLAGS)" ./cmd/doge
@@ -50,9 +51,24 @@ test-race: ## full regression with -race (library + app)
 	go test -race ./...
 	cd app && go test -race ./...
 
-vet: ## go vet for the library and app
+vet: guard ## go vet for the library and app (guard first)
 	go vet ./...
 	cd app && go vet ./...
+
+guard: ## 抽离不变量：lib/ 自封闭、loop 外部依赖仅 jsonschema、doge 侧不 import app
+	@echo "==> guard: lib/ 子树自封闭"
+	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./lib/... | \
+		grep -E '^github\.com/Cheivin/doge-agent/(harness|components|internal|app)(/|$$)' || true); \
+	if [ -n "$$bad" ]; then echo "lib/ 越界 import:"; echo "$$bad"; exit 1; fi
+	@echo "==> guard: loop 直接外部依赖仅 jsonschema"
+	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}' ./lib/loop/... | \
+		grep '\.' | grep -v '^github\.com/Cheivin/doge-agent/' | \
+		grep -v '^github\.com/santhosh-tekuri/jsonschema/v6' || true); \
+	if [ -n "$$bad" ]; then echo "loop 意外外部依赖:"; echo "$$bad"; exit 1; fi
+	@echo "==> guard: doge 侧不 import app"
+	@bad=$$(grep -rn --include='*.go' '"github\.com/Cheivin/doge-agent/app' lib harness components || true); \
+	if [ -n "$$bad" ]; then echo "越界 import app:"; echo "$$bad"; exit 1; fi
+	@echo "guard OK"
 
 test-mesh: ## run the mesh test suite (-tags mesh)
 	cd app && go test -tags mesh ./internal/mesh/...
