@@ -20,11 +20,12 @@ make build-darwin       # 交叉编译 darwin/amd64 → dist/doge-darwin-amd64
 ```
 
 - Makefile 会把当前 git commit 写入二进制：`./dist/doge --version` 显示如
-  `0.9.0 (10f8bca)`，工作区有未提交改动时带 `-dirty` 后缀；`go build -o doge ./app/cmd/doge`
+  `0.9.0 (10f8bca)`，工作区有未提交改动时带 `-dirty` 后缀；`cd app && go build -o ../doge ./cmd/doge`
   直接构建则只有版本号。
 - 不带 `-tags mesh` 的构建不含 libp2p 依赖；mesh 相关功能（`doge mesh *`、
   `--mesh`、`mesh_forward` 工具）只有 `make build-mesh` 产物才可用。
-- 本地开发：`go vet ./...`、`go test ./...`；mesh 侧 `go test -tags mesh ./app/internal/mesh/...`
+- 本地开发：根库与 app 两个 module 分别跑 `go vet ./...`、`go test ./...`（`make vet` /
+  `make test` 已覆盖）；mesh 侧 `cd app && go test -tags mesh ./internal/mesh/...`
   （Makefile `test-mesh` 目标）。
 
 ## 2. 启动命令

@@ -1154,7 +1154,7 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 - `privnet_test.go`、`discovery_test.go`（仅 HandlePeerFound 握手，macOS 组播套接字竞态故不做进程内 zeroconf）、
   `crypto_test.go`、`identity_test.go`、`token_test.go`（无 tag）。
 - 双构建：`go build ./...`（无 mesh）与 `go build -tags mesh ./...` 均通过；
-  `go test ./...`（无 mesh）与 `go test -tags mesh ./app/internal/mesh/...` 全绿。
+  `go test ./...`（无 mesh）与 `cd app && go test -tags mesh ./internal/mesh/...` 全绿。
 
 ### 版本线
 
