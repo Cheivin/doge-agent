@@ -41,7 +41,7 @@ key 的云同步；不做多套 profile 切换。
   ——补上"引导完立即用"的最后一环，无需重启。
 - **目录数据**：内置 9 provider + 20 模型（`components/catalog/catalog.go`）；
   `GET /api/models?all=1` / `SessionService.Models(true)` 列全目录；
-  `AvailableModels()`（`loop/ai/models.go:146`，能解析到 key 或本地端点）即"配完立即可用"判定。
+  `AvailableModels()`（`lib/loop/ai/models.go:146`，能解析到 key 或本地端点）即"配完立即可用"判定。
 - **自定义模型**：`POST /api/config/models` 单模型 upsert + 热重载（config.go:259-292）。
 
 ### 2.2 缺失
@@ -56,7 +56,7 @@ key 的云同步；不做多套 profile 切换。
 3. **设置面板只管自定义模型**：`loadSettingsModels` 只展示 models.json 里配过的
    provider（内置未配置的不出现），无密钥区、无默认模型设置。
 4. **无 key 的界面误导**：模型下拉靠兜底追加当前活跃模型（`backend.go:655-665`），
-   看起来"有模型"实则不可用；`MissingAPIKeyError`（`loop/ai/auth.go:70-79`）文案只提
+   看起来"有模型"实则不可用；`MissingAPIKeyError`（`lib/loop/ai/auth.go:70-79`）文案只提
    环境变量与 `--api-key`，不提 auth.json 也不提设置界面（三端共用此文案）。
 5. 小项：provider 的环境变量名表 `defaultEnvKeys` 是私有 map，未导出给前端
    （引导页想显示"也可用 OPENAI_API_KEY 环境变量"需导出）；`--list-models` 列
@@ -135,7 +135,7 @@ auth.json）：
 
 ### 3.4 错误文案指路（三端共用一处修复）
 
-`MissingAPIKeyError`（`loop/ai/auth.go:70-79`）改为（以 openai 为例）：
+`MissingAPIKeyError`（`lib/loop/ai/auth.go:70-79`）改为（以 openai 为例）：
 
 > no API key for provider "openai". 在设置 → 密钥中添加，或设置环境变量
 > OPENAI_API_KEY，或将密钥写入 ~/.doge/agent/auth.json（见 /help）。
@@ -149,10 +149,10 @@ auth.json）：
 |---|---|
 | `app/internal/web/backend.go` | `configOverview` 组装处加 `setup` 节（`hasUsableModel`/`hasDefaultModel`/`ready`） |
 | `app/internal/web/config.go` | `handleConfigOverview` 响应加 `setup`；（可选）加 `GET /api/config/providers`：内置 provider 列表 + baseUrl + 是否需要 key + 环境变量名 |
-| `loop/ai/models.go` 或 `components/catalog/catalog.go` | `RegisterBuiltinProviders` 填 `Provider.EnvKeys`（`defaultEnvKeys` 表搬运），供上项导出 |
+| `lib/loop/ai/models.go` 或 `components/catalog/catalog.go` | `RegisterBuiltinProviders` 填 `Provider.EnvKeys`（`defaultEnvKeys` 表搬运），供上项导出 |
 | `app/desktop/services/config.go` | `Overview` 响应同步 `setup` 节 |
 | `app/desktop/frontend/platform-desktop.js` | shim 接线 `/api/config`、`/api/config/auth`、`/api/config/settings` |
-| `loop/ai/auth.go` | `MissingAPIKeyError` 文案改写（§3.4） |
+| `lib/loop/ai/auth.go` | `MissingAPIKeyError` 文案改写（§3.4） |
 | `app/cmd/doge/main.go` | `--list-models` 改用 `AvailableModels`（标注不可用项或只列可用，名实相符） |
 
 ## 5. 前端改动清单

@@ -28,7 +28,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 
 - 不做服务端闲时队列（doge 无后端，无对应物）；
 - 不安装系统 crontab / launchd（方向相反——crontab 在权限层属 `RiskSystem` 级，见
-  `components/permissions/risk.go`，无人值守默认拒绝）；
+  `lib/permissions/risk.go`，无人值守默认拒绝）；
 - 不做"进程退出后仍能触发"的守护（doge 无通用 daemon；边界见 §3.1"已知边界"）。
 
 ## 2. 现状盘点（调查结论）
@@ -70,7 +70,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 - **fork 家族**：`ForkRemote` / `ForkRemoteTo`（`agent_session.go:1116-1177`）按
   readonly/write/full 物理裁剪工具集（`remoteToolSet` :1187），且源会话在跑也能 fork。
 - **无人值守权限现成**：不装 AskHandler 的会话 `ask` 自动走 `autoDecide` 风险分级
-  （`components/permissions/decider.go` resolveAsk→autoDecide），`SetPermissionAskHandler` 对
+  （`lib/permissions/decider.go` resolveAsk→autoDecide），`SetPermissionAskHandler` 对
   `Kind==remote` 已拒装（`agent_session.go:305-312`），automation 同构即可。
 - **后台 goroutine 模板**：uploads `StartSweep`（`components/uploads/store.go:127-140`，先跑
   一轮 + ticker + ctx.Done 退出），挂载点在 `app.Assemble`（`app.go:174-178`），

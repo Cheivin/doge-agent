@@ -726,8 +726,8 @@ mesh 的从侧要 fork 多个独立会话并发执行任务，主侧也要同时
 
 | 全局状态 | 位置 | 串扰 |
 |---|---|---|
-| `codeCaller` | `components/tools/code.go:25-41` | code 工具 RPC 桥接靠它路由脚本内工具调用回 host。A 跑 code 脚本时若 B 刚激活，脚本内工具调用会被路由到 B 的权限策略/cwd。 |
-| `currentSessionID/File`（`sessionEnv`） | `components/tools/bash.go:100-119` | bash 取 `DOGE_SESSION_ID/FILE` 给子进程。A 跑 bash 时若 B 切会话，A 的 bash 拿到 B 的 session id。 |
+| `codeCaller` | `lib/tools/code.go:25-41` | code 工具 RPC 桥接靠它路由脚本内工具调用回 host。A 跑 code 脚本时若 B 刚激活，脚本内工具调用会被路由到 B 的权限策略/cwd。 |
+| `currentSessionID/File`（`sessionEnv`） | `lib/tools/bash.go:100-119` | bash 取 `DOGE_SESSION_ID/FILE` 给子进程。A 跑 bash 时若 B 切会话，A 的 bash 拿到 B 的 session id。 |
 
 mutex 只保证不崩，语义上是"拿到别人的"。web+TUI 当前没暴露只是因为人不会同时在两边都跑 code 工具。
 
@@ -741,7 +741,7 @@ mutex 只保证不崩，语义上是"拿到别人的"。web+TUI 当前没暴露�
 5. `activateSession` 切会话时更新 ops 的 session 字段（仿 `cwdCell.Set`），不再调全局 setter。
 6. 删除 `SetCodeCaller` / `SetSessionEnv` / 全局变量及其测试调整。
 
-改动集中在 `components/tools/` 约 4 文件 + `agent_session.go` 3 处调用，中低风险。
+改动集中在 `lib/tools/` 约 4 文件 + `agent_session.go` 3 处调用，中低风险。
 
 ### 8.5.2 事件 pub-sub：session 与 UI 的最后一点解耦
 

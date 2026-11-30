@@ -9,7 +9,8 @@ doge：交互式编码 agent CLI（Go 1.26+，macOS/Linux，单二进制零依�
 make build            # 默认构建 → dist/doge（不含 mesh，不引入 libp2p）
 make build-mesh       # mesh 构建 → dist/doge-mesh
 make test             # 根库 + app 的测试
-make vet              # 根库 + app 的 go vet
+make vet              # 根库 + app 的 go vet（先跑 guard）
+make guard            # 抽离不变量：lib/ 自封闭、loop 外部依赖仅 jsonschema、doge 侧不 import app
 make test-race        # 合并前完整回归（根库 + app，-race）
 make tidy             # 根库 + app + desktop + examples 的 go mod tidy
 make examples         # 运行组合示例（外部消费者冒烟，离线）
@@ -26,16 +27,17 @@ cd app/desktop && go vet ./... && go test ./...
 ## 目录地图
 
 仓库分两层：根 module 是**库**（`github.com/Cheivin/doge-agent/…`，供其他项目 import），
-`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh）。库内部按
-「最小 loop → 可选组件 → 电池」三层组织，组件只允许向下依赖，且不得 import `app/`。
+`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh）。根库内部按
+「`lib/` 抽离集 → `components/` doge 侧可选件 → `harness/` 电池」组织，只允许向下依赖，
+且不得 import `app/`。`lib/` 是未来独立底层库的完整内容，由 `make guard` 强制自封闭。
 
 库（根 module）：
 
 ```text
-loop/               最小单元：一个 agent 循环
-  agent/            循环内核：流式 turn、双队列、工具编排、并发控制、hook
-  ai/               内置模型请求层：OpenAI Responses / Chat Completions / Anthropic Messages
-components/         可选组件（按需叠加）
+lib/                抽离集（未来独立底层库的全部内容；不得 import 本仓库其他包）
+  loop/             最小单元：一个 agent 循环
+    agent/          循环内核：流式 turn、双队列、工具编排、并发控制、hook
+    ai/             内置模型请求层：OpenAI Responses / Chat Completions / Anthropic Messages
   tools/            内置工具（read / write / edit / bash / grep / code PTC）
   permissions/      权限层（策略、风险分级、通配匹配）
   mcp/              MCP 接入：代理工具、directTools 提升、磁盘缓存
@@ -43,12 +45,14 @@ components/         可选组件（按需叠加）
   prompts/          系统提示词组装、全局/项目上下文、模板
   session/          append-only JSONL 会话存储、分支、管理器
   compaction/       压缩阈值/切点/摘要提示词（纯函数）
-  models/           凭据存储、自定义模型、模型运行时
-  catalog/          内置厂商与模型目录（纯数据）
-  uploads/          上传暂存区
+  models/           凭据存储、自定义模型、模型运行时（内置目录经 UseBuiltin 注入）
+  logging/          日志默认值（nil → 丢弃），库与电池共用
+  internal/pattern/ 零依赖 glob 匹配（permissions / mcp 共用）
+components/         doge 侧可选件（不随库抽离）
+  catalog/          内置厂商与模型目录（纯数据，doge 的取舍）
+  uploads/          上传暂存区（Web/mesh）
 harness/            会话层（电池）：装配会话、压缩、技能、提示词、模型与内置工具
   automation/       定时任务（可选的 harness 扩展）
-internal/           包级共享、零外部依赖：logging / pattern
 ```
 
 应用（`app/`，嵌套 module）：
@@ -69,13 +73,14 @@ internal/           包级共享、零外部依赖：logging / pattern
 
 ## 硬性约定
 
-- **组件依赖**：根 module 内组件只允许向下依赖（见设计文档的 DAG）；`app/` 是嵌套
-  module，通过 `replace` 消费根库；desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
+- **组件依赖**：根 module 内只允许向下依赖（见设计文档的 DAG）；`lib/` 子树自封闭
+  （`make guard` 强制，抽离不变量）；`app/` 是嵌套 module，通过 `replace` 消费根库；
+  desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
 - **注入而非全局**：组件日志走 stdlib `slog`（默认丢弃，宿主注入 `*slog.Logger`）；
-  模型请求默认走内置 `loop/ai`（`AgentOptions.Models` 配置凭据/HTTP 等），
+  模型请求默认走内置 `lib/loop/ai`（`AgentOptions.Models` 配置凭据/HTTP 等），
   `agent.StreamFn` 可整体接管；doge 自己的文件日志在 `app/internal/logx`，不进入库。
-- **两层结构**：库里的包（`loop/*` / `components/*` / `harness` / `harness/automation`）
-  不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
+- **两层结构**：库里的包（`lib/*` / `components/*` / `harness` / `harness/automation`）
+  不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review（`make guard` 兜底）。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走
   stub/real 文件对（参考 `app/internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。
 - **改用法/配置必须同步 `app/internal/guide/guide.md`**：它 go:embed 进二进制，是 agent 回答
