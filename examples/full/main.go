@@ -10,11 +10,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/models"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func main() {

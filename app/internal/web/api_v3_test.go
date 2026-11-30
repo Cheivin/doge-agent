@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/models"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // cwdBackend 覆盖 Status().Cwd 的 fakeBackend 包装（项目级技能目录测试用）

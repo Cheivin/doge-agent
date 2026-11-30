@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func decodeEvent(t *testing.T, ev agent.AgentEvent) map[string]any {

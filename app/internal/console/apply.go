@@ -11,13 +11,13 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/mcp"
-	"github.com/Cheivin/doge-agent/permissions"
-	"github.com/Cheivin/doge-agent/skills"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/mcp"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/components/skills"
+	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // applyMu place/apply 写盘段的全局锁：并发 confirm 会互相覆盖 .bak 与目标

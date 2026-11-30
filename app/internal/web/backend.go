@@ -9,12 +9,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/permissions"
-	"github.com/Cheivin/doge-agent/session"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // errSessionReadOnly is returned by write operations on a session the window

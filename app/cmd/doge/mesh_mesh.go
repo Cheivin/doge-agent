@@ -14,13 +14,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/mesh/libp2p"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // runMeshCommand handles `doge mesh ...` in the mesh build.

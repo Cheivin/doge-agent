@@ -4,16 +4,17 @@
 
 | 目录 | 组合 | 说明 |
 |---|---|---|
-| `loop-only` | **最小单元**：`agent` + `ai` | 自己的网关（StreamFn）+ 注入的 slog logger + 一个自定义工具；不依赖任何存储/权限/技能 |
-| `loop-mcp` | + `mcp` | MCP manager 产出的工具挂到 Agent（无 server 时为空） |
-| `loop-skills` | + `skills` + `prompts` | 加载 SKILL.md、挂 skill 工具、组装带技能块的提示词 |
-| `full` | + `harness` + `models` + `session` | 电池层：会话持久化 + 工具 + 权限 + 提示词（本地 mock LLM） |
+| `loop-only` | **最小单元**：`loop/agent` + `loop/ai` | 自己的网关（StreamFn）+ 注入的 slog logger + 一个自定义工具；不依赖任何存储/权限/技能 |
+| `loop-builtin` | `loop/agent` + 内置 `loop/ai` | 不注入 StreamFn：loop 默认走内置请求层，`AgentOptions.Models` 配置凭据/HTTP，真 HTTP 打到本地 mock 服务 |
+| `loop-mcp` | + `components/mcp` | MCP manager 产出的工具挂到 Agent（无 server 时为空） |
+| `loop-skills` | + `components/skills` + `components/prompts` | 加载 SKILL.md、挂 skill 工具、组装带技能块的提示词 |
+| `full` | + `harness` + `components/models` + `components/session` | 电池层：会话持久化 + 工具 + 权限 + 提示词（本地 mock LLM） |
 
 运行（无需网络、不写用户目录）：
 
 ```bash
-cd examples && go run ./loop-only && go run ./loop-mcp && go run ./loop-skills && go run ./full
+cd examples && go run ./loop-only && go run ./loop-builtin && go run ./loop-mcp && go run ./loop-skills && go run ./full
 ```
 
-`examples/` 是独立 Go module，通过 `replace ../<组件>` 消费本地二方库；将来组件迁到各自
-仓库后，把 replace 换成真实版本即可。
+`examples/` 是独立 Go module，通过 `replace github.com/Cheivin/doge-agent => ../` 消费本地库；
+将来库发布版本后，把 replace 换成真实版本即可。

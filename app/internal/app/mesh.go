@@ -12,12 +12,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/skills"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/skills"
+	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func skillNames(skills []skills.Skill) []string {

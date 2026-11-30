@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/models"
-	"github.com/Cheivin/doge-agent/session"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/components/skills"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func testSkillDir(t *testing.T) (string, []skills.Skill) {

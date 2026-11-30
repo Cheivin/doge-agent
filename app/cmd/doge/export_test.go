@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func TestExportToHTML(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // CostPolicy adjusts a model's base cost for display: a currency conversion

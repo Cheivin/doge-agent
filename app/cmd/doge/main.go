@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
-	"github.com/Cheivin/doge-agent/models"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // version 和 gitCommit 由 Makefile 在构建时通过 -ldflags 注入

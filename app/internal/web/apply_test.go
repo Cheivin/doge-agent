@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // applyServer 带上传暂存区 + 固定 agentDir 的测试环境

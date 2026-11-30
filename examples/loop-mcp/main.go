@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/components/mcp"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
-	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func main() {

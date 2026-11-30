@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // ExportToHTML renders a session transcript as a standalone HTML file,

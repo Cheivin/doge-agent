@@ -7,7 +7,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/components/skills"
 )
 
 // skillEnv 建临时 agentDir + 项目 cwd，各放一个技能

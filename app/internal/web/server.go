@@ -17,13 +17,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/components/mcp"
+	"github.com/Cheivin/doge-agent/components/uploads"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/mcp"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // Version Web 控制台报告的构建版本，main.go 注入

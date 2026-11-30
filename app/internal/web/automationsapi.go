@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/harness/automation"
 )
 
 // handleAutomationsList 面板数据：全部任务卡片（含最近一次 run）。

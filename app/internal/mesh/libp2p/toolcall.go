@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // directToolTimeout bounds one direct tool call end to end; the tools that

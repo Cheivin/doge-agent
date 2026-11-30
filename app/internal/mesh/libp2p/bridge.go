@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // Defaults for the master side (overridable in tests).

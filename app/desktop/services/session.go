@@ -4,11 +4,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/web"
+	"github.com/Cheivin/doge-agent/components/permissions"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // tailMessages 转录首屏返回的尾部消息条数，更早的经 MessagesBefore 分片

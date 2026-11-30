@@ -64,7 +64,7 @@ tidy: ## go mod tidy for every module
 	cd examples && go mod tidy
 
 examples: ## run the composition examples (offline, public API only)
-	cd examples && go run ./loop-only && go run ./loop-mcp && go run ./loop-skills && go run ./full
+	cd examples && go run ./loop-only && go run ./loop-builtin && go run ./loop-mcp && go run ./loop-skills && go run ./full
 
 clean:
 	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64

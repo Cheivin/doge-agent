@@ -3,7 +3,7 @@ package harness
 import (
 	"testing"
 
-	"github.com/Cheivin/doge-agent/agent"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // 会话级 MCP 启停：SetMcpEnabled 只记意图（pending），ReloadConfig 才真正

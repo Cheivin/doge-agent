@@ -11,8 +11,8 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/web"
+	"github.com/Cheivin/doge-agent/components/uploads"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/uploads"
 )
 
 type (

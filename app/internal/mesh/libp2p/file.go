@@ -17,7 +17,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // /doge/file/0.1：mesh 节点间文件传输。独立 stream（复用长度前缀 frame 写

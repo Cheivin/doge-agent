@@ -8,10 +8,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/tools"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/tools"
+	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // MeshFileTool builds the mesh_file agent tool: send staged/local files to a

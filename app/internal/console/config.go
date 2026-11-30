@@ -8,12 +8,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/catalog"
-	"github.com/Cheivin/doge-agent/models"
+	"github.com/Cheivin/doge-agent/components/catalog"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // ConfigDeps 配置操作的会话上下文：cwd 决定项目层 settings 文件位置；

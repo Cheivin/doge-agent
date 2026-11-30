@@ -9,7 +9,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/components/session"
 )
 
 // readModelsFile 读测试目录的 models.json 原文

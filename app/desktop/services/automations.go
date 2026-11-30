@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/harness/automation"
 )
 
 type (

@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // sessionTailMessages 转录分片默认条数（与 desktop services.tailMessages 一致）

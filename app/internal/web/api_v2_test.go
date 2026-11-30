@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/components/mcp"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // fakeMcpView is a scripted MCP view for the /api/mcp endpoint tests.

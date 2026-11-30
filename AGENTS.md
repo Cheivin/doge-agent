@@ -25,28 +25,33 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 目录地图
 
-仓库分两层：根 module 是**库**（`agent` / `ai` / `harness` / `mcp` … 作为包，供其他项目
-import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh）。
-组件只允许向下依赖，且不得 import `app/`；doge 专属的功能放 `app/`，不要加进库。
+仓库分两层：根 module 是**库**（`github.com/Cheivin/doge-agent/…`，供其他项目 import），
+`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh）。库内部按
+「最小 loop → 可选组件 → 电池」三层组织，组件只允许向下依赖，且不得 import `app/`。
 
-库（`github.com/Cheivin/doge-agent/…`）：
+库（根 module）：
 
-- `agent/` — agent 循环内核：流式 turn、steering/follow-up 双队列、工具编排、并发控制
-- `ai/` — 多模型网关：OpenAI Responses / OpenAI Chat Completions 兼容 / Anthropic Messages
-- `harness/` — 会话层（电池）：AgentSession，装配会话、压缩、技能、提示词、模型与内置工具
-- `session/` — append-only JSONL 会话存储、分支、会话管理器
-- `skills/` — SKILL.md 加载、提示词块、`skill` 工具
-- `compaction/` — 压缩阈值/切点/摘要提示词（纯函数）
-- `prompts/` — 系统提示词组装、全局/项目上下文、提示词模板
-- `models/` — 凭据存储、自定义模型、模型运行时
-- `tools/` — 内置工具（read / write / edit / bash / grep / code PTC）
-- `permissions/` — 权限层（策略、风险分级、通配匹配）
-- `catalog/` — 内置厂商与模型目录（纯数据）
-- `mcp/` — MCP 接入：mcp 代理工具、directTools 提升、磁盘缓存
-- `uploads/` — 上传暂存区
-- `automation/` — 定时任务
+```text
+loop/               最小单元：一个 agent 循环
+  agent/            循环内核：流式 turn、双队列、工具编排、并发控制、hook
+  ai/               内置模型请求层：OpenAI Responses / Chat Completions / Anthropic Messages
+components/         可选组件（按需叠加）
+  tools/            内置工具（read / write / edit / bash / grep / code PTC）
+  permissions/      权限层（策略、风险分级、通配匹配）
+  mcp/              MCP 接入：代理工具、directTools 提升、磁盘缓存
+  skills/           SKILL.md 加载、提示词块、skill 工具
+  prompts/          系统提示词组装、全局/项目上下文、模板
+  session/          append-only JSONL 会话存储、分支、管理器
+  compaction/       压缩阈值/切点/摘要提示词（纯函数）
+  models/           凭据存储、自定义模型、模型运行时
+  catalog/          内置厂商与模型目录（纯数据）
+  uploads/          上传暂存区
+harness/            会话层（电池）：装配会话、压缩、技能、提示词、模型与内置工具
+  automation/       定时任务（可选的 harness 扩展）
+internal/           包级共享、零外部依赖：logging / pattern
+```
 
-应用（`app/`，将来切成嵌套 module）：
+应用（`app/`，嵌套 module）：
 
 - `app/cmd/doge/` — CLI 入口与 CLI 专属功能（print 模式、HTML 导出、ZCode 会话迁移）
 - `app/internal/app/` — 装配层；mesh 边界用 `mesh_stub.go` / `mesh_mesh.go` 按 build tag 拆分
@@ -67,10 +72,10 @@ import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、�
 - **组件依赖**：根 module 内组件只允许向下依赖（见设计文档的 DAG）；`app/` 是嵌套
   module，通过 `replace` 消费根库；desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
 - **注入而非全局**：组件日志走 stdlib `slog`（默认丢弃，宿主注入 `*slog.Logger`）；
-  模型网关走 `agent.StreamFn`；doge 自己的文件日志在 `app/internal/logx`，不进入库。
-- **两层结构**：库里的包（`agent` / `ai` / `harness` / `session` / `skills` / `compaction` / `prompts` / `models` /
-  `tools` / `permissions` / `catalog` / `mcp` / `uploads` /
-  `automation`）不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
+  模型请求默认走内置 `loop/ai`（`AgentOptions.Models` 配置凭据/HTTP 等），
+  `agent.StreamFn` 可整体接管；doge 自己的文件日志在 `app/internal/logx`，不进入库。
+- **两层结构**：库里的包（`loop/*` / `components/*` / `harness` / `harness/automation`）
+  不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走
   stub/real 文件对（参考 `app/internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。
 - **改用法/配置必须同步 `app/internal/guide/guide.md`**：它 go:embed 进二进制，是 agent 回答

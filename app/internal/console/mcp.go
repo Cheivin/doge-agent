@@ -3,7 +3,7 @@ package console
 import (
 	"encoding/json"
 
-	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/components/mcp"
 )
 
 // ParseMcpServersPayload 解析社区 mcpServers 粘贴格式（导入与 apply 复用）：

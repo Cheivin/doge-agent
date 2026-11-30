@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // CollabOptions configures the agent collaboration layer (P3+P4).

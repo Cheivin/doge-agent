@@ -11,12 +11,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/permissions"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // fakeMeshView is a scripted mesh view for the /api/mesh endpoint test.

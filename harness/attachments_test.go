@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/models"
-	"github.com/Cheivin/doge-agent/session"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/models"
+	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // newAttachmentSession 构建带 mock 模型的会话（不发起 run，只测消息组装）

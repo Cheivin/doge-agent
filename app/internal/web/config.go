@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
+	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 const (

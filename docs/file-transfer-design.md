@@ -28,9 +28,9 @@ doge 既能把它当对话素材解析，也能确定性地放置/应用，还�
 已就绪、可直接复用：
 
 - **多模态消息管道全线贯通**：`ai.ContentBlock` 有 `image` 类型（`ImageBlock(data,
-  mimeType)`，`ai/types.go`）；`agent.Agent.Prompt(input any)` 接受
+  mimeType)`，`loop/ai/types.go`）；`agent.Agent.Prompt(input any)` 接受
   `*ai.Message`/`[]*ai.Message`；`read` 工具读图片已返回 image 块
-  （`tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
+  （`components/tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
   **缺的只是 Web API 入口**。
 - **鉴权零成本复用**：`requireAuth` 的 Bearer/`?token=`/cookie 三通道对任何新
   `/api/*` 路由同样适用（`app/internal/web/auth.go`）。
@@ -72,7 +72,7 @@ mesh /doge/file 收包   ──┼──→ ~/.doge/agent/uploads/<uploadID>/<na
                                   └─ S4/S5: mesh_file 工具转发到对端暂存区
 ```
 
-`uploads/`（新包，无 build tag，与 mesh 构建正交）：
+`components/uploads/`（新包，无 build tag，与 mesh 构建正交）：
 
 ```go
 type Meta struct {
@@ -371,7 +371,7 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ### P1：Web 上传 + 对话附件（S1 完整闭环）
 
-- 新增 `uploads/`（Store + Sweep + 测试）。
+- 新增 `components/uploads/`（Store + Sweep + 测试）。
 - Web：`POST/GET/DELETE /api/uploads*`、`POST /api/prompt` 扩展 attachments、
   `http.MaxBytesReader`；settings `uploads` 节。
 - 会话：`PromptWithAttachments` 两层签名 + §5.1 分派逻辑。
@@ -408,7 +408,7 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ## 12. 实施记录
 
-### P1（已完成）- `uploads/`：Store（Save/Get/Meta/List/Delete/Sweep，流式落盘
+### P1（已完成）- `components/uploads/`：Store（Save/Get/Meta/List/Delete/Sweep，流式落盘
   + sha256、文件名清洗、hex ID 防穿越、Statfs 磁盘余量检查）+ 单测。
 - `harness/settings.go`：`UploadSettings` 节（零值默认）；
   `UploadsDir()` 进 `EnsureAgentDir`。

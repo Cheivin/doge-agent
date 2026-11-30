@@ -3,7 +3,7 @@ package harness
 import (
 	"errors"
 
-	"github.com/Cheivin/doge-agent/agent"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // 会话级工具组：一组工具（如 MCP 代理 + direct 提升）作为整体挂载/卸载。

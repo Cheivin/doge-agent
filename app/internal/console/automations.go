@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/harness/automation"
 )
 
 // defaultRunsLimit 单任务台账默认条数

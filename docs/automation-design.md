@@ -28,7 +28,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 
 - 不做服务端闲时队列（doge 无后端，无对应物）；
 - 不安装系统 crontab / launchd（方向相反——crontab 在权限层属 `RiskSystem` 级，见
-  `permissions/risk.go`，无人值守默认拒绝）；
+  `components/permissions/risk.go`，无人值守默认拒绝）；
 - 不做"进程退出后仍能触发"的守护（doge 无通用 daemon；边界见 §3.1"已知边界"）。
 
 ## 2. 现状盘点（调查结论）
@@ -70,9 +70,9 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 - **fork 家族**：`ForkRemote` / `ForkRemoteTo`（`agent_session.go:1116-1177`）按
   readonly/write/full 物理裁剪工具集（`remoteToolSet` :1187），且源会话在跑也能 fork。
 - **无人值守权限现成**：不装 AskHandler 的会话 `ask` 自动走 `autoDecide` 风险分级
-  （`permissions/decider.go` resolveAsk→autoDecide），`SetPermissionAskHandler` 对
+  （`components/permissions/decider.go` resolveAsk→autoDecide），`SetPermissionAskHandler` 对
   `Kind==remote` 已拒装（`agent_session.go:305-312`），automation 同构即可。
-- **后台 goroutine 模板**：uploads `StartSweep`（`uploads/store.go:127-140`，先跑
+- **后台 goroutine 模板**：uploads `StartSweep`（`components/uploads/store.go:127-140`，先跑
   一轮 + ticker + ctx.Done 退出），挂载点在 `app.Assemble`（`app.go:174-178`），
   生命周期由 `App` 的 cancel 字段收口（`app.go:60-61`、`Close` :245-257）。
 - **跨进程配置热重载先例**：mesh forward 的 CLI 写 `mesh.json`、运行节点 3s ticker
@@ -83,7 +83,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
   `Agent.FollowUp(msg) + Continue()`，空闲即跑、运行中由 loop 停点 drain。
 - **modernc.org/sqlite 已是直接依赖**（纯 Go 无 CGO）——但本设计选择 JSON 存储，
   理由见 §14 决策 D2。
-- **配置读写封装**：`mesh/config.go` 的 Load（不存在返回默认不报错）/Save（0600）。
+- **配置读写封装**：`app/internal/mesh/config.go` 的 Load（不存在返回默认不报错）/Save（0600）。
 
 ### 2.3 缺口
 
@@ -226,7 +226,7 @@ runs.jsonl 只存台账与摘要——不复制会话内容（对齐 mesh"结果
 
 ### 5.1 形态
 
-`automation/scheduler.go`：`Start(ctx)` 仿 `StartSweep`——先跑
+`harness/automation/scheduler.go`：`Start(ctx)` 仿 `StartSweep`——先跑
 一轮、`time.Ticker` 20s、`ctx.Done` 退出；挂载在 `app.Assemble`，cancel 存入
 `App`（照 `sweepCancel` 模式）。文件不存在或无 active 任务时 tick 只做一次
 `os.Stat`（近乎零成本，惰性哲学）。外部变更（CLI/手工编辑/另一进程写入）靠
@@ -322,7 +322,7 @@ unregister + unsub + runs.jsonl 回写终态
 ### 7.1 形态：单工具 action 多态
 
 不拆成 create/list/update/delete 四个独立工具，照 doge 自己的
-`mesh_forward` 惯例——一个 `automation` 工具（`automation/tool.go`，
+`mesh_forward` 惯例——一个 `automation` 工具（`harness/automation/tool.go`，
 schema/Execute 仿 `forward_tool.go`）：
 
 ```
@@ -427,11 +427,11 @@ automation 轮照常保留 `mesh_forward` 等其它工具（只禁自我复制�
 
 | 文件 | 改动 |
 |---|---|
-| `automation/store.go` | 新增：Automation/Schedule/Run 类型、flock 读-改-写、双重校验、hash 感知 reload |
-| `automation/schedule.go` | 新增：computeNextRun（interval 锚点引擎 + cron 解析器）、一次性终态判定 |
-| `automation/scheduler.go` | 新增：Start(ctx) 20s tick（reload→终态推进→僵尸回收→认领）、misfire、退避 |
-| `automation/runner.go` | 新增：fork 执行链 + runs 台账 + reconcile + 会话回注 |
-| `automation/tool.go` | 新增：`automation` 工具（action 多态，仿 forward_tool） |
+| `harness/automation/store.go` | 新增：Automation/Schedule/Run 类型、flock 读-改-写、双重校验、hash 感知 reload |
+| `harness/automation/schedule.go` | 新增：computeNextRun（interval 锚点引擎 + cron 解析器）、一次性终态判定 |
+| `harness/automation/scheduler.go` | 新增：Start(ctx) 20s tick（reload→终态推进→僵尸回收→认领）、misfire、退避 |
+| `harness/automation/runner.go` | 新增：fork 执行链 + runs 台账 + reconcile + 会话回注 |
+| `harness/automation/tool.go` | 新增：`automation` 工具（action 多态，仿 forward_tool） |
 | `harness/session.go` | `SessionKindAutomation` 常量 |
 | `harness/agent_session.go` | `ForkAutomation`；`SetPermissionAskHandler` 拒装 automation kind |
 | `harness/config.go` | `AutomationsFile()`/`AutomationsDir()`；`EnsureAgentDir` 补目录 |

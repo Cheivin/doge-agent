@@ -6,11 +6,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/components/prompts"
+	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
-	"github.com/Cheivin/doge-agent/prompts"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func main() {
 		Model:        &ai.Model{ID: "fake", API: ai.APIOpenAICompletions, Provider: "demo"},
 		StreamFn:     fake.Stream("loop-skills: composed with skills"),
 		Tools:        tools,
-		SystemPrompt: prompts.BuildSystemPrompt(prompts.SystemPromptOptions{Tools: tools, Skills: loaded, Cwd: dir}),
+		SystemPrompt: prompts.BuildSystemPrompt(prompts.SystemPromptOptions{Tools: tools, SkillsBlock: skills.FormatSkillsForPrompt(loaded), Cwd: dir}),
 	})
 	if err := a.Prompt("hi"); err != nil {
 		panic(err)

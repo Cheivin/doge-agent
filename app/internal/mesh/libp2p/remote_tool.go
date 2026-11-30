@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/components/tools"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/tools"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // RemoteAgentTool builds the remote_agent agent tool (P4). It dispatches a

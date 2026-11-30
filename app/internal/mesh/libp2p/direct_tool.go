@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/tools"
+	"github.com/Cheivin/doge-agent/components/tools"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // RemoteTool builds the remote_tool agent tool: it invokes a node-level tool

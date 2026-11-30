@@ -13,14 +13,14 @@ import (
 	glamour "charm.land/glamour/v2"
 	"golang.org/x/text/width"
 
-	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/components/mcp"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/mcp"
-	"github.com/Cheivin/doge-agent/permissions"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/harness/automation"
+	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 // cmdMenuItem is one entry of the slash-command menu.

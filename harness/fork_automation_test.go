@@ -3,8 +3,8 @@ package harness
 import (
 	"testing"
 
-	"github.com/Cheivin/doge-agent/permissions"
-	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/components/permissions"
+	"github.com/Cheivin/doge-agent/components/session"
 )
 
 // fakeAskFunc 适配 permissions.AskHandler 的测试桩

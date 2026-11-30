@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/loop/ai"
 )
 
 func TestCtrlOThroughUpdate(t *testing.T) {

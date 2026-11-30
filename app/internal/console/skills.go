@@ -8,7 +8,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/skills"
+	"github.com/Cheivin/doge-agent/components/skills"
 )
 
 // SkillsList 已安装技能清单（发现目录重扫，元数据不含正文）。会话级视图

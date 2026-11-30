@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/tools"
+	"github.com/Cheivin/doge-agent/components/tools"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 // ForwardTool builds the mesh_forward agent tool backed by the given mesh. It

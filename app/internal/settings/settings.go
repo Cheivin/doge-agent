@@ -6,8 +6,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/Cheivin/doge-agent/compaction"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/compaction"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // WebSettings configures the optional web console (settings.json "web").

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // newNodeWithStore 带上传暂存区的测试节点（store 必须在 New 前传入，

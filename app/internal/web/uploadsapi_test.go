@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // newUploadsServer 构建带上传暂存区的测试服务器

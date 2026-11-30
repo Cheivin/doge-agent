@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Cheivin/doge-agent/uploads"
+	"github.com/Cheivin/doge-agent/components/uploads"
 )
 
 // Capability 节点广播的粗粒度能力标签（如 "agent"、"forward:8080"），

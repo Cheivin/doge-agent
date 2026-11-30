@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/agent"
+	"github.com/Cheivin/doge-agent/loop/agent"
 )
 
 func TestModulesParsed(t *testing.T) {

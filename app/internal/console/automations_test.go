@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/harness/automation"
 )
 
 // autoEnv 建临时目录 + 真实 automation 管理面（store+runner 走文件全链路）

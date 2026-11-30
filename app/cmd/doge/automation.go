@@ -18,7 +18,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/automation"
+	"github.com/Cheivin/doge-agent/harness/automation"
 )
 
 // automationStore 构建直接读写定义文件的存储（无会话依赖）
