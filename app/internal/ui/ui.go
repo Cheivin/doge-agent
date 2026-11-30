@@ -18,8 +18,8 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/automation"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/permissions"
 	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // cmdMenuItem is one entry of the slash-command menu.

@@ -8,7 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // handleLogin validates the presented token and issues a session cookie.

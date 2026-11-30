@@ -6,7 +6,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // newToolSession builds an AgentSession over the mock LLM, with the given tool

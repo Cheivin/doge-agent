@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 const (

@@ -28,7 +28,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 
 - 不做服务端闲时队列（doge 无后端，无对应物）；
 - 不安装系统 crontab / launchd（方向相反——crontab 在权限层属 `RiskSystem` 级，见
-  `harness/permissions/risk.go`，无人值守默认拒绝）；
+  `permissions/risk.go`，无人值守默认拒绝）；
 - 不做"进程退出后仍能触发"的守护（doge 无通用 daemon；边界见 §3.1"已知边界"）。
 
 ## 2. 现状盘点（调查结论）

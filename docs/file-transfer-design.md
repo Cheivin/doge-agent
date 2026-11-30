@@ -30,7 +30,7 @@ doge 既能把它当对话素材解析，也能确定性地放置/应用，还�
 - **多模态消息管道全线贯通**：`ai.ContentBlock` 有 `image` 类型（`ImageBlock(data,
   mimeType)`，`ai/types.go`）；`agent.Agent.Prompt(input any)` 接受
   `*ai.Message`/`[]*ai.Message`；`read` 工具读图片已返回 image 块
-  （`harness/tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
+  （`tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
   **缺的只是 Web API 入口**。
 - **鉴权零成本复用**：`requireAuth` 的 Bearer/`?token=`/cookie 三通道对任何新
   `/api/*` 路由同样适用（`app/internal/web/auth.go`）。

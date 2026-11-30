@@ -8,8 +8,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/harness/permissions"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // askTimeout 权限询问的应答预算（与 Web 控制台 hub 一致）

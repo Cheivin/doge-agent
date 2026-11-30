@@ -10,7 +10,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // toolDescription 工具硬规则（定时任务实战教训提炼）：相对时间必走 delay、

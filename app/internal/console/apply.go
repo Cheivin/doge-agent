@@ -13,9 +13,9 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/permissions"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 

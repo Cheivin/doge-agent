@@ -9,7 +9,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // RemoteAgentStatusTool builds the remote_agent_status agent tool: it lists

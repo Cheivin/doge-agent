@@ -12,7 +12,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // newWSClient spins up the hub behind an httptest server and dials it.

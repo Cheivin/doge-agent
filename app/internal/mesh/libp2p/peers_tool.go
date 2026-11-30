@@ -14,7 +14,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // PeersTool builds the mesh_peers agent tool: it lists the doge nodes

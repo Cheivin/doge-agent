@@ -15,9 +15,9 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness/permissions"
-	"github.com/Cheivin/doge-agent/harness/tools"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // AgentSessionOptions configures an AgentSession.

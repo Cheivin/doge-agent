@@ -13,7 +13,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // fakeMeshView is a scripted mesh view for the /mesh command test.

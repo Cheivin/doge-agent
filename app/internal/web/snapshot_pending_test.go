@@ -10,7 +10,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // TestSnapshotContainsPendingAsk 待应答的权限询问必须在重连快照里重放

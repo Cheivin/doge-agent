@@ -14,7 +14,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // startCompletionsServer starts a mock OpenAI-compatible chat completions

@@ -31,9 +31,9 @@ cd app/desktop && go vet ./... && go test ./...
 - `agent/` — agent 循环内核：流式 turn、steering/follow-up 双队列、工具编排、并发控制
 - `ai/` — 多模型网关：OpenAI Responses / OpenAI Chat Completions 兼容 / Anthropic Messages
 - `logx/` — 日志
-- `harness/` — 会话层：AgentSession、会话（append-only JSONL）、compaction、技能、提示词、配置
-  - `harness/tools/` — 内置工具（read / write / edit / bash / grep / code PTC）
-  - `harness/permissions/` — 权限层（策略、风险分级、通配匹配）
+- `harness/` — 会话层（电池）：AgentSession，装配会话、压缩、技能、提示词、权限与内置工具
+- `tools/` — 内置工具（read / write / edit / bash / grep / code PTC）
+- `permissions/` — 权限层（策略、风险分级、通配匹配）
 - `catalog/` — 内置厂商与模型目录（纯数据）
 - `mcp/` — MCP 接入：mcp 代理工具、directTools 提升、磁盘缓存
 - `uploads/` — 上传暂存区
@@ -55,7 +55,7 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 硬性约定
 
-- **两层结构**：库里的包（`agent` / `ai` / `logx` / `harness/…` / `catalog` / `mcp` / `uploads` /
+- **两层结构**：库里的包（`agent` / `ai` / `logx` / `harness` / `tools` / `permissions` / `catalog` / `mcp` / `uploads` /
   `automation`）不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走
   stub/real 文件对（参考 `app/internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。

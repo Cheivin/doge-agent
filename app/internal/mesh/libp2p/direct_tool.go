@@ -10,7 +10,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/tools"
 )
 
 // RemoteTool builds the remote_tool agent tool: it invokes a node-level tool

@@ -8,13 +8,17 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Cheivin/doge-agent/harness/permissions"
-	"github.com/Cheivin/doge-agent/harness/tools"
+	"github.com/Cheivin/doge-agent/permissions"
 )
+
+// maxOutputBytes 单个 MCP 工具结果的文本上限：超出时全文落临时文件、正文截断。
+// 与 tools.MaxOutputBytes 同值（256 KiB），但刻意各自定义——mcp 只向下依赖，
+// 不把 tools 组件拖进来。
+const maxOutputBytes = 256 << 10
 
 // formatResult 把 CallToolResult 序列化为文本：文本内容直接拼接；二进制内容
 // （image/audio，base64）解码写临时文件并给路径；其余内容 JSON 序列化。
-// 总长超过 MaxOutputBytes 时截断，并附完整输出文件路径。
+// 总长超过 maxOutputBytes 时截断，并附完整输出文件路径。
 func formatResult(res *mcp.CallToolResult) string {
 	var b strings.Builder
 	for _, c := range res.Content {
@@ -36,12 +40,12 @@ func formatResult(res *mcp.CallToolResult) string {
 	if res.IsError {
 		text = "MCP tool error:\n" + text
 	}
-	if len(text) <= tools.MaxOutputBytes {
+	if len(text) <= maxOutputBytes {
 		return text
 	}
 	// 超限：全文落临时文件，正文截断并给路径（模型可再 read）
 	path := writeTemp([]byte(text))
-	truncated := text[:tools.MaxOutputBytes]
+	truncated := text[:maxOutputBytes]
 	truncated += "\n…（已截断，完整输出在 " + path + "）"
 	return truncated
 }

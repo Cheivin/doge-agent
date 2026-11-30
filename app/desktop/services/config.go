@@ -9,8 +9,8 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/permissions"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 type (

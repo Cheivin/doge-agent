@@ -18,8 +18,8 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/harness/tools"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/tools"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness/permissions"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // LLMApprover implements permissions.Approver by asking a model to judge

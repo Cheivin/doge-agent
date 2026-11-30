@@ -7,8 +7,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/harness/permissions"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // directToolNames 解析某 server 的 directTools 设置（server 级优先，否则全局）：
