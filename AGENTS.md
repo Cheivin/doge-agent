@@ -11,7 +11,8 @@ make build-mesh       # mesh 构建 → dist/doge-mesh
 make test             # 逐模块 + app 的测试
 make vet              # 逐模块 + app 的 go vet
 make test-race        # 合并前完整回归（逐模块 + app，-race）
-make tidy             # 逐模块 + app + desktop 的 go mod tidy
+make tidy             # 逐模块 + app + desktop + examples 的 go mod tidy
+make examples         # 运行组合示例（外部消费者冒烟，离线）
 
 # mesh 回归（默认 + mesh 双配置都要过；mesh 只在 app 模块内）
 go vet -tags mesh ./...
@@ -58,7 +59,8 @@ cd app/desktop && go vet ./... && go test ./...
 - `app/internal/mesh/` — P2P 层：接口、协议、token 与配置无 tag（默认构建也编译），`libp2p/` 实现在 `-tags mesh` 下编译
 - `app/desktop/` — wails v3 桌面客户端，独立 Go module（replace 指回仓库根）
 
-其他：`docs/` — 设计文档；`docs/internal/` 内部设计稿；`research/`（本地参考资料，不入库）
+其他：`examples/` — 组合示例（独立 module，只 import 公开包）；`docs/` — 设计文档；
+`docs/internal/` 内部设计稿；`research/`（本地参考资料，不入库）
 
 ## 硬性约定
 

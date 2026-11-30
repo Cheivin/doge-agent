@@ -12,7 +12,7 @@ LDFLAGS   := -s -w -X 'main.version=$(VERSION)' -X 'main.gitCommit=$(GIT_HASH)$(
 # 组件均为独立 Go module（本地二方库），app 通过 require+replace 消费。
 MODULES := agent ai logx catalog permissions tools mcp skills prompts session compaction models uploads harness automation
 
-.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet tidy clean
+.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet tidy examples clean
 
 build: ## build for the current platform
 	go build -trimpath -o dist/doge -ldflags "$(LDFLAGS)" ./app/cmd/doge
@@ -63,6 +63,10 @@ tidy: ## go mod tidy for every module and the app
 	@for m in $(MODULES); do (cd $$m && go mod tidy) || exit 1; done
 	go mod tidy
 	cd app/desktop && go mod tidy
+	cd examples && go mod tidy
+
+examples: ## run the composition examples (offline, public API only)
+	cd examples && go run ./loop-only && go run ./loop-mcp && go run ./loop-skills && go run ./full
 
 clean:
 	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64
