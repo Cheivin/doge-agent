@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 )
 
 // tsAt returns a Unix-millis timestamp at the given local HH:MM on a fixed day.
@@ -192,7 +193,7 @@ func TestComputeSessionStatsWithLookup(t *testing.T) {
 func TestModelRuntimeReload(t *testing.T) {
 	dir := t.TempDir()
 	modelsFile := filepath.Join(dir, "models.json")
-	r := NewModelRuntime(LoadAuthStore(filepath.Join(dir, "auth.json")))
+	r := models.NewModelRuntime(models.LoadAuthStore(filepath.Join(dir, "auth.json")))
 
 	write := func(content string) {
 		t.Helper()
@@ -238,7 +239,7 @@ func TestAuthStoreReload(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"openai":{"type":"api_key","key":"k1"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := LoadAuthStore(path)
+	s := models.LoadAuthStore(path)
 	if k, _ := s.GetAPIKey("openai"); k != "k1" {
 		t.Fatalf("initial key = %q, want k1", k)
 	}
@@ -267,7 +268,7 @@ func TestAuthStoreReload(t *testing.T) {
 }
 
 func TestAgentSessionCostPolicyFor(t *testing.T) {
-	runtime := NewModelRuntime(LoadAuthStore(filepath.Join(t.TempDir(), "auth.json")))
+	runtime := models.NewModelRuntime(models.LoadAuthStore(filepath.Join(t.TempDir(), "auth.json")))
 	runtime.Models.AddModel(&ai.Model{ID: "m", Provider: "p",
 		Cost: ai.ModelCost{Currency: "¥", Multiplier: 7.2}})
 	s := &AgentSession{ModelRuntime: runtime}
@@ -282,7 +283,7 @@ func TestAgentSessionCostPolicyFor(t *testing.T) {
 func TestRefreshCurrentModel(t *testing.T) {
 	dir := t.TempDir()
 	modelsFile := filepath.Join(dir, "models.json")
-	runtime := NewModelRuntime(LoadAuthStore(filepath.Join(dir, "auth.json")))
+	runtime := models.NewModelRuntime(models.LoadAuthStore(filepath.Join(dir, "auth.json")))
 	write := func(content string) {
 		t.Helper()
 		if err := os.WriteFile(modelsFile, []byte(content), 0o600); err != nil {

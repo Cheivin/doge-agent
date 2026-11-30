@@ -1,4 +1,6 @@
-package harness
+// Package compaction 压缩长会话：阈值判定、保留切点计算（不切在工具结果上）、
+// 摘要提示词与对话序列化。纯函数，不发起 LLM 请求。
+package compaction
 
 import (
 	"encoding/json"
@@ -39,7 +41,7 @@ func FindCutPoint(entries []*session.SessionEntry, keepRecentTokens int) (int, b
 	tokens := 0
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		tokens += estimateEntryTokens(e)
+		tokens += EstimateEntryTokens(e)
 		if tokens < keepRecentTokens {
 			continue
 		}
@@ -67,7 +69,7 @@ func isLegalCut(e *session.SessionEntry) bool {
 	return role == ai.RoleUser || role == ai.RoleAssistant
 }
 
-func estimateEntryTokens(e *session.SessionEntry) int {
+func EstimateEntryTokens(e *session.SessionEntry) int {
 	if e.Message != nil {
 		return ai.EstimateMessageTokens(e.Message)
 	}

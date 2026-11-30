@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 )
@@ -138,8 +139,8 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 	})
 	defer srv.Close()
 
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,
@@ -200,8 +201,8 @@ func TestSkillToolRegistered(t *testing.T) {
 		}
 	})
 	defer srv.Close()
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL, ContextWindow: 100000, MaxTokens: 4096})
 	model, _, err := runtime.ResolveModel("mock/m")

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -80,8 +81,8 @@ func TestStatsContextFields(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: "http://127.0.0.1:9", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "m1", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: "http://127.0.0.1:9",

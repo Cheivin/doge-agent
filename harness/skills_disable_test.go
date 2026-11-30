@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 	"os"
@@ -58,7 +59,7 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 		seedSkillDir(t, filepath.Join(skillsDir, name), name, name+" skill")
 	}
 
-	runtime := NewModelRuntime(LoadAuthStore(filepath.Join(agentDir, "auth.json")))
+	runtime := models.NewModelRuntime(models.LoadAuthStore(filepath.Join(agentDir, "auth.json")))
 	settings, err := LoadSettings(filepath.Join(agentDir, "settings.json"), "")
 	if err != nil {
 		t.Fatal(err)

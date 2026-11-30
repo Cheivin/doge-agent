@@ -1,4 +1,6 @@
-package harness
+// Package models 模型接入装配：凭据存储（auth.json）、自定义模型文件（models.json）、
+// 内置目录与模型运行时（解析/回退/热重载）。
+package models
 
 import (
 	"fmt"

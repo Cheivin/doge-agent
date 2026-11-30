@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/permissions"
 )
 
@@ -15,7 +16,7 @@ import (
 // the risk of a command. It uses the session's model runtime, so the
 // approval request goes through the same configured gateway.
 type LLMApprover struct {
-	Runtime *ModelRuntime
+	Runtime *models.ModelRuntime
 	// Model is the session model used for approval unless ModelSpec
 	// overrides it.
 	Model *ai.Model

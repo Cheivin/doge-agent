@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/uploads"
 )
@@ -16,8 +17,8 @@ import (
 func newAttachmentSession(t *testing.T, imageInput bool) *AgentSession {
 	t.Helper()
 	dir := t.TempDir()
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	input := []string{"text"}
 	if imageInput {
 		input = append(input, "image")

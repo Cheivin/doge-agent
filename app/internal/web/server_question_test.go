@@ -9,6 +9,7 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -18,8 +19,8 @@ func newRealSession(t *testing.T) *harness.AgentSession {
 	t.Helper()
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "webmock", Name: "webmock", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: "webmock", Provider: "webmock", ContextWindow: 100000})
 	model, _, err := runtime.ResolveModel("webmock/m")

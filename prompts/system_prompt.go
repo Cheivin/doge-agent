@@ -1,4 +1,6 @@
-package harness
+// Package prompts 组装系统提示词：默认模板、工具清单、全局/项目上下文、
+// 技能块与提示词模板展开。只做文本拼装，不读业务配置。
+package prompts
 
 import (
 	"os"
@@ -186,10 +188,10 @@ func firstLine(s string) string {
 	return s
 }
 
-// LoadGlobalContext reads the user-level instructions file
-// (~/.doge/agent/AGENTS.md) — the global layer above the project context.
-func LoadGlobalContext() string {
-	data, err := os.ReadFile(GlobalContextFile())
+// LoadGlobalContext reads the user-level instructions file from path (the
+// global layer above the project context); the caller owns the location.
+func LoadGlobalContext(path string) string {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}

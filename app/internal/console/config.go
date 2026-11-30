@@ -12,6 +12,7 @@ import (
 	"github.com/Cheivin/doge-agent/catalog"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/models"
 )
 
 // ConfigDeps 配置操作的会话上下文：cwd 决定项目层 settings 文件位置；
@@ -138,7 +139,7 @@ func AuthSet(provider, key string, d ConfigDeps) (map[string]any, *Error) {
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	store := harness.LoadAuthStore(harness.AuthFile())
+	store := models.LoadAuthStore(harness.AuthFile())
 	var err error
 	if strings.TrimSpace(key) == "" {
 		err = store.DeleteAPIKey(provider)
@@ -160,7 +161,7 @@ func AuthDelete(provider string, d ConfigDeps) (map[string]any, *Error) {
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	if err := harness.LoadAuthStore(harness.AuthFile()).DeleteAPIKey(provider); err != nil {
+	if err := models.LoadAuthStore(harness.AuthFile()).DeleteAPIKey(provider); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] auth.json updated (provider %s removed)", provider)
@@ -234,7 +235,7 @@ func Providers() (map[string]any, *Error) {
 		return nil, Wrap(err)
 	}
 	extra := map[string]bool{}
-	if custom, err := harness.LoadCustomModels(harness.ModelsFile()); err == nil {
+	if custom, err := models.LoadCustomModels(harness.ModelsFile()); err == nil {
 		for _, m := range custom {
 			if m != nil {
 				extra[m.Provider] = true
@@ -269,7 +270,7 @@ func Providers() (map[string]any, *Error) {
 
 // ModelsGet 自定义模型原始定义（models.json，编辑面板预填用）
 func ModelsGet() ([]*ai.Model, *Error) {
-	custom, err := harness.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(harness.ModelsFile())
 	if err != nil {
 		return nil, Wrap(err)
 	}
@@ -295,7 +296,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 	configMu.Lock()
 	defer configMu.Unlock()
 	path := harness.ModelsFile()
-	custom, err := harness.LoadCustomModels(path)
+	custom, err := models.LoadCustomModels(path)
 	if err != nil {
 		return nil, Wrap(err)
 	}
@@ -303,7 +304,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 	for i, c := range custom {
 		if c.Provider == m.Provider && c.ID == m.ID {
 			// 命中既有条目：扩展字段（headers 等高级配置）回填旧值，编辑不丢配置
-			custom[i] = harness.MergeModelEdit(c, &m)
+			custom[i] = models.MergeModelEdit(c, &m)
 			replaced = true
 			break
 		}
@@ -312,7 +313,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 	if !replaced && prevProvider != "" {
 		for i, c := range custom {
 			if c.Provider == prevProvider && c.ID == prevID {
-				custom[i] = harness.MergeModelEdit(c, &m)
+				custom[i] = models.MergeModelEdit(c, &m)
 				replaced = true
 				renameHit = true
 				break
@@ -322,7 +323,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 	if !replaced {
 		custom = append(custom, &m)
 	}
-	if err := harness.SaveCustomModels(path, custom); err != nil {
+	if err := models.SaveCustomModels(path, custom); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] models.json updated (%s/%s)", m.Provider, m.ID)
@@ -346,7 +347,7 @@ func ModelDelete(provider, id string, d ConfigDeps) (map[string]any, *Error) {
 	configMu.Lock()
 	defer configMu.Unlock()
 	path := harness.ModelsFile()
-	custom, err := harness.LoadCustomModels(path)
+	custom, err := models.LoadCustomModels(path)
 	if err != nil {
 		return nil, Wrap(err)
 	}
@@ -362,7 +363,7 @@ func ModelDelete(provider, id string, d ConfigDeps) (map[string]any, *Error) {
 	if !found {
 		return nil, Invalid("not a custom model: " + provider + "/" + id)
 	}
-	if err := harness.SaveCustomModels(path, keep); err != nil {
+	if err := models.SaveCustomModels(path, keep); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] models.json updated (removed %s/%s)", provider, id)

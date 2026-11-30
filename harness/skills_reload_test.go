@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -31,8 +32,8 @@ func TestReloadSkillsConcurrentAccess(t *testing.T) {
 		}
 	})
 	defer srv.Close()
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,

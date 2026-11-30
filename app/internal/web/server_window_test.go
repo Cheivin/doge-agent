@@ -14,6 +14,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -35,8 +36,8 @@ func newRealShared(t *testing.T, llm *httptest.Server) *harness.AgentSession {
 	t.Helper()
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: llm.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: llm.URL,

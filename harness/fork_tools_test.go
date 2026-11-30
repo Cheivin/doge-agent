@@ -6,6 +6,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/session"
 )
@@ -16,8 +17,8 @@ func newToolSession(t *testing.T, extraTools, customTools []*agent.AgentTool) *A
 	t.Helper()
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: "openai-completions", Provider: "mock", ContextWindow: 100000})
 	model, _, err := runtime.ResolveModel("mock/m")

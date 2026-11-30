@@ -17,8 +17,11 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/compaction"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/prompts"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/tools"
@@ -35,10 +38,10 @@ type AgentSessionOptions struct {
 	SessionManager *session.SessionManager
 	Session        *session.Session // existing session to resume, or nil
 	Settings       *SettingsManager
-	ModelRuntime   *ModelRuntime
+	ModelRuntime   *models.ModelRuntime
 
 	Skills          []skills.Skill
-	PromptTemplates []PromptTemplate
+	PromptTemplates []prompts.PromptTemplate
 
 	// SkillsDirs 是技能发现目录（--skill 自定义时非默认目录），ReloadConfig
 	// 热刷新技能时重扫这里；空则回退默认目录（全局 + 项目）。
@@ -66,13 +69,13 @@ type AgentSession struct {
 	Session *session.Session
 
 	Settings       *SettingsManager
-	ModelRuntime   *ModelRuntime
+	ModelRuntime   *models.ModelRuntime
 	SessionManager *session.SessionManager
 
 	skills          []skills.Skill
 	skillsDirs      []string
-	promptTemplates []PromptTemplate
-	compaction      CompactionSettings
+	promptTemplates []prompts.PromptTemplate
+	compaction      compaction.CompactionSettings
 	customPrompt    string
 	apiKey          string
 	// Tool configuration inherited by forked sessions (ForkNew/ForkSession):
@@ -160,7 +163,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	if s.Settings != nil {
 		s.compaction = s.Settings.Compaction()
 	} else {
-		s.compaction = DefaultCompactionSettings()
+		s.compaction = compaction.DefaultCompactionSettings()
 	}
 
 	// Code tool bridge and session identity are per-session: they ride on the
@@ -319,11 +322,11 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 // 全局（~/.doge/agent/AGENTS.md）与项目（cwd 的 AGENTS.md/CLAUDE.md）上下文
 // 都在组装时现读，重载提示词即重读文件。
 func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill) string {
-	return BuildSystemPrompt(SystemPromptOptions{
+	return prompts.BuildSystemPrompt(prompts.SystemPromptOptions{
 		CustomPrompt:   customPrompt,
 		Tools:          toolSet,
-		GlobalContext:  LoadGlobalContext(),
-		ProjectContext: LoadProjectContext(cwd),
+		GlobalContext:  prompts.LoadGlobalContext(GlobalContextFile()),
+		ProjectContext: prompts.LoadProjectContext(cwd),
 		Skills:         skills,
 		Cwd:            cwd,
 	})
@@ -465,7 +468,7 @@ func (s *AgentSession) expandCommands(text string) string {
 				if idx := strings.IndexAny(trimmed, " \t"); idx >= 0 {
 					args = trimmed[idx+1:]
 				}
-				return ExpandPromptTemplate(t, args)
+				return prompts.ExpandPromptTemplate(t, args)
 			}
 		}
 	}
@@ -1243,7 +1246,7 @@ func (s *AgentSession) SummarizeContext() (string, error) {
 // snapshots). The remote_agent tool uses it to prepare a "fork" snapshot.
 func (s *AgentSession) RecentMessages() []*ai.Message {
 	entries := s.Session.ContextEntries()
-	if cut, ok := FindCutPoint(entries, s.compaction.KeepRecentTokens); ok && cut > 0 {
+	if cut, ok := compaction.FindCutPoint(entries, s.compaction.KeepRecentTokens); ok && cut > 0 {
 		entries = entries[cut:]
 	}
 	return session.ContextEntriesToMessages(entries)
@@ -1292,7 +1295,7 @@ func (s *AgentSession) checkCompaction() {
 	if !s.compactInProgress {
 		if last.Usage.TotalTokens > 0 {
 			ctxTokens := last.Usage.TotalTokens
-			if ShouldCompact(ctxTokens, model.ContextWindow, s.compaction.ReserveTokens) {
+			if compaction.ShouldCompact(ctxTokens, model.ContextWindow, s.compaction.ReserveTokens) {
 				_ = s.Compact()
 			}
 		}
@@ -1332,7 +1335,7 @@ func (s *AgentSession) Compact() error {
 	}()
 
 	entries := s.Session.ContextEntries()
-	cut, ok := FindCutPoint(entries, s.compaction.KeepRecentTokens)
+	cut, ok := compaction.FindCutPoint(entries, s.compaction.KeepRecentTokens)
 	if !ok || cut < 1 {
 		return nil // nothing to compact
 	}
@@ -1375,10 +1378,10 @@ func (s *AgentSession) summarize(entries []*session.SessionEntry) (string, error
 		return "", errors.New("no model selected")
 	}
 	previous := previousSummary(entries)
-	prompt := BuildSummarizationPrompt(entries, previous)
+	prompt := compaction.BuildSummarizationPrompt(entries, previous)
 
 	ctx := &ai.Context{
-		SystemPrompt: SummarizationSystemPrompt,
+		SystemPrompt: compaction.SummarizationSystemPrompt,
 		Messages:     []*ai.Message{ai.NewUserTextMessage(prompt)},
 	}
 	stream := s.ModelRuntime.Models.Stream(model, ctx, &ai.StreamOptions{
@@ -1424,7 +1427,7 @@ func previousSummary(entries []*session.SessionEntry) string {
 func sumTokens(entries []*session.SessionEntry) int {
 	total := 0
 	for _, e := range entries {
-		total += estimateEntryTokens(e)
+		total += compaction.EstimateEntryTokens(e)
 	}
 	return total
 }

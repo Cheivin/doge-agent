@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/Cheivin/doge-agent/compaction"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
@@ -59,7 +60,7 @@ type Settings struct {
 	DefaultModel         string `json:"defaultModel,omitempty"`
 	DefaultThinkingLevel string `json:"defaultThinkingLevel,omitempty"`
 
-	Compaction *CompactionSettings `json:"compaction,omitempty"`
+	Compaction *compaction.CompactionSettings `json:"compaction,omitempty"`
 
 	// StreamIdleSeconds bounds how long a provider may go silent (no data on an
 	// open connection, or no response headers) before the stream aborts as
@@ -191,18 +192,18 @@ func (s *SettingsManager) AutomationConfig() *AutomationSettings {
 }
 
 // Compaction returns the effective compaction settings with defaults.
-func (s *SettingsManager) Compaction() CompactionSettings {
+func (s *SettingsManager) Compaction() compaction.CompactionSettings {
 	if s.Settings.Compaction != nil {
 		c := *s.Settings.Compaction
 		if c.ReserveTokens == 0 {
-			c.ReserveTokens = DefaultCompactionSettings().ReserveTokens
+			c.ReserveTokens = compaction.DefaultCompactionSettings().ReserveTokens
 		}
 		if c.KeepRecentTokens == 0 {
-			c.KeepRecentTokens = DefaultCompactionSettings().KeepRecentTokens
+			c.KeepRecentTokens = compaction.DefaultCompactionSettings().KeepRecentTokens
 		}
 		return c
 	}
-	return DefaultCompactionSettings()
+	return compaction.DefaultCompactionSettings()
 }
 
 // SaveSettings 覆盖写一份 settings 文件

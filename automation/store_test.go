@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -81,8 +82,8 @@ func newTestSession(t *testing.T) (*harness.AgentSession, string) {
 	t.Helper()
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "fake", Name: "Fake", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: "automation-fake", Provider: "fake", ContextWindow: 100000, MaxTokens: 4096})
 	model, _, err := runtime.ResolveModel("fake/m")

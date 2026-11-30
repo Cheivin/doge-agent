@@ -1,4 +1,4 @@
-package harness
+package compaction
 
 import (
 	"strings"

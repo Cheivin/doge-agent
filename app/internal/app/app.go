@@ -20,6 +20,8 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/models"
+	"github.com/Cheivin/doge-agent/prompts"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/uploads"
@@ -54,7 +56,7 @@ type (
 	// App 装配产物：会话与各运行时组件
 	App struct {
 		Settings *harness.SettingsManager
-		Runtime  *harness.ModelRuntime
+		Runtime  *models.ModelRuntime
 		Session  *harness.AgentSession
 		MeshNode mesh.Mesh    // nil = 未启用
 		MeshView web.MeshView // nil = 未启用
@@ -107,8 +109,8 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 // Assemble 装配模型运行时、会话、技能、上传暂存区、mesh 与 MCP
 func Assemble(e *Env, opts Options) (*App, error) {
 	// 模型运行时（认证 + 目录）
-	auth := harness.LoadAuthStore(harness.AuthFile())
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(harness.AuthFile())
+	runtime := models.NewModelRuntime(auth)
 	if err := runtime.AddCustomModels(harness.ModelsFile()); err != nil {
 		return nil, err
 	}
@@ -180,9 +182,9 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		skillDirs = []string{opts.Skills}
 	}
 	loaded := skills.LoadSkills(skillDirs...)
-	templates := harness.LoadPromptTemplates(harness.PromptTemplateDirs(e.Cwd)...)
+	templates := prompts.LoadPromptTemplates(harness.PromptTemplateDirs(e.Cwd)...)
 	if opts.Prompts != "" {
-		templates = harness.LoadPromptTemplates(opts.Prompts)
+		templates = prompts.LoadPromptTemplates(opts.Prompts)
 	}
 
 	// 上传暂存区：web 与 mesh 共用（settings.uploads 节配置，未配置取默认值）。

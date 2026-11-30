@@ -12,6 +12,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -345,8 +346,8 @@ func parseArgs(args []string) cliOptions {
 }
 
 func listModels() {
-	auth := harness.LoadAuthStore(harness.AuthFile())
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(harness.AuthFile())
+	runtime := models.NewModelRuntime(auth)
 	if err := runtime.AddCustomModels(harness.ModelsFile()); err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		os.Exit(1)

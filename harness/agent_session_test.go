@@ -14,6 +14,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/compaction"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/tools"
@@ -66,8 +68,8 @@ func TestAgentSessionEndToEnd(t *testing.T) {
 	})
 	defer srv.Close()
 
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,
@@ -162,8 +164,8 @@ func TestAgentSessionSkillExpansion(t *testing.T) {
 func TestAgentSessionCompactionTrigger(t *testing.T) {
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 
 	var mu sync.Mutex
 	callCount := 0
@@ -188,7 +190,7 @@ func TestAgentSessionCompactionTrigger(t *testing.T) {
 	model, _, _ := runtime.ResolveModel("mock/tiny")
 
 	settings, _ := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	compaction := DefaultCompactionSettings()
+	compaction := compaction.DefaultCompactionSettings()
 	compaction.KeepRecentTokens = 10 // tiny keep window for the test
 	settings.Settings.Compaction = &compaction
 
@@ -245,8 +247,8 @@ func TestAgentSessionCompactionTrigger(t *testing.T) {
 func TestSetThinkingLevelEntry(t *testing.T) {
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		SessionManager: manager,
@@ -321,8 +323,8 @@ func TestAgentSessionSteeringWhileBusy(t *testing.T) {
 	})
 	defer srv.Close()
 
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,

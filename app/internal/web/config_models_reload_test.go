@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -16,8 +17,8 @@ import (
 func newReloadTestSession(t *testing.T, dir string) *harness.AgentSession {
 	t.Helper()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
-	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := harness.NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: "http://127.0.0.1:9", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "m1", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: "http://127.0.0.1:9",
@@ -106,7 +107,7 @@ func TestConfigModelsEditKeepsExtendedFields(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("upsert status=%d body=%v", code, m)
 	}
-	custom, err := harness.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(harness.ModelsFile())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +283,7 @@ func TestConfigModelsEditHealsDuplicateEntries(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("upsert status=%d body=%v", code, m)
 	}
-	custom, err := harness.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(harness.ModelsFile())
 	if err != nil {
 		t.Fatal(err)
 	}

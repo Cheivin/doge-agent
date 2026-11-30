@@ -6,70 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
+	"github.com/Cheivin/doge-agent/prompts"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 )
-
-func TestBuildSystemPrompt(t *testing.T) {
-	projectCtx := "# AGENTS\nAlways use tabs.\n"
-
-	prompt := BuildSystemPrompt(SystemPromptOptions{
-		Tools: []*agent.AgentTool{{
-			Name: "read", Label: "Read", Description: "Read a file",
-		}},
-		ProjectContext: projectCtx,
-		Cwd:            "/tmp/proj",
-	})
-	if !strings.Contains(prompt, "agent harness") {
-		t.Errorf("missing default template: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Operating rules") || !strings.Contains(prompt, "Lead with the outcome") {
-		t.Errorf("missing harness operating guide: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Available tools:") || !strings.Contains(prompt, "- read:") {
-		t.Errorf("missing tools list: %q", prompt)
-	}
-	if !strings.Contains(prompt, "<project_context>") || !strings.Contains(prompt, "Always use tabs") {
-		t.Errorf("missing project context: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Current working directory: /tmp/proj") {
-		t.Errorf("missing cwd: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Platform:") {
-		t.Errorf("missing platform line: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Current date: ") {
-		t.Errorf("missing current date: %q", prompt)
-	}
-}
-
-func TestCustomSystemPrompt(t *testing.T) {
-	prompt := BuildSystemPrompt(SystemPromptOptions{
-		CustomPrompt: "You are my private assistant.",
-		Cwd:          "/tmp",
-	})
-	if !strings.Contains(prompt, "private assistant") {
-		t.Errorf("custom prompt missing: %q", prompt)
-	}
-	if strings.Contains(prompt, "Available tools:") {
-		t.Errorf("default tool list should be omitted for custom prompts: %q", prompt)
-	}
-}
-
-func TestLoadProjectContext(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("project rules"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := LoadProjectContext(dir); !strings.Contains(got, "project rules") {
-		t.Errorf("project context = %q", got)
-	}
-	if got := LoadProjectContext(t.TempDir()); got != "" {
-		t.Errorf("empty dir context = %q", got)
-	}
-}
 
 func TestLoadSkills(t *testing.T) {
 	dir := t.TempDir()
@@ -117,47 +59,19 @@ func TestLoadSkills(t *testing.T) {
 	}
 }
 
-func TestExpandPromptTemplate(t *testing.T) {
-	tmpl := PromptTemplate{Content: "Fix $1 with $@ and ${2:-default} and ${@:2}"}
-	got := ExpandPromptTemplate(tmpl, "alpha beta gamma")
-	if got != "Fix alpha with alpha beta gamma and beta and beta gamma" {
-		t.Errorf("expand = %q", got)
-	}
-	got = ExpandPromptTemplate(PromptTemplate{Content: "no args: ${1:-fallback}"}, "")
-	if got != "no args: fallback" {
-		t.Errorf("default arg = %q", got)
-	}
-}
-
-// TestGlobalContextLayering 全局指令块存在且排在项目上下文之前（全局管
-// "我是谁、在什么环境"，项目可覆盖细节约定）
-func TestGlobalContextLayering(t *testing.T) {
-	prompt := BuildSystemPrompt(SystemPromptOptions{
-		GlobalContext:  "# 全局人设\n中文回复，谨慎删除。",
-		ProjectContext: "# 项目约定\n用 tab 缩进。",
-		Cwd:            "/tmp/proj",
-	})
-	if !strings.Contains(prompt, "<user_instructions>") || !strings.Contains(prompt, "全局人设") {
-		t.Errorf("missing global context: %q", prompt)
-	}
-	if strings.Index(prompt, "<user_instructions>") > strings.Index(prompt, "<project_context>") {
-		t.Errorf("global context must precede project context")
-	}
-}
-
 // TestLoadGlobalContext 全局指令文件读取（DOGE_CODING_AGENT_DIR 隔离），
 // ReloadConfig 后改动生效
 func TestLoadGlobalContext(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
-	if got := LoadGlobalContext(); got != "" {
+	if got := prompts.LoadGlobalContext(GlobalContextFile()); got != "" {
 		t.Fatalf("empty agent dir should yield no global context, got %q", got)
 	}
 	global := filepath.Join(dir, "AGENTS.md")
 	if err := os.WriteFile(global, []byte("v1 全局指令"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := LoadGlobalContext(); got != "v1 全局指令" {
+	if got := prompts.LoadGlobalContext(GlobalContextFile()); got != "v1 全局指令" {
 		t.Fatalf("global context = %q", got)
 	}
 
@@ -171,8 +85,8 @@ func TestLoadGlobalContext(t *testing.T) {
 		}
 	})
 	defer srv.Close()
-	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := NewModelRuntime(auth)
+	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
+	runtime := models.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,

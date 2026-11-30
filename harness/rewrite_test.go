@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -63,7 +64,7 @@ func TestRewriteTurnRebasesSession(t *testing.T) {
 		Cwd:            "/proj",
 		SessionManager: manager,
 		Session:        sess,
-		ModelRuntime:   NewModelRuntime(LoadAuthStore(filepath.Join(dir, "auth.json"))),
+		ModelRuntime:   models.NewModelRuntime(models.LoadAuthStore(filepath.Join(dir, "auth.json"))),
 	})
 	if err != nil {
 		t.Fatal(err)
