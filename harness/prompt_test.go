@@ -14,15 +14,14 @@ import (
 
 func TestLoadGlobalContext(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
-	if got := prompts.LoadGlobalContext(GlobalContextFile()); got != "" {
-		t.Fatalf("empty agent dir should yield no global context, got %q", got)
-	}
 	global := filepath.Join(dir, "AGENTS.md")
+	if got := prompts.LoadGlobalContext(global); got != "" {
+		t.Fatalf("missing file should yield no global context, got %q", got)
+	}
 	if err := os.WriteFile(global, []byte("v1 全局指令"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := prompts.LoadGlobalContext(GlobalContextFile()); got != "v1 全局指令" {
+	if got := prompts.LoadGlobalContext(global); got != "v1 全局指令" {
 		t.Fatalf("global context = %q", got)
 	}
 
@@ -53,6 +52,7 @@ func TestLoadGlobalContext(t *testing.T) {
 	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            proj,
+		Paths:          Paths{AgentDir: dir, ProjectDir: ".doge"},
 		Model:          model,
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,

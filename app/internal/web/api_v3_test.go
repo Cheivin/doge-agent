@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
@@ -97,6 +98,7 @@ func TestStatsContextFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
+		Paths:          dogepaths.Layout(),
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,

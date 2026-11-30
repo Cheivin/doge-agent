@@ -43,8 +43,14 @@ type AgentSessionOptions struct {
 	Skills          []skills.Skill
 	PromptTemplates []prompts.PromptTemplate
 
+	// Paths 配置/数据落点；零值 = 不读全局目录。
+	Paths Paths
+
+	// Identity 宿主产品身份（默认提示词与工具环境变量前缀）。
+	Identity Identity
+
 	// SkillsDirs 是技能发现目录（--skill 自定义时非默认目录），ReloadConfig
-	// 热刷新技能时重扫这里；空则回退默认目录（全局 + 项目）。
+	// 热刷新技能时重扫这里；空则回退 Paths 推导的目录（全局 + 项目）。
 	SkillsDirs []string
 
 	// Tools overrides the default built-in tool set.
@@ -76,6 +82,8 @@ type AgentSession struct {
 	skillsDirs      []string
 	promptTemplates []prompts.PromptTemplate
 	compaction      compaction.CompactionSettings
+	paths           Paths
+	identity        Identity
 	customPrompt    string
 	apiKey          string
 	// Tool configuration inherited by forked sessions (ForkNew/ForkSession):
@@ -145,7 +153,7 @@ type consumerEntry struct {
 // storage.
 func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	// 全局禁用的技能（settings.disabledSkills）加载前剔除，模型不可见也不可调用
-	loaded := skills.FilterDisabled(opts.Skills, DisabledSkillSet(opts.Cwd))
+	loaded := skills.FilterDisabled(opts.Skills, DisabledSkillSet(opts.Paths, opts.Cwd))
 	s := &AgentSession{
 		Cwd:             opts.Cwd,
 		Settings:        opts.Settings,
@@ -158,6 +166,8 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 		apiKey:          opts.APIKey,
 		customTools:     opts.Tools,
 		extraTools:      opts.ExtraTools,
+		paths:           opts.Paths,
+		identity:        opts.Identity,
 		cwdCell:         tools.NewCwdCell(opts.Cwd),
 	}
 	if s.Settings != nil {
@@ -203,7 +213,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 
 	// Permission policy: global + project files; built-in high-risk
 	// command denial applies even without a config file.
-	if policy, err := permissions.LoadPolicy(permissions.DefaultPaths(AgentDir(), opts.Cwd)...); err != nil {
+	if policy, err := permissions.LoadPolicy(permissions.DefaultPaths(opts.Paths.AgentDir, opts.Paths.projectDir(opts.Cwd))...); err != nil {
 		return nil, err
 	} else {
 		decider := permissions.NewDecider(policy, opts.Cwd, opts.PermissionAskHandler)
@@ -220,7 +230,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	agentOpts := agent.AgentOptions{
 		BeforeToolCall:  s.checkToolPermission,
 		PrepareNextTurn: s.prepareNextTurn,
-		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded),
+		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded, opts.Paths),
 		Model:           opts.Model,
 		ThinkingLevel:   opts.ThinkingLevel,
 		Tools:           toolSet,
@@ -321,11 +331,11 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 // buildSystemPromptWithTools assembles the prompt without needing the agent.
 // 全局（~/.doge/agent/AGENTS.md）与项目（cwd 的 AGENTS.md/CLAUDE.md）上下文
 // 都在组装时现读，重载提示词即重读文件。
-func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill) string {
+func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill, paths Paths) string {
 	return prompts.BuildSystemPrompt(prompts.SystemPromptOptions{
 		CustomPrompt:   customPrompt,
 		Tools:          toolSet,
-		GlobalContext:  prompts.LoadGlobalContext(GlobalContextFile()),
+		GlobalContext:  prompts.LoadGlobalContext(paths.globalContextFile()),
 		ProjectContext: prompts.LoadProjectContext(cwd),
 		Skills:         skills,
 		Cwd:            cwd,
@@ -336,7 +346,7 @@ func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool,
 // after tool changes).
 func (s *AgentSession) buildSystemPrompt(customPrompt string) string {
 	state := s.Agent.State()
-	return buildSystemPromptWithTools(customPrompt, state.Tools, s.Cwd, s.loadedSkills())
+	return buildSystemPromptWithTools(customPrompt, state.Tools, s.Cwd, s.loadedSkills(), s.paths)
 }
 
 // loadedSkills 返回当前技能集快照（reloadSkills 可从 HTTP goroutine 写入，
@@ -655,7 +665,7 @@ func (s *AgentSession) ReloadConfig() error {
 		}
 	}
 	if s.ModelRuntime != nil {
-		if err := s.ModelRuntime.Reload(ModelsFile()); err != nil {
+		if err := s.ModelRuntime.Reload(s.paths.modelsFile()); err != nil {
 			return err
 		}
 		s.refreshCurrentModel()
@@ -674,10 +684,10 @@ func (s *AgentSession) ReloadConfig() error {
 func (s *AgentSession) reloadSkills() {
 	dirs := s.skillsDirs
 	if len(dirs) == 0 {
-		dirs = SkillsDirs(s.Cwd)
+		dirs = s.paths.skillsDirs(s.Cwd)
 	}
 	fresh := skills.LoadSkills(dirs...)
-	fresh = skills.FilterDisabled(fresh, DisabledSkillSet(s.Cwd))
+	fresh = skills.FilterDisabled(fresh, DisabledSkillSet(s.paths, s.Cwd))
 	// skills 与 agent loop（prepareNextTurn/expandCommands）并发读，写必须持锁
 	s.mu.Lock()
 	unchanged := slices.Equal(s.skills, fresh)
@@ -720,7 +730,7 @@ func (s *AgentSession) refreshCurrentModel() {
 // reloadPermissions reloads the permission policy and re-wires the LLM
 // approver to match the new policy.
 func (s *AgentSession) reloadPermissions() error {
-	policy, err := permissions.LoadPolicy(permissions.DefaultPaths(AgentDir(), s.Cwd)...)
+	policy, err := permissions.LoadPolicy(permissions.DefaultPaths(s.paths.AgentDir, s.paths.projectDir(s.Cwd))...)
 	if err != nil {
 		return err
 	}
@@ -1015,7 +1025,7 @@ func (s *AgentSession) activateSession(sess *session.Session) error {
 	}
 	s.Agent.Reset()
 	s.Agent.SetMessages(msgs)
-	s.Agent.SetSystemPrompt(buildSystemPromptWithTools(s.customPrompt, s.Agent.State().Tools, s.Cwd, s.loadedSkills()))
+	s.Agent.SetSystemPrompt(buildSystemPromptWithTools(s.customPrompt, s.Agent.State().Tools, s.Cwd, s.loadedSkills(), s.paths))
 
 	s.mu.Lock()
 	s.Session = sess
@@ -1072,6 +1082,8 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 		Session:         sess,
 		Settings:        s.Settings,
 		ModelRuntime:    s.ModelRuntime,
+		Paths:           s.paths,
+		Identity:        s.identity,
 		Skills:          s.loadedSkills(),
 		SkillsDirs:      s.skillsDirs,
 		PromptTemplates: s.promptTemplates,
@@ -1174,6 +1186,8 @@ func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel
 		Session:         sess,
 		Settings:        s.Settings,
 		ModelRuntime:    s.ModelRuntime,
+		Paths:           s.paths,
+		Identity:        s.identity,
 		Skills:          s.loadedSkills(),
 		SkillsDirs:      s.skillsDirs,
 		PromptTemplates: s.promptTemplates,
@@ -1185,8 +1199,8 @@ func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel
 	// 无人值守会话收紧：外部目录默认拒绝（仅上传暂存区例外——远端任务
 	// 下发的文件落在这里），堵住 readonly 借 read 读 auth.json/mesh-key、
 	// write 借路径改写 permissions.json/automations.json 提权
-	if base, err := permissions.LoadPolicy(permissions.DefaultPaths(AgentDir(), cwd)...); err == nil {
-		fork.permissions.SetPolicy(permissions.UnattendedPolicy(base, UploadsDir()))
+	if base, err := permissions.LoadPolicy(permissions.DefaultPaths(s.paths.AgentDir, s.paths.projectDir(cwd))...); err == nil {
+		fork.permissions.SetPolicy(permissions.UnattendedPolicy(base, s.paths.uploadsDir()))
 	}
 	return fork, nil
 }

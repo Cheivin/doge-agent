@@ -14,8 +14,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/uploads"
 )
@@ -31,7 +31,7 @@ func skillNames(skills []skills.Skill) []string {
 // startMeshNode 加载 mesh 配置、解析 token（meshToken 覆盖 mesh.json）、构建
 // 节点并后台启动。未编译 mesh 或无 token 时返回错误。
 func startMeshNode(opts Options, skillList []string, model *ai.Model, uploadStore *uploads.Store) (mesh.Mesh, context.CancelFunc, []*agent.AgentTool, error) {
-	path := filepath.Join(harness.AgentDir(), "mesh.json")
+	path := filepath.Join(dogepaths.AgentDir(), "mesh.json")
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("mesh config: %v", err)

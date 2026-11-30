@@ -283,12 +283,18 @@ func levelRank(v string) int {
 	return 0 // allow or empty
 }
 
-// DefaultPaths returns the global and project policy file paths.
-func DefaultPaths(agentDir, cwd string) []string {
-	return []string{
-		filepath.Join(agentDir, "permissions.json"),
-		filepath.Join(cwd, ".doge", "permissions.json"),
+// DefaultPaths returns the global policy path and the project policy path.
+// projectDir is the project config directory (e.g. cwd/.doge); empty skips the
+// project layer, so the library carries no fixed directory name.
+func DefaultPaths(agentDir, projectDir string) []string {
+	var paths []string
+	if agentDir != "" {
+		paths = append(paths, filepath.Join(agentDir, "permissions.json"))
 	}
+	if projectDir != "" {
+		paths = append(paths, filepath.Join(projectDir, "permissions.json"))
+	}
+	return paths
 }
 
 // UnattendedPolicy derives the policy for unattended sessions (remote mesh

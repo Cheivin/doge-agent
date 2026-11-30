@@ -7,6 +7,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
@@ -24,7 +25,7 @@ type (
 // Overview 配置总览：文件位置 + 生效设置 + mcp/skills 概况
 func (s *ConfigService) Overview() (map[string]any, error) {
 	cwd := s.d.Backend.Status().Cwd
-	settings, err := harness.LoadSettings(harness.SettingsFile(), harness.ProjectSettingsFile(cwd))
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, errInternal(err)
 	}
@@ -32,26 +33,26 @@ func (s *ConfigService) Overview() (map[string]any, error) {
 	if s.d.Mcp != nil {
 		mcpOverview = map[string]any{"enabled": s.d.Mcp.Enabled(), "servers": s.d.Mcp.Servers()}
 	}
-	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
+	loaded := skills.LoadSkills(dogepaths.SkillsDirs(cwd)...)
 	names := make([]string, 0, len(loaded))
 	for _, sk := range loaded {
 		names = append(names, sk.Name)
 	}
 	return map[string]any{
 		"version":     "",
-		"agentDir":    harness.AgentDir(),
+		"agentDir":    dogepaths.AgentDir(),
 		"cwd":         cwd,
 		"meshEnabled": s.d.Mesh != nil,
 		"paths": map[string]string{
-			"settings":        harness.SettingsFile(),
-			"projectSettings": harness.ProjectSettingsFile(cwd),
-			"models":          harness.ModelsFile(),
-			"auth":            harness.AuthFile(),
-			"sessions":        harness.SessionsDir(),
-			"logs":            harness.LogFile(),
-			"meshConfig":      filepath.Join(harness.AgentDir(), "mesh.json"),
-			"uploads":         harness.UploadsDir(),
-			"mcpConfig":       filepath.Join(harness.AgentDir(), "mcp.json"),
+			"settings":        dogepaths.SettingsFile(),
+			"projectSettings": dogepaths.ProjectSettingsFile(cwd),
+			"models":          dogepaths.ModelsFile(),
+			"auth":            dogepaths.AuthFile(),
+			"sessions":        dogepaths.SessionsDir(),
+			"logs":            dogepaths.LogFile(),
+			"meshConfig":      filepath.Join(dogepaths.AgentDir(), "mesh.json"),
+			"uploads":         dogepaths.UploadsDir(),
+			"mcpConfig":       filepath.Join(dogepaths.AgentDir(), "mcp.json"),
 			"mcpProject":      filepath.Join(cwd, ".doge", "mcp.json"),
 			"mcpShared":       filepath.Join(cwd, ".mcp.json"),
 		},
@@ -59,7 +60,7 @@ func (s *ConfigService) Overview() (map[string]any, error) {
 		"setup":    web.SetupOverview(s.d.Backend, settings.Settings),
 		"mcp":      mcpOverview,
 		"skills": map[string]any{
-			"dirs":  harness.SkillsDirs(cwd),
+			"dirs":  dogepaths.SkillsDirs(cwd),
 			"count": len(loaded),
 			"names": names,
 		},
@@ -260,5 +261,5 @@ func (s *ConfigService) PermissionsPut(policy permissions.Policy) map[string]any
 
 // permissionsPath permissions.json 路径
 func permissionsPath() string {
-	return filepath.Join(harness.AgentDir(), "permissions.json")
+	return filepath.Join(dogepaths.AgentDir(), "permissions.json")
 }

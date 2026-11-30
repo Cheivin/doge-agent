@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/permissions"
@@ -211,7 +211,7 @@ func applyModelsConfig(meta *uploads.Meta, confirm bool, d ApplyDeps) (map[strin
 		return map[string]any{"ok": true, "dryRun": true,
 			"diff": fmt.Sprintf("将导入 %d 个模型定义：\n- %s", len(models), strings.Join(specs, "\n- "))}, nil
 	}
-	target := harness.ModelsFile()
+	target := dogepaths.ModelsFile()
 	LockApply(func() {
 		BackupFile(target)
 		err = WriteFileAtomic(target, data, 0o644)
@@ -249,7 +249,7 @@ func applySkillsZip(store *uploads.Store, meta *uploads.Meta, confirm bool, d Ap
 		return map[string]any{"ok": true, "dryRun": true, "diff": b.String(), "files": len(files)}, nil
 	}
 	// 安装目标固定为全局 skills 目录（与 --skill 自定义目录解耦）
-	dest := filepath.Join(harness.AgentDir(), "skills")
+	dest := filepath.Join(dogepaths.AgentDir(), "skills")
 	installed := make([]string, 0, len(loaded))
 	var installErr error
 	LockApply(func() {
@@ -291,7 +291,7 @@ func applyPermissionsConfig(meta *uploads.Meta, confirm bool, d ApplyDeps) (map[
 	if !confirm {
 		return map[string]any{"ok": true, "dryRun": true, "diff": permissionsSummary(policy)}, nil
 	}
-	target := filepath.Join(harness.AgentDir(), "permissions.json")
+	target := filepath.Join(dogepaths.AgentDir(), "permissions.json")
 	LockApply(func() {
 		BackupFile(target)
 		err = WriteFileAtomic(target, data, 0o644)
@@ -327,9 +327,9 @@ type placeRoot struct {
 func placeRoots(cwd string) []placeRoot {
 	return []placeRoot{
 		{cwd, false},
-		{filepath.Join(harness.AgentDir(), "skills"), false},
-		{harness.ModelsFile(), true},
-		{filepath.Join(harness.AgentDir(), "mcp.json"), true},
+		{filepath.Join(dogepaths.AgentDir(), "skills"), false},
+		{dogepaths.ModelsFile(), true},
+		{filepath.Join(dogepaths.AgentDir(), "mcp.json"), true},
 	}
 }
 

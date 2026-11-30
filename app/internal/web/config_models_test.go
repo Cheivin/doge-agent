@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/session"
 )
@@ -34,7 +35,7 @@ func TestConfigModelsUpsertRenameReplace(t *testing.T) {
 
 	// 种一份 models.json
 	custom := `[{"id":"custom-a","name":"A","api":"openai-completions","provider":"mygw"}]`
-	if err := os.WriteFile(harness.ModelsFile(), []byte(custom), 0o600); err != nil {
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(custom), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -45,7 +46,7 @@ func TestConfigModelsUpsertRenameReplace(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("rename upsert status=%d body=%v", code, m)
 	}
-	data, err := os.ReadFile(harness.ModelsFile())
+	data, err := os.ReadFile(dogepaths.ModelsFile())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestConfigModelsUpsertRenameReplace(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("create status=%d", code)
 	}
-	data, _ = os.ReadFile(harness.ModelsFile())
+	data, _ = os.ReadFile(dogepaths.ModelsFile())
 	if got, want := countOccurrences(string(data), `"id"`), 2; got != want {
 		t.Fatalf("after create models.json has %d entries, want 2", got)
 	}
@@ -85,11 +86,11 @@ func TestConfigModelsDeleteFallback(t *testing.T) {
 
 	custom := `[{"id":"custom-a","name":"A","api":"openai-completions","provider":"mygw","contextWindow":100000},
 	            {"id":"custom-b","name":"B","api":"openai-completions","provider":"mygw","contextWindow":100000}]`
-	if err := os.WriteFile(harness.ModelsFile(), []byte(custom), 0o600); err != nil {
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(custom), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// settings 默认指向将被删除的模型
-	if err := harness.SaveSettings(harness.SettingsFile(), harness.Settings{
+	if err := harness.SaveSettings(dogepaths.SettingsFile(), harness.Settings{
 		DefaultProvider: "mygw", DefaultModel: "custom-a",
 	}); err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestConfigModelsDeleteFallback(t *testing.T) {
 		t.Fatalf("delete status=%d", code)
 	}
 	// settings 默认已清除（fallback 链下次启动接管）
-	settings, err := harness.LoadSettings(harness.SettingsFile(), filepath.Join(agentDir, "proj", ".doge", "settings.json"))
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), filepath.Join(agentDir, "proj", ".doge", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

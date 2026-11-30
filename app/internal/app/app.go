@@ -13,6 +13,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/web"
@@ -75,10 +76,10 @@ type (
 
 // Prepare 准备 agent 目录与设置（全局 + 项目）
 func Prepare(cwd string) (*Env, error) {
-	if err := harness.EnsureAgentDir(); err != nil {
+	if err := dogepaths.EnsureAgentDir(); err != nil {
 		return nil, err
 	}
-	settings, err := harness.LoadSettings(harness.SettingsFile(), harness.ProjectSettingsFile(cwd))
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +96,7 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 		return err
 	}
 	return logx.Setup(logx.Options{
-		Path:   harness.LogFile(),
+		Path:   dogepaths.LogFile(),
 		Level:  lvl,
 		Stderr: consoleLog,
 		Banner: fmt.Sprintf("doge %s pid %d level %s", version, os.Getpid(), lvl),
@@ -105,14 +106,14 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 // Assemble 装配模型运行时、会话、技能、上传暂存区、mesh 与 MCP
 func Assemble(e *Env, opts Options) (*App, error) {
 	// 模型运行时（认证 + 目录）；传输选项随实例注入，不落进程全局
-	auth := models.LoadAuthStore(harness.AuthFile())
+	auth := models.LoadAuthStore(dogepaths.AuthFile())
 	aiOpts := ai.Options{UserAgent: dogeUserAgent(opts.Version)}
 	if secs := e.Settings.Settings.StreamIdleSeconds; secs > 0 {
 		d := time.Duration(secs) * time.Second
 		aiOpts.StreamIdleTimeout = &d
 	}
 	runtime := models.NewModelRuntime(auth, aiOpts)
-	if err := runtime.AddCustomModels(harness.ModelsFile()); err != nil {
+	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		return nil, err
 	}
 
@@ -141,7 +142,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	}
 
 	// 会话选择
-	manager := session.NewSessionManager(harness.SessionsDir())
+	manager := session.NewSessionManager(dogepaths.SessionsDir())
 	var session *session.Session
 	switch {
 	case opts.NoSession:
@@ -168,7 +169,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		if filepath.IsAbs(opts.SessionID) {
 			session, err = manager.LoadSession(opts.SessionID)
 		} else {
-			session, err = manager.LoadSession(filepath.Join(harness.SessionsDir(), opts.SessionID))
+			session, err = manager.LoadSession(filepath.Join(dogepaths.SessionsDir(), opts.SessionID))
 		}
 		if err != nil {
 			return nil, err
@@ -178,19 +179,19 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	}
 
 	// 技能和提示词模板
-	skillDirs := harness.SkillsDirs(e.Cwd)
+	skillDirs := dogepaths.SkillsDirs(e.Cwd)
 	if opts.Skills != "" {
 		skillDirs = []string{opts.Skills}
 	}
 	loaded := skills.LoadSkills(skillDirs...)
-	templates := prompts.LoadPromptTemplates(harness.PromptTemplateDirs(e.Cwd)...)
+	templates := prompts.LoadPromptTemplates(dogepaths.PromptTemplateDirs(e.Cwd)...)
 	if opts.Prompts != "" {
 		templates = prompts.LoadPromptTemplates(opts.Prompts)
 	}
 
 	// 上传暂存区：web 与 mesh 共用（settings.uploads 节配置，未配置取默认值）。
 	// 周期清理挂在这里而不是 web server：TUI-only / mesh-only 同样生效
-	uploadStore := uploads.NewStore(harness.UploadsDir(), e.Settings.UploadsConfig())
+	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), e.Settings.UploadsConfig())
 	sweepCtx, sweepCancel := context.WithCancel(context.Background())
 	uploadStore.StartSweep(sweepCtx)
 
@@ -207,12 +208,14 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	// 指针回填（工具闭包执行期才读）；调度器只在常驻进程形态挂载（print 即
 	// 退不挂），settings.automation.enabled=false 可整体停用
 	autoCfg := automation.ConfigFromSettings(e.Settings.AutomationConfig())
-	autoStore := automation.NewStore(harness.AutomationsFile(), autoCfg)
+	autoStore := automation.NewStore(dogepaths.AutomationsFile(), autoCfg)
 	autoDeps := &automation.ToolDeps{Store: autoStore}
 	autoSettings := e.Settings.Settings.Automation
 
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
 		Cwd:             e.Cwd,
+		Paths:           dogepaths.Layout(),
+		Identity:        dogepaths.Identity(),
 		Model:           model,
 		ThinkingLevel:   thinking,
 		CustomPrompt:    opts.SystemPrompt,
@@ -243,7 +246,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 
 	// MCP：发现配置，构建代理+直接工具，挂载到会话
 	mcpMgr := mcp.New(mcp.Options{
-		AgentDir:   harness.AgentDir(),
+		AgentDir:   dogepaths.AgentDir(),
 		Cwd:        e.Cwd,
 		ConfigPath: opts.McpConfig,
 		NoMcp:      opts.NoMcp,
@@ -258,7 +261,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	// 定时任务：执行器绑定共享会话（fork 模板 + 回注目标），调度器随
 	// opts.Scheduler 挂载（常驻形态），cancel 收口进 App；管理面恒装配
 	// （Web/桌面/CLI 入口共用，print 模式也可用）
-	autoDeps.Runner = automation.NewRunner(autoStore, sess, harness.AutomationsDir(), autoCfg)
+	autoDeps.Runner = automation.NewRunner(autoStore, sess, dogepaths.AutomationsDir(), autoCfg)
 	autoDeps.Session = sess
 	autoAPI := automation.NewAPI(autoStore, autoDeps.Runner)
 	var automationCancel context.CancelFunc

@@ -176,13 +176,13 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 // system prompt carries explicit guidance to use it (and not to hunt for a CLI),
 // so the model dispatches remote tasks via the tool instead of going to bash.
 func TestSystemPromptMeshGuidance(t *testing.T) {
-	with := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "remote_agent"}}, t.TempDir(), nil)
+	with := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "remote_agent"}}, t.TempDir(), nil, Paths{})
 	for _, want := range []string{"Mesh collaboration", "remote_agent", "shell or CLI command for dispatching remote tasks"} {
 		if !strings.Contains(with, want) {
 			t.Fatalf("mesh guidance missing %q:\n%s", want, with)
 		}
 	}
-	without := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "read"}}, t.TempDir(), nil)
+	without := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "read"}}, t.TempDir(), nil, Paths{})
 	if strings.Contains(without, "Mesh collaboration") {
 		t.Fatal("mesh guidance must not appear without remote_agent")
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/app/internal/app"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
 )
@@ -157,7 +158,7 @@ func displayWebAccess(host string, port int, token string, tuiActive bool) {
 
 // writeWebTokenFile 持久化令牌供脚本/用户引用
 func writeWebTokenFile(token string) error {
-	path := filepath.Join(harness.AgentDir(), "web-token")
+	path := filepath.Join(dogepaths.AgentDir(), "web-token")
 	return os.WriteFile(path, []byte(token+"\n"), 0o600)
 }
 

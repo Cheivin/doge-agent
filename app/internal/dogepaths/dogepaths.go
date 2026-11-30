@@ -1,14 +1,14 @@
-package harness
+package dogepaths
 
 import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/harness"
 )
 
-// Config paths: everything lives under ~/.doge/agent
-// unless DOGE_CODING_AGENT_DIR overrides it.
+// Package dogepaths doge-agent 的默认目录布局：~/.doge/agent（DOGE_CODING_AGENT_DIR
+// 可覆盖）。这些约定是 doge 的业务选择，不属于库——库通过 harness.Paths 接收。
 
 const configDirName = ".doge"
 
@@ -122,6 +122,19 @@ func EnsureAgentDir() error {
 	return nil
 }
 
-// ApiKey is resolved through ai.ResolveAPIKey; the auth store adapter lives
-// in model_runtime.go.
-var _ = ai.StopReasonStop
+// Layout 返回 doge 的默认路径布局（注入 harness 会话）。
+func Layout() harness.Paths {
+	return harness.Paths{
+		AgentDir:          AgentDir(),
+		ProjectDir:        configDirName,
+		SessionsDir:       SessionsDir(),
+		UploadsDir:        UploadsDir(),
+		ModelsFile:        ModelsFile(),
+		GlobalContextFile: GlobalContextFile(),
+	}
+}
+
+// Identity 返回 doge 的产品身份（默认提示词与子进程环境变量前缀）。
+func Identity() harness.Identity {
+	return harness.Identity{Name: "doge", EnvPrefix: "DOGE"}
+}

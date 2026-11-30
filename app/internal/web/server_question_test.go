@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
@@ -32,7 +33,8 @@ func newRealSession(t *testing.T) *harness.AgentSession {
 		t.Fatal(err)
 	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
+		Paths: dogepaths.Layout(),
+		Cwd:   dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
 	})
 	if err != nil {
 		t.Fatal(err)

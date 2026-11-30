@@ -12,8 +12,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/permissions"
 )
 
@@ -52,7 +52,7 @@ func (s *Server) handleSessionMessages(w http.ResponseWriter, r *http.Request) {
 
 // permissionsPath 全局权限策略文件（与桌面端 ConfigService 同一定位）
 func permissionsPath() string {
-	return filepath.Join(harness.AgentDir(), "permissions.json")
+	return filepath.Join(dogepaths.AgentDir(), "permissions.json")
 }
 
 // handlePermissionsGet 读权限策略（文件不存在返回空策略，形状与桌面绑定一致）
@@ -108,7 +108,7 @@ func (s *Server) handlePermissionsPut(w http.ResponseWriter, r *http.Request) {
 
 // meshConfigPath mesh.json 路径（与桌面端 MeshService 同一定位）
 func meshConfigPath() string {
-	return filepath.Join(harness.AgentDir(), "mesh.json")
+	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
 }
 
 // handleMeshRunning mesh 节点运行状态（无运行时钩子 503：web 宿主可能只持

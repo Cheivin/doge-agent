@@ -37,6 +37,7 @@ func newAttachmentSession(t *testing.T, imageInput bool) *AgentSession {
 	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
+		Paths:          Paths{AgentDir: dir, ProjectDir: ".doge"},
 		Model:          model,
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,

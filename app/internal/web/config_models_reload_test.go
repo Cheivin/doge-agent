@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
@@ -33,6 +34,7 @@ func newReloadTestSession(t *testing.T, dir string) *harness.AgentSession {
 		t.Fatal(err)
 	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
+		Paths:          dogepaths.Layout(),
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
@@ -52,7 +54,7 @@ func TestConfigModelsEditReloadsAgentModel(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
 	// 种 models.json：mock/m1 走自定义 baseUrl
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"m1","name":"m1","api":"openai-completions","provider":"mock","baseUrl":"http://127.0.0.1:9","contextWindow":123456}]`,
 	), 0o600); err != nil {
 		t.Fatal(err)
@@ -89,7 +91,7 @@ func TestConfigModelsEditReloadsAgentModel(t *testing.T) {
 func TestConfigModelsEditKeepsExtendedFields(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"m1","name":"m1","api":"openai-completions","provider":"mock","baseUrl":"http://127.0.0.1:9",
 		   "headers":{"X-Gateway":"gw1"},"sessionAffinity":"openai","impersonate":"curl/8","contextWindow":123456}]`,
 	), 0o600); err != nil {
@@ -107,7 +109,7 @@ func TestConfigModelsEditKeepsExtendedFields(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("upsert status=%d body=%v", code, m)
 	}
-	custom, err := models.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(dogepaths.ModelsFile())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestConfigModelsEditReloadsAllWindows(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
 	llm := startMockLLM(t)
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"mock-model","name":"mock-model","api":"openai-completions","provider":"mock","baseUrl":"`+llm.URL+`","contextWindow":100000}]`,
 	), 0o600); err != nil {
 		t.Fatal(err)
@@ -197,7 +199,7 @@ func TestConfigModelsRenameFollowsDefaultInProjectSettings(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"old","name":"old","api":"openai-completions","provider":"gw"}]`,
 	), 0o600); err != nil {
 		t.Fatal(err)
@@ -236,7 +238,7 @@ func TestConfigModelsDeleteFollowsDefaultInProjectSettings(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"old","name":"old","api":"openai-completions","provider":"gw"}]`,
 	), 0o600); err != nil {
 		t.Fatal(err)
@@ -266,7 +268,7 @@ func TestConfigModelsEditHealsDuplicateEntries(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
 	// 遗留文件：同 key 两条（旧 baseUrl 各异）
-	if err := os.WriteFile(harness.ModelsFile(), []byte(
+	if err := os.WriteFile(dogepaths.ModelsFile(), []byte(
 		`[{"id":"m1","name":"m1","api":"openai-completions","provider":"gw","baseUrl":"http://a.example/v1"},
 		  {"id":"m1","name":"m1","api":"openai-completions","provider":"gw","baseUrl":"http://b.example/v1"}]`,
 	), 0o600); err != nil {
@@ -283,7 +285,7 @@ func TestConfigModelsEditHealsDuplicateEntries(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("upsert status=%d body=%v", code, m)
 	}
-	custom, err := models.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(dogepaths.ModelsFile())
 	if err != nil {
 		t.Fatal(err)
 	}

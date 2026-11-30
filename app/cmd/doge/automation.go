@@ -16,13 +16,13 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/app/internal/app"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/automation"
-	"github.com/Cheivin/doge-agent/harness"
 )
 
 // automationStore 构建直接读写定义文件的存储（无会话依赖）
 func automationStore() *automation.Store {
-	return automation.NewStore(harness.AutomationsFile(), automation.DefaultConfig())
+	return automation.NewStore(dogepaths.AutomationsFile(), automation.DefaultConfig())
 }
 
 // runAutomationCommand 分发 automation 子命令，返回进程退出码
@@ -80,7 +80,7 @@ func automationListCmd() int {
 		fmt.Printf("  %-16s %s  next=%s  status=%s  runs=%d (scheduled %d)\n",
 			"", describeScheduleCLI(a.Schedule), formatUnixCLI(a.NextRunAt), state, a.RunCountTotal, a.ScheduledRunCount)
 	}
-	fmt.Println("\n(config: " + harness.AutomationsFile() + ")")
+	fmt.Println("\n(config: " + dogepaths.AutomationsFile() + ")")
 	return 0
 }
 
@@ -197,7 +197,7 @@ func automationGetCmd(args []string) int {
 		formatUnixCLI(a.NextRunAt), formatUnixCLI(a.LastRunAt), a.Status, a.Recurring, a.MaxRuns)
 	fmt.Printf("  cwd=%s model=%q level=%s\n", a.Cwd, a.Model, a.Level)
 	fmt.Printf("  prompt:\n%s\n", a.Prompt)
-	runs := automation.NewRunner(store, nil, harness.AutomationsDir(), automation.DefaultConfig())
+	runs := automation.NewRunner(store, nil, dogepaths.AutomationsDir(), automation.DefaultConfig())
 	history, _ := runs.History(a.ID, 3)
 	for _, run := range history {
 		fmt.Printf("  %s  %s  trigger=%s started=%s session=%s\n",
@@ -308,7 +308,7 @@ func automationHistoryCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, "doge automation history: an id argument is required")
 		return 2
 	}
-	runs := automation.NewRunner(automationStore(), nil, harness.AutomationsDir(), automation.DefaultConfig())
+	runs := automation.NewRunner(automationStore(), nil, dogepaths.AutomationsDir(), automation.DefaultConfig())
 	history, err := runs.History(rest[0], *limit)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -370,7 +370,7 @@ Usage:
   doge automation history <id> [--limit N]                run ledger
 
 All commands except `+"`run`"+` are file operations on
-`+harness.AutomationsFile()+` — a resident doge process (TUI/Web/desktop)
+`+dogepaths.AutomationsFile()+` — a resident doge process (TUI/Web/desktop)
 picks changes up within one 20s scheduler tick. The prompt must be a complete
 self-contained instruction: it runs unattended in a fresh session with no
 conversation context. Boundary: automations only fire while a doge process is

@@ -13,13 +13,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/harness"
 )
 
 // meshConfigPath returns the mesh.json path inside the doge agent dir.
 func meshConfigPath() string {
-	return filepath.Join(harness.AgentDir(), "mesh.json")
+	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
 }
 
 // multiFlag collects repeated string flags (e.g. --bootstrap a --bootstrap b).

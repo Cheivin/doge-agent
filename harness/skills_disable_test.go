@@ -13,16 +13,16 @@ import (
 // TestSetSkillEnabled 全局启停技能往返：禁用去重追加、启用移除、落盘 settings.json
 func TestSetSkillEnabled(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
+	paths := Paths{AgentDir: dir, ProjectDir: ".doge"}
 
-	if err := SetSkillEnabled("demo", false); err != nil {
+	if err := SetSkillEnabled(paths, "demo", false); err != nil {
 		t.Fatal(err)
 	}
 	// 重复禁用去重
-	if err := SetSkillEnabled("demo", false); err != nil {
+	if err := SetSkillEnabled(paths, "demo", false); err != nil {
 		t.Fatal(err)
 	}
-	if set := DisabledSkillSet(dir); !set["demo"] {
+	if set := DisabledSkillSet(paths, dir); !set["demo"] {
 		t.Fatalf("disabled set = %v", set)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
@@ -33,10 +33,10 @@ func TestSetSkillEnabled(t *testing.T) {
 		t.Fatalf("settings.json = %s", string(data))
 	}
 
-	if err := SetSkillEnabled("demo", true); err != nil {
+	if err := SetSkillEnabled(paths, "demo", true); err != nil {
 		t.Fatal(err)
 	}
-	if DisabledSkillSet(dir)["demo"] {
+	if DisabledSkillSet(paths, dir)["demo"] {
 		t.Fatal("demo still disabled after enable")
 	}
 }
@@ -46,7 +46,6 @@ func TestSetSkillEnabled(t *testing.T) {
 func TestDisabledSkillsFiltered(t *testing.T) {
 	dir := t.TempDir()
 	agentDir := filepath.Join(dir, "agent")
-	t.Setenv("DOGE_CODING_AGENT_DIR", agentDir)
 	if err := os.MkdirAll(agentDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +65,7 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
+		Paths:          Paths{AgentDir: agentDir, ProjectDir: ".doge"},
 		Skills:         skills.LoadSkills(skillsDir),
 		SkillsDirs:     []string{skillsDir},
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
@@ -85,7 +85,7 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 	}
 
 	// 运行中停用 live，热重载后同样剔除
-	if err := SetSkillEnabled("live", false); err != nil {
+	if err := SetSkillEnabled(Paths{AgentDir: agentDir, ProjectDir: ".doge"}, "live", false); err != nil {
 		t.Fatal(err)
 	}
 	sess.reloadSkills()
@@ -98,7 +98,6 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 func TestSkillsInfoDisabled(t *testing.T) {
 	dir := t.TempDir()
 	agentDir := filepath.Join(dir, "agent")
-	t.Setenv("DOGE_CODING_AGENT_DIR", agentDir)
 	if err := os.MkdirAll(agentDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +107,7 @@ func TestSkillsInfoDisabled(t *testing.T) {
 	}
 	sess := &AgentSession{
 		Cwd:    dir,
+		paths:  Paths{AgentDir: agentDir, ProjectDir: ".doge"},
 		skills: []skills.Skill{{Name: "demo", Description: "demo skill"}, {Name: "live", Description: "live skill"}},
 	}
 	infos := sess.SkillsInfo()

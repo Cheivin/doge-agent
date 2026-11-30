@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/skills"
@@ -13,8 +14,8 @@ import (
 // SkillsList 已安装技能清单（发现目录重扫，元数据不含正文）。会话级视图
 // （agent 实际加载的集合）由各传输的会话接口提供。
 func SkillsList(cwd string) (map[string]any, *Error) {
-	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
-	disabled := harness.DisabledSkillSet(cwd)
+	loaded := skills.LoadSkills(dogepaths.SkillsDirs(cwd)...)
+	disabled := harness.DisabledSkillSet(dogepaths.Layout(), cwd)
 	infos := make([]skills.SkillInfo, 0, len(loaded))
 	for _, sk := range loaded {
 		infos = append(infos, skills.SkillInfo{
@@ -26,13 +27,13 @@ func SkillsList(cwd string) (map[string]any, *Error) {
 			Disabled:               disabled[sk.Name],
 		})
 	}
-	return map[string]any{"dirs": harness.SkillsDirs(cwd), "skills": infos}, nil
+	return map[string]any{"dirs": dogepaths.SkillsDirs(cwd), "skills": infos}, nil
 }
 
 // SkillDetail 单个技能全文与文件树（元数据 + SKILL.md 正文 + 包内文件树）
 func SkillDetail(cwd, name string) (skills.SkillDetail, *Error) {
-	disabled := harness.DisabledSkillSet(cwd)
-	for _, sk := range skills.LoadSkills(harness.SkillsDirs(cwd)...) {
+	disabled := harness.DisabledSkillSet(dogepaths.Layout(), cwd)
+	for _, sk := range skills.LoadSkills(dogepaths.SkillsDirs(cwd)...) {
 		if sk.Name == name {
 			view := skills.SkillDetailView(sk)
 			view.Disabled = disabled[sk.Name]
@@ -45,7 +46,7 @@ func SkillDetail(cwd, name string) (skills.SkillDetail, *Error) {
 // SkillSetEnabled 全局启停技能：写入全局 settings.json 的 disabledSkills 后
 // 热重载（会话重扫技能目录时剔除/恢复）
 func SkillSetEnabled(name string, enabled bool, d ConfigDeps) (map[string]any, *Error) {
-	if err := harness.SetSkillEnabled(name, enabled); err != nil {
+	if err := harness.SetSkillEnabled(dogepaths.Layout(), name, enabled); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] skill %s enabled=%v", name, enabled)
@@ -58,9 +59,9 @@ func SkillDelete(name, cwd string, d ConfigDeps) (map[string]any, *Error) {
 	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
 		return nil, Invalid("invalid skill name")
 	}
-	userDir := filepath.Join(harness.AgentDir(), "skills")
+	userDir := filepath.Join(dogepaths.AgentDir(), "skills")
 	target := ""
-	for _, sk := range skills.LoadSkills(harness.SkillsDirs(cwd)...) {
+	for _, sk := range skills.LoadSkills(dogepaths.SkillsDirs(cwd)...) {
 		if sk.Name != name {
 			continue
 		}

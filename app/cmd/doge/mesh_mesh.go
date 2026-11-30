@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/agent"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/mesh/libp2p"
 	"github.com/Cheivin/doge-agent/harness"
@@ -92,12 +93,12 @@ func meshDaemonCmd(args []string) int {
 		cfg.ListenPort = *port
 	}
 	// 暂存区：headless 从侧同样可收文件（设计 §7.4），清理随进程
-	settings, err := harness.LoadSettings(harness.SettingsFile(), "")
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), "")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		return 1
 	}
-	uploadStore := uploads.NewStore(harness.UploadsDir(), settings.UploadsConfig())
+	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), settings.UploadsConfig())
 	sweepCtx, sweepCancel := context.WithCancel(context.Background())
 	defer sweepCancel()
 	uploadStore.StartSweep(sweepCtx)

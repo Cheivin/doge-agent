@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/catalog"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
@@ -39,7 +40,7 @@ type authEntry struct {
 
 // readAuthKeys 解析 auth.json 为 provider → key（文件缺失视为空）
 func readAuthKeys() (map[string]string, error) {
-	data, err := os.ReadFile(harness.AuthFile())
+	data, err := os.ReadFile(dogepaths.AuthFile())
 	if err != nil {
 		if os.IsNotExist(err) {
 			return map[string]string{}, nil
@@ -69,14 +70,14 @@ func maskKey(key string) string {
 
 // SettingsGet 生效设置（全局 + 项目合并）与两个文件路径
 func SettingsGet(cwd string) (map[string]any, *Error) {
-	settings, err := harness.LoadSettings(harness.SettingsFile(), harness.ProjectSettingsFile(cwd))
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, Wrap(err)
 	}
 	return map[string]any{
 		"settings":    settings.Settings,
-		"globalPath":  harness.SettingsFile(),
-		"projectPath": harness.ProjectSettingsFile(cwd),
+		"globalPath":  dogepaths.SettingsFile(),
+		"projectPath": dogepaths.ProjectSettingsFile(cwd),
 	}, nil
 }
 
@@ -89,7 +90,7 @@ func SettingsPut(cfg harness.Settings, d ConfigDeps) *Error {
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	if err := WriteFileAtomic(harness.SettingsFile(), append(data, '\n'), 0o600); err != nil {
+	if err := WriteFileAtomic(dogepaths.SettingsFile(), append(data, '\n'), 0o600); err != nil {
 		return Wrap(err)
 	}
 	logx.Infof("[console] settings.json rewritten")
@@ -101,7 +102,7 @@ func SettingsPut(cfg harness.Settings, d ConfigDeps) *Error {
 // 时清掉项目层旧默认：合并时 project wins，只写全局不生效——UI 改默认显示
 // 已保存但实际仍是旧值即来源于此。清场后默认模型的决定权归全局。
 func clearProjectDefaultIfStale(cwd, provider, model string) {
-	path := harness.ProjectSettingsFile(cwd)
+	path := dogepaths.ProjectSettingsFile(cwd)
 	st, err := harness.ReadSettingsFile(path)
 	if err != nil || st.DefaultProvider == "" {
 		return
@@ -139,7 +140,7 @@ func AuthSet(provider, key string, d ConfigDeps) (map[string]any, *Error) {
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	store := models.LoadAuthStore(harness.AuthFile())
+	store := models.LoadAuthStore(dogepaths.AuthFile())
 	var err error
 	if strings.TrimSpace(key) == "" {
 		err = store.DeleteAPIKey(provider)
@@ -161,7 +162,7 @@ func AuthDelete(provider string, d ConfigDeps) (map[string]any, *Error) {
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	if err := models.LoadAuthStore(harness.AuthFile()).DeleteAPIKey(provider); err != nil {
+	if err := models.LoadAuthStore(dogepaths.AuthFile()).DeleteAPIKey(provider); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] auth.json updated (provider %s removed)", provider)
@@ -235,7 +236,7 @@ func Providers() (map[string]any, *Error) {
 		return nil, Wrap(err)
 	}
 	extra := map[string]bool{}
-	if custom, err := models.LoadCustomModels(harness.ModelsFile()); err == nil {
+	if custom, err := models.LoadCustomModels(dogepaths.ModelsFile()); err == nil {
 		for _, m := range custom {
 			if m != nil {
 				extra[m.Provider] = true
@@ -270,7 +271,7 @@ func Providers() (map[string]any, *Error) {
 
 // ModelsGet 自定义模型原始定义（models.json，编辑面板预填用）
 func ModelsGet() ([]*ai.Model, *Error) {
-	custom, err := models.LoadCustomModels(harness.ModelsFile())
+	custom, err := models.LoadCustomModels(dogepaths.ModelsFile())
 	if err != nil {
 		return nil, Wrap(err)
 	}
@@ -295,7 +296,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 	}
 	configMu.Lock()
 	defer configMu.Unlock()
-	path := harness.ModelsFile()
+	path := dogepaths.ModelsFile()
 	custom, err := models.LoadCustomModels(path)
 	if err != nil {
 		return nil, Wrap(err)
@@ -346,7 +347,7 @@ func ModelUpsert(m ai.Model, previous string, d ConfigDeps) (map[string]any, *Er
 func ModelDelete(provider, id string, d ConfigDeps) (map[string]any, *Error) {
 	configMu.Lock()
 	defer configMu.Unlock()
-	path := harness.ModelsFile()
+	path := dogepaths.ModelsFile()
 	custom, err := models.LoadCustomModels(path)
 	if err != nil {
 		return nil, Wrap(err)
@@ -388,8 +389,8 @@ func ModelDelete(provider, id string, d ConfigDeps) (map[string]any, *Error) {
 // 空表示清除，启动 fallback 链接管。
 func syncSettingsDefault(cwd, oldSpec, newSpec string) {
 	for _, path := range []string{
-		harness.SettingsFile(),
-		harness.ProjectSettingsFile(cwd),
+		dogepaths.SettingsFile(),
+		dogepaths.ProjectSettingsFile(cwd),
 	} {
 		st, err := harness.ReadSettingsFile(path)
 		if err != nil {

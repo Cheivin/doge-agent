@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/app/internal/app"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
 )
@@ -144,7 +144,7 @@ func main() {
 			}
 			dbPath = filepath.Join(home, ".zcode", "cli", "db", "db.sqlite")
 		}
-		mgr := session.NewSessionManager(harness.SessionsDir())
+		mgr := session.NewSessionManager(dogepaths.SessionsDir())
 		imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -179,7 +179,7 @@ func main() {
 	}
 
 	if opts.export != "" {
-		manager := session.NewSessionManager(harness.SessionsDir())
+		manager := session.NewSessionManager(dogepaths.SessionsDir())
 		var target *session.Session
 		if filepath.IsAbs(opts.export) {
 			target, err = manager.LoadSession(opts.export)
@@ -192,7 +192,7 @@ func main() {
 				}
 			}
 			if target == nil {
-				target, err = manager.LoadSession(filepath.Join(harness.SessionsDir(), opts.export))
+				target, err = manager.LoadSession(filepath.Join(dogepaths.SessionsDir(), opts.export))
 			}
 		}
 		if err != nil {
@@ -344,9 +344,9 @@ func parseArgs(args []string) cliOptions {
 }
 
 func listModels() {
-	auth := models.LoadAuthStore(harness.AuthFile())
+	auth := models.LoadAuthStore(dogepaths.AuthFile())
 	runtime := models.NewModelRuntime(auth)
-	if err := runtime.AddCustomModels(harness.ModelsFile()); err != nil {
+	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		os.Exit(1)
 	}

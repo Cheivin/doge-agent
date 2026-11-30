@@ -1,12 +1,11 @@
 package console
 
 import (
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-
-	"github.com/Cheivin/doge-agent/harness"
 )
 
 const (
@@ -25,7 +24,7 @@ func Logs(lines int, date string) (map[string]any, *Error) {
 	if lines > maxLogLines {
 		lines = maxLogLines
 	}
-	path := harness.LogFile()
+	path := dogepaths.LogFile()
 	if date != "" {
 		if !logDateRe.MatchString(date) {
 			return nil, Invalid("invalid date (want YYYY-MM-DD)")

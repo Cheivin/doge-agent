@@ -3,14 +3,13 @@ package console
 import (
 	"archive/zip"
 	"bytes"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/uploads"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/mcp"
-	"github.com/Cheivin/doge-agent/uploads"
 )
 
 // applyEnv 建临时 agentDir 与暂存区（技能 place/apply 全链路落临时目录）
@@ -102,7 +101,7 @@ func TestApplyUploadModels(t *testing.T) {
 	if resp["dryRun"] != true || !strings.Contains(resp["diff"].(string), "local/my-model") {
 		t.Fatalf("dry-run resp = %v", resp)
 	}
-	if _, err := os.Stat(harness.ModelsFile()); !os.IsNotExist(err) {
+	if _, err := os.Stat(dogepaths.ModelsFile()); !os.IsNotExist(err) {
 		t.Fatal("dry-run wrote models.json")
 	}
 	// confirm 写盘 + reload
@@ -113,7 +112,7 @@ func TestApplyUploadModels(t *testing.T) {
 	if resp["reloaded"] != true || resp["applied"] != 1 || reloads != 1 {
 		t.Fatalf("confirm resp = %v reloads = %d", resp, reloads)
 	}
-	if _, err := os.Stat(harness.ModelsFile()); err != nil {
+	if _, err := os.Stat(dogepaths.ModelsFile()); err != nil {
 		t.Fatalf("models.json missing: %v", err)
 	}
 	// 重载失败不遮蔽写盘成功
@@ -145,14 +144,14 @@ func TestApplyUploadPermissions(t *testing.T) {
 	if _, e := ApplyUpload(store, id, "permissions", true, d); e != nil {
 		t.Fatalf("confirm: %v", e)
 	}
-	if _, err := os.Stat(filepath.Join(harness.AgentDir(), "permissions.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dogepaths.AgentDir(), "permissions.json")); err != nil {
 		t.Fatalf("permissions.json missing: %v", err)
 	}
 	// 二次 confirm 产出 .bak 备份
 	if _, e := ApplyUpload(store, id, "permissions", true, d); e != nil {
 		t.Fatalf("re-confirm: %v", e)
 	}
-	if _, err := os.Stat(filepath.Join(harness.AgentDir(), "permissions.json.bak")); err != nil {
+	if _, err := os.Stat(filepath.Join(dogepaths.AgentDir(), "permissions.json.bak")); err != nil {
 		t.Fatalf(".bak missing: %v", err)
 	}
 }
@@ -179,7 +178,7 @@ func TestApplyUploadSkillsZip(t *testing.T) {
 		t.Fatalf("confirm = %v, %v", resp, e)
 	}
 	for _, p := range []string{"SKILL.md", "assets/ref.md"} {
-		if _, err := os.Stat(filepath.Join(harness.AgentDir(), "skills", "demo-skill", p)); err != nil {
+		if _, err := os.Stat(filepath.Join(dogepaths.AgentDir(), "skills", "demo-skill", p)); err != nil {
 			t.Fatalf("installed file missing %s: %v", p, err)
 		}
 	}

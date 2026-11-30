@@ -3,9 +3,9 @@ package services
 import (
 	"path/filepath"
 
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/harness"
 )
 
 type (
@@ -29,7 +29,7 @@ func (s *MeshService) view() (web.MeshView, error) {
 
 // meshConfigPath mesh.json 路径
 func meshConfigPath() string {
-	return filepath.Join(harness.AgentDir(), "mesh.json")
+	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
 }
 
 // Running mesh 运行状态

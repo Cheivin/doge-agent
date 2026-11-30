@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/skills"
 )
@@ -25,7 +26,7 @@ const (
 // wiping the config or moving machines naturally re-triggers the wizard.
 func (s *Server) handleConfigOverview(w http.ResponseWriter, r *http.Request) {
 	cwd := s.defaultBackend.Status().Cwd
-	settings, err := harness.LoadSettings(harness.SettingsFile(), harness.ProjectSettingsFile(cwd))
+	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -33,19 +34,19 @@ func (s *Server) handleConfigOverview(w http.ResponseWriter, r *http.Request) {
 	setup := SetupOverview(s.defaultBackend, settings.Settings)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":     Version,
-		"agentDir":    harness.AgentDir(),
+		"agentDir":    dogepaths.AgentDir(),
 		"cwd":         cwd,
 		"meshEnabled": s.meshView != nil,
 		"paths": map[string]string{
-			"settings":        harness.SettingsFile(),
-			"projectSettings": harness.ProjectSettingsFile(cwd),
-			"models":          harness.ModelsFile(),
-			"auth":            harness.AuthFile(),
-			"sessions":        harness.SessionsDir(),
-			"logs":            harness.LogFile(),
-			"meshConfig":      filepath.Join(harness.AgentDir(), "mesh.json"),
-			"uploads":         harness.UploadsDir(),
-			"mcpConfig":       filepath.Join(harness.AgentDir(), "mcp.json"),
+			"settings":        dogepaths.SettingsFile(),
+			"projectSettings": dogepaths.ProjectSettingsFile(cwd),
+			"models":          dogepaths.ModelsFile(),
+			"auth":            dogepaths.AuthFile(),
+			"sessions":        dogepaths.SessionsDir(),
+			"logs":            dogepaths.LogFile(),
+			"meshConfig":      filepath.Join(dogepaths.AgentDir(), "mesh.json"),
+			"uploads":         dogepaths.UploadsDir(),
+			"mcpConfig":       filepath.Join(dogepaths.AgentDir(), "mcp.json"),
 			"mcpProject":      filepath.Join(cwd, ".doge", "mcp.json"),
 			"mcpShared":       filepath.Join(cwd, ".mcp.json"),
 		},
@@ -85,13 +86,13 @@ func (s *Server) handleConfigProviders(w http.ResponseWriter, r *http.Request) {
 // 一屏概览，正文不在此列）。
 func (s *Server) skillsOverview() map[string]any {
 	cwd := s.defaultBackend.Status().Cwd
-	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
+	loaded := skills.LoadSkills(dogepaths.SkillsDirs(cwd)...)
 	names := make([]string, 0, len(loaded))
 	for _, sk := range loaded {
 		names = append(names, sk.Name)
 	}
 	return map[string]any{
-		"dirs":  harness.SkillsDirs(cwd),
+		"dirs":  dogepaths.SkillsDirs(cwd),
 		"count": len(loaded),
 		"names": names,
 	}

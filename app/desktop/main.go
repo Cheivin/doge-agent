@@ -17,9 +17,9 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/app/internal/webui"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/uploads"
 
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -287,7 +287,7 @@ func lastSessionCwd() string {
 	if err != nil {
 		return "."
 	}
-	mgr := session.NewSessionManager(harness.SessionsDir())
+	mgr := session.NewSessionManager(dogepaths.SessionsDir())
 	summaries, err := mgr.ListSessions()
 	if err != nil || len(summaries) == 0 {
 		return home
