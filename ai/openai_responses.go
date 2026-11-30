@@ -28,6 +28,7 @@ func openAIResponsesStream(model *Model, ctx *Context, opts *StreamOptions) *Eve
 				endStream(s, makeErrorMessage(model, StopReasonError, fmt.Sprintf("internal error: %v", r)))
 			}
 		}()
+		cfg := transportConfigFor(opts)
 		headers := map[string]string{"Authorization": "Bearer " + opts.APIKey}
 		applyImpersonation(headers, model)
 		for k, v := range ApplyModelHeaders(model, opts) {
@@ -39,7 +40,7 @@ func openAIResponsesStream(model *Model, ctx *Context, opts *StreamOptions) *Eve
 		// working.
 		streamCtx, streamCancel := context.WithCancel(requestCtx(opts))
 		defer streamCancel()
-		resp, err := doStreamRequestRetry(streamCtx, model.BaseURL+"/responses", headers,
+		resp, err := cfg.retry(streamCtx, model.BaseURL+"/responses", headers,
 			func() ([]byte, error) { return buildResponsesBody(model, ctx, opts) })
 		if err != nil {
 			endStream(s, requestFailureMessage(model, opts, err))
@@ -57,7 +58,7 @@ func openAIResponsesStream(model *Model, ctx *Context, opts *StreamOptions) *Eve
 			textIdx: map[string]int{}, toolIdx: map[string]int{},
 			reasoningIdx: map[string]int{}, argsJSON: map[string]string{},
 			accums: map[int]*textAccum{}}
-		err = IterateSSE(stallWrapped(resp.Body, streamCancel), h.handle)
+		err = IterateSSE(cfg.stall(resp.Body, streamCancel), h.handle)
 		msg := h.partial
 		// Terminal-state writes take the message lock: the partial may
 		// already be marshaled by concurrent event consumers.
@@ -67,7 +68,7 @@ func openAIResponsesStream(model *Model, ctx *Context, opts *StreamOptions) *Eve
 			// Terminal state was recorded by the handler; emit and finish.
 		case errors.Is(err, ErrStallTimeout):
 			msg.StopReason = StopReasonError
-			msg.ErrorMessage = stallMessage()
+			msg.ErrorMessage = stallMessage(cfg.idle)
 		case requestCtx(opts).Err() != nil:
 			msg.StopReason = StopReasonAborted
 			msg.ErrorMessage = "aborted"

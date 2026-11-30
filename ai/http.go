@@ -9,120 +9,70 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/Cheivin/doge-agent/logx"
 )
 
-// Version is the doge version stamped into the default User-Agent. main sets
-// it from the build-stamped version (see app/cmd/doge); the default keeps plain
-// `go build` and library users sane.
-var Version = "0.3.2"
-
-// defaultUserAgent returns the User-Agent sent with every request unless a
-// caller overrides it. Computed per request so a Version set at startup is
-// reflected, and overridable per model via a "User-Agent" header in models.json.
-func defaultUserAgent() string {
-	return "doge/" + Version + " (" + runtime.GOOS + " " + runtime.GOARCH + ")"
-}
+// defaultStreamIdleTimeout 未配置时的停滞预算：足够容纳慢供应商的长思考停顿，
+// 又能让死连接及时释放 agent run。
+const defaultStreamIdleTimeout = 2 * time.Minute
 
 // maxErrorBody limits how much of an error response body is read.
 const maxErrorBody = 64 << 10
 
-// httpClient is the shared streaming HTTP client. Requests carry the caller's
-// context so cancellation aborts the request and the body read.
-//
-// DisableKeepAlives is required for correct cancellation semantics: without
-// it, net/http keeps the connection open when a request is canceled by its
-// context (waiting for a response that never arrives), so the server never
-// observes the disconnect. LLM streaming requests are long-lived SSE
-// connections, so the per-request connection cost is irrelevant.
-//
-// ResponseHeaderTimeout bounds how long a request may wait for response
-// headers: a provider that accepts the connection but never responds would
-// otherwise hang the stream (and the agent run) in the initial Do call, before
-// the mid-stream stall watchdog (stallReader) even starts.
-//
-// The transport is immutable after creation; SetStreamIdleTimeout replaces the
-// whole client so changing the budget never races with in-flight reads of the
-// transport fields.
-var (
-	httpClientMu sync.RWMutex
-	httpClient   = &http.Client{Transport: streamingTransport(defaultStreamIdleTimeout)}
-)
+// defaultUserAgent 返回库默认 User-Agent；宿主通过 Options.UserAgent 覆盖。
+func defaultUserAgent() string {
+	return "doge-agent (" + runtime.GOOS + "/" + runtime.GOARCH + ")"
+}
 
-// streamingTransport builds the shared HTTP transport with the given
-// response-header budget.
-func streamingTransport(headerTimeout time.Duration) *http.Transport {
+// transportConfig 是一次请求实际生效的传输配置（请求级覆盖已合并）。
+type transportConfig struct {
+	client    *http.Client // nil：按 idle 构造流式客户端
+	userAgent string
+	idle      time.Duration // 0 = 禁用停滞看门狗
+}
+
+// transportConfigFor 合并请求级覆盖与默认值。
+func transportConfigFor(opts *StreamOptions) transportConfig {
+	cfg := transportConfig{userAgent: defaultUserAgent(), idle: defaultStreamIdleTimeout}
+	if opts == nil {
+		return cfg
+	}
+	if opts.Client != nil {
+		cfg.client = opts.Client
+	}
+	if opts.UserAgent != "" {
+		cfg.userAgent = opts.UserAgent
+	}
+	if opts.StreamIdleTimeout != nil {
+		cfg.idle = *opts.StreamIdleTimeout
+	}
+	return cfg
+}
+
+// streamingTransport 构造流式 HTTP transport。DisableKeepAlives 是取消语义的
+// 前提：否则 context 取消后 net/http 会挂住等待一个永不到达的响应，服务端永远
+// 看不到断连。ResponseHeaderTimeout 与停滞预算同值，避免"接受连接但不回响应头"
+// 把 run 挂死在首个 Do 调用里。
+func streamingTransport(idle time.Duration) *http.Transport {
 	return &http.Transport{
 		DisableKeepAlives:     true,
-		ResponseHeaderTimeout: headerTimeout,
+		ResponseHeaderTimeout: idle,
 	}
 }
 
-// streamClient returns the current shared streaming client.
-func streamClient() *http.Client {
-	httpClientMu.RLock()
-	defer httpClientMu.RUnlock()
-	return httpClient
-}
-
-// streamIdleTimeout is the provider stall budget: how long an open SSE
-// connection may go without bytes before the stream aborts. 0 disables the
-// watchdog. Configured process-wide at startup via SetStreamIdleTimeout.
-var streamIdleTimeout atomic.Int64
-
-func init() {
-	streamIdleTimeout.Store(int64(defaultStreamIdleTimeout))
-}
-
-// defaultStreamIdleTimeout is the stall budget when unconfigured. Generous
-// enough that slow providers (long thinking pauses, gateways that trickle)
-// are not falsely cut off, short enough that a dead provider releases the
-// agent run instead of freezing the session.
-const defaultStreamIdleTimeout = 2 * time.Minute
-
-// SetStreamIdleTimeout configures the provider stall budget process-wide. The
-// shared http client's response-header timeout follows it. Call once at
-// startup; 0 disables both the header timeout and the mid-stream watchdog.
-func SetStreamIdleTimeout(d time.Duration) {
-	streamIdleTimeout.Store(int64(d))
-	httpClientMu.Lock()
-	httpClient = &http.Client{Transport: streamingTransport(d)}
-	httpClientMu.Unlock()
-}
-
-// stallTimeout returns the configured stall budget, or 0 when the watchdog is
-// disabled (SetStreamIdleTimeout(0)).
-func stallTimeout() time.Duration {
-	return time.Duration(streamIdleTimeout.Load())
-}
-
-// StreamIdleTimeout reports the current provider stall budget (0 = watchdog
-// disabled). Tests use it to save and restore the process-wide setting.
-func StreamIdleTimeout() time.Duration {
-	return stallTimeout()
-}
-
-// stallWrapped wraps an SSE body with the stall watchdog, or returns the body
-// unchanged when the watchdog is disabled.
-func stallWrapped(r io.Reader, cancel context.CancelFunc) io.Reader {
-	if idle := stallTimeout(); idle > 0 {
-		return &stallReader{r: r, timeout: idle, cancel: cancel}
+// httpClient 返回本次请求使用的客户端；未显式提供时按停滞预算新建（连接本就
+// 不复用，无需共享实例）。
+func (c transportConfig) httpClient() *http.Client {
+	if c.client != nil {
+		return c.client
 	}
-	return r
+	return &http.Client{Transport: streamingTransport(c.idle)}
 }
 
-// stallMessage renders the user-facing message for a stalled provider.
-func stallMessage() string {
-	return fmt.Sprintf("provider stalled: no data for %s", stallTimeout())
-}
-
-// doStreamRequest performs a POST request that expects a streaming (SSE)
-// response. headers are merged after the defaults.
-func doStreamRequest(ctx context.Context, url string, headers map[string]string, body []byte) (*http.Response, error) {
+// do 执行一次期望 SSE 响应的 POST；headers 在默认值之后合并（空值抑制默认头）。
+func (c transportConfig) do(ctx context.Context, url string, headers map[string]string, body []byte) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -130,15 +80,14 @@ func doStreamRequest(ctx context.Context, url string, headers map[string]string,
 	// Defaults are set first, then caller headers override them. An empty
 	// caller value suppresses the header, including these defaults: it is set
 	// to "" explicitly so the transport does not backfill its own default
-	// (e.g. Go-http-client/1.1) — matching Pi, where a null header value
-	// removes the header and any default for it.
+	// (e.g. Go-http-client/1.1).
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", defaultUserAgent())
+	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Accept", "text/event-stream")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	return streamClient().Do(req)
+	return c.httpClient().Do(req)
 }
 
 // retryableStatus reports whether a transient gateway failure is worth
@@ -173,13 +122,10 @@ func upstreamTransient400(resp *http.Response) bool {
 	return bytes.Contains(body, []byte("InternalError.Algo"))
 }
 
-// doStreamRequestRetry performs doStreamRequest with bounded retries on
-// transient failures (network errors, 429, 5xx, upstream 400s). The
-// request body is rebuilt for each attempt via buildBody, and the request
-// context deadline bounds the total time spent. A non-retryable status —
-// or the final attempt's status, retryable or not — is returned to the
-// caller so the adapter can surface the gateway's own error message.
-func doStreamRequestRetry(ctx context.Context, url string, headers map[string]string, buildBody func() ([]byte, error)) (*http.Response, error) {
+// retry 以有界重试执行请求：网络错误、429、5xx、上游临时 400 都会重试。
+// 请求体每次尝试通过 buildBody 重建；请求 context 的截止时间约束总耗时。
+// 不可重试状态（或最后一次尝试的状态）原样返回，由适配器透出网关错误。
+func (c transportConfig) retry(ctx context.Context, url string, headers map[string]string, buildBody func() ([]byte, error)) (*http.Response, error) {
 	const maxAttempts = 3
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
@@ -192,13 +138,12 @@ func doStreamRequestRetry(ctx context.Context, url string, headers map[string]st
 		}
 		logx.Debugf("[ai] request body %d bytes: %s", len(body), truncateForLog(string(body), 4000))
 		started := time.Now()
-		resp, err := doStreamRequest(ctx, url, headers, body)
+		resp, err := c.do(ctx, url, headers, body)
 		if err != nil {
 			logx.Warnf("[ai] request %s attempt %d FAILED after %s: %v", url, attempt+1, time.Since(started).Round(time.Millisecond), err)
 			// A timeout means the provider did not answer within the stall
 			// budget (ResponseHeaderTimeout): retrying just multiplies the
-			// wait, so fail fast — the caller surfaces the error and the user
-			// can re-prompt or abort.
+			// wait, so fail fast.
 			if os.IsTimeout(err) {
 				return nil, err
 			}
@@ -229,6 +174,19 @@ func doStreamRequestRetry(ctx context.Context, url string, headers map[string]st
 		}
 	}
 	return nil, lastErr
+}
+
+// stall 用停滞看门狗包装 SSE 响应体；idle<=0 表示禁用看门狗。
+func (c transportConfig) stall(r io.Reader, cancel context.CancelFunc) io.Reader {
+	if c.idle <= 0 {
+		return r
+	}
+	return &stallReader{r: r, timeout: c.idle, cancel: cancel}
+}
+
+// stallMessage renders the user-facing message for a stalled provider.
+func stallMessage(idle time.Duration) string {
+	return fmt.Sprintf("provider stalled: no data for %s", idle)
 }
 
 // formatHTTPError renders a non-2xx response as a readable error string.

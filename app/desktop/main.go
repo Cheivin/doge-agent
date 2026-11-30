@@ -13,7 +13,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/desktop/services"
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/web"
@@ -47,7 +46,6 @@ func versionString() string {
 
 func main() {
 	// 注入构建版本到 User-Agent
-	ai.Version = version
 
 	var (
 		meshFlag  bool

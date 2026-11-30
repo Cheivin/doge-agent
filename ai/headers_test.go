@@ -8,19 +8,18 @@ import (
 	"testing"
 )
 
-// TestDefaultUserAgent verifies the UA is stamped with the (settable) version
-// and the current platform, e.g. "doge/0.2.0 (darwin arm64)".
+// TestDefaultUserAgent verifies the library default UA carries the platform,
+// and that a request-level override wins.
 func TestDefaultUserAgent(t *testing.T) {
-	old := Version
-	defer func() { Version = old }()
-	Version = "0.3.0-test"
-
 	ua := defaultUserAgent()
-	if !strings.HasPrefix(ua, "doge/0.3.0-test (") {
-		t.Errorf("user agent = %q, want doge/<version> (goos goarch) prefix", ua)
+	if !strings.HasPrefix(ua, "doge-agent (") {
+		t.Errorf("user agent = %q, want doge-agent (<goos>/<goarch>)", ua)
 	}
-	if !strings.Contains(ua, runtime.GOOS+" "+runtime.GOARCH+")") {
-		t.Errorf("user agent = %q, missing platform %s %s", ua, runtime.GOOS, runtime.GOARCH)
+	if !strings.Contains(ua, runtime.GOOS+"/"+runtime.GOARCH+")") {
+		t.Errorf("user agent = %q, missing platform %s/%s", ua, runtime.GOOS, runtime.GOARCH)
+	}
+	if got := transportConfigFor(&StreamOptions{UserAgent: "custom/1.0"}).userAgent; got != "custom/1.0" {
+		t.Errorf("override user agent = %q, want custom/1.0", got)
 	}
 }
 
@@ -124,7 +123,7 @@ func TestDoStreamRequestHeaderDefaultsAndSuppression(t *testing.T) {
 	defer srv.Close()
 
 	t.Run("defaults present", func(t *testing.T) {
-		resp, err := doStreamRequest(t.Context(), srv.URL, nil, []byte(`{}`))
+		resp, err := transportConfigFor(nil).do(t.Context(), srv.URL, nil, []byte(`{}`))
 		if err != nil {
 			t.Fatalf("request: %v", err)
 		}
@@ -142,7 +141,7 @@ func TestDoStreamRequestHeaderDefaultsAndSuppression(t *testing.T) {
 
 	t.Run("custom override wins", func(t *testing.T) {
 		headers := map[string]string{"User-Agent": "pi (custom)", "X-Extra": "1"}
-		resp, err := doStreamRequest(t.Context(), srv.URL, headers, []byte(`{}`))
+		resp, err := transportConfigFor(nil).do(t.Context(), srv.URL, headers, []byte(`{}`))
 		if err != nil {
 			t.Fatalf("request: %v", err)
 		}
@@ -157,7 +156,7 @@ func TestDoStreamRequestHeaderDefaultsAndSuppression(t *testing.T) {
 
 	t.Run("empty value suppresses default", func(t *testing.T) {
 		headers := map[string]string{"User-Agent": "", "Accept": ""}
-		resp, err := doStreamRequest(t.Context(), srv.URL, headers, []byte(`{}`))
+		resp, err := transportConfigFor(nil).do(t.Context(), srv.URL, headers, []byte(`{}`))
 		if err != nil {
 			t.Fatalf("request: %v", err)
 		}

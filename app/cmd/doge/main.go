@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
 	"github.com/Cheivin/doge-agent/harness"
@@ -73,7 +72,6 @@ type cliOptions struct {
 
 func main() {
 	// 注入构建版本到 User-Agent
-	ai.Version = version
 
 	opts := parseArgs(os.Args[1:])
 	if opts.showModels {

@@ -28,8 +28,9 @@ type ModelRuntime struct {
 }
 
 // NewModelRuntime builds the runtime from the catalog and auth store.
-func NewModelRuntime(auth *AuthStore) *ModelRuntime {
-	models := ai.NewModels(auth)
+// options configure the instance's transport (zero value uses ai defaults).
+func NewModelRuntime(auth *AuthStore, options ...ai.Options) *ModelRuntime {
+	models := ai.NewModels(auth, options...)
 	registerCatalog(models)
 	return &ModelRuntime{Models: models, Auth: auth}
 }

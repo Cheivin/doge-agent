@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Cheivin/doge-agent/ai"
 )
 
 // startStallingLLM serves an OpenAI-compatible endpoint that sends exactly one
@@ -33,14 +31,17 @@ func startStallingLLM(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// withShortStallTimeout sets a short provider idle budget for the test and
-// restores the previous value on cleanup, so a stalled stream self-recovers
-// within the test window instead of the 2-minute default.
+// testStreamIdle 是本包测试构造实例级停滞预算的入口（nil = ai 默认值）。
+// 传输配置随 ModelRuntime 实例注入，不再有进程级全局可改。
+var testStreamIdle *time.Duration
+
+// withShortStallTimeout 让后续 newRealShared 构造的模型运行时使用短停滞预算，
+// 使沉默的供应商在测试窗口内自愈，而不是等 2 分钟默认值。
 func withShortStallTimeout(t *testing.T) {
 	t.Helper()
-	old := ai.StreamIdleTimeout()
-	ai.SetStreamIdleTimeout(300 * time.Millisecond)
-	t.Cleanup(func() { ai.SetStreamIdleTimeout(old) })
+	d := 300 * time.Millisecond
+	testStreamIdle = &d
+	t.Cleanup(func() { testStreamIdle = nil })
 }
 
 // TestAbortInterruptsStalledStream: a provider that stalls mid-stream must be

@@ -24,6 +24,7 @@ func openAICompletionsStream(model *Model, ctx *Context, opts *StreamOptions) *E
 				endStream(s, makeErrorMessage(model, StopReasonError, fmt.Sprintf("internal error: %v", r)))
 			}
 		}()
+		cfg := transportConfigFor(opts)
 		headers := map[string]string{"Authorization": "Bearer " + opts.APIKey}
 		applyImpersonation(headers, model)
 		for k, v := range ApplyModelHeaders(model, opts) {
@@ -35,7 +36,7 @@ func openAICompletionsStream(model *Model, ctx *Context, opts *StreamOptions) *E
 		// working.
 		streamCtx, streamCancel := context.WithCancel(requestCtx(opts))
 		defer streamCancel()
-		resp, err := doStreamRequestRetry(streamCtx, model.BaseURL+"/chat/completions", headers,
+		resp, err := cfg.retry(streamCtx, model.BaseURL+"/chat/completions", headers,
 			func() ([]byte, error) { return buildCompletionsBody(model, ctx, opts) })
 		if err != nil {
 			endStream(s, requestFailureMessage(model, opts, err))
@@ -58,7 +59,7 @@ func openAICompletionsStream(model *Model, ctx *Context, opts *StreamOptions) *E
 			reasoningIdx: -1, // no thinking block yet
 			accums:       map[int]*textAccum{},
 		}
-		err = IterateSSE(stallWrapped(resp.Body, streamCancel), h.handle)
+		err = IterateSSE(cfg.stall(resp.Body, streamCancel), h.handle)
 		msg := h.partial
 		// The partial has already been published to event consumers (they
 		// may be marshaling it right now), so terminal-state writes take the
@@ -69,7 +70,7 @@ func openAICompletionsStream(model *Model, ctx *Context, opts *StreamOptions) *E
 			// Terminal state recorded.
 		case errors.Is(err, ErrStallTimeout):
 			msg.StopReason = StopReasonError
-			msg.ErrorMessage = stallMessage()
+			msg.ErrorMessage = stallMessage(cfg.idle)
 		case requestCtx(opts).Err() != nil:
 			msg.StopReason = StopReasonAborted
 			msg.ErrorMessage = "aborted"

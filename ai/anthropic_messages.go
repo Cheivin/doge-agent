@@ -25,6 +25,7 @@ func anthropicMessagesStream(model *Model, ctx *Context, opts *StreamOptions) *E
 				endStream(s, makeErrorMessage(model, StopReasonError, fmt.Sprintf("internal error: %v", r)))
 			}
 		}()
+		cfg := transportConfigFor(opts)
 		headers := map[string]string{
 			"x-api-key":         opts.APIKey,
 			"anthropic-version": anthropicVersion,
@@ -39,7 +40,7 @@ func anthropicMessagesStream(model *Model, ctx *Context, opts *StreamOptions) *E
 		// working.
 		streamCtx, streamCancel := context.WithCancel(requestCtx(opts))
 		defer streamCancel()
-		resp, err := doStreamRequestRetry(streamCtx, model.BaseURL+"/messages", headers,
+		resp, err := cfg.retry(streamCtx, model.BaseURL+"/messages", headers,
 			func() ([]byte, error) { return buildAnthropicBody(model, ctx, opts) })
 		if err != nil {
 			endStream(s, requestFailureMessage(model, opts, err))
@@ -61,7 +62,7 @@ func anthropicMessagesStream(model *Model, ctx *Context, opts *StreamOptions) *E
 			initialInput: map[int]map[string]any{},
 			accums:       map[int]*textAccum{},
 		}
-		err = IterateSSE(stallWrapped(resp.Body, streamCancel), h.handle)
+		err = IterateSSE(cfg.stall(resp.Body, streamCancel), h.handle)
 		msg := h.partial
 		// Terminal-state writes take the message lock: the partial may
 		// already be marshaled by concurrent event consumers.
@@ -71,7 +72,7 @@ func anthropicMessagesStream(model *Model, ctx *Context, opts *StreamOptions) *E
 			// Terminal state recorded.
 		case errors.Is(err, ErrStallTimeout):
 			msg.StopReason = StopReasonError
-			msg.ErrorMessage = stallMessage()
+			msg.ErrorMessage = stallMessage(cfg.idle)
 		case requestCtx(opts).Err() != nil:
 			msg.StopReason = StopReasonAborted
 			msg.ErrorMessage = "aborted"

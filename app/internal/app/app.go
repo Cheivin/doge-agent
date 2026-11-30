@@ -82,10 +82,6 @@ func Prepare(cwd string) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 流式超时检测，进程级生效
-	if secs := settings.Settings.StreamIdleSeconds; secs > 0 {
-		ai.SetStreamIdleTimeout(time.Duration(secs) * time.Second)
-	}
 	return &Env{Cwd: cwd, Settings: settings}, nil
 }
 
@@ -108,9 +104,14 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 
 // Assemble 装配模型运行时、会话、技能、上传暂存区、mesh 与 MCP
 func Assemble(e *Env, opts Options) (*App, error) {
-	// 模型运行时（认证 + 目录）
+	// 模型运行时（认证 + 目录）；传输选项随实例注入，不落进程全局
 	auth := models.LoadAuthStore(harness.AuthFile())
-	runtime := models.NewModelRuntime(auth)
+	aiOpts := ai.Options{UserAgent: dogeUserAgent(opts.Version)}
+	if secs := e.Settings.Settings.StreamIdleSeconds; secs > 0 {
+		d := time.Duration(secs) * time.Second
+		aiOpts.StreamIdleTimeout = &d
+	}
+	runtime := models.NewModelRuntime(auth, aiOpts)
 	if err := runtime.AddCustomModels(harness.ModelsFile()); err != nil {
 		return nil, err
 	}

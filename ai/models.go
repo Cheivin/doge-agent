@@ -7,7 +7,20 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"time"
 )
+
+// Options 配置模型网关实例的传输行为；零值使用包默认（库无进程级全局状态）。
+type Options struct {
+	// UserAgent 覆盖默认 User-Agent（空 = 库默认，形如 "doge-agent (goos/goarch)"）。
+	UserAgent string
+
+	// Client 覆盖流式 HTTP 客户端（nil = 按停滞预算新建）。
+	Client *http.Client
+
+	// StreamIdleTimeout 覆盖停滞预算（nil = 默认 2min；指向 0 = 禁用看门狗）。
+	StreamIdleTimeout *time.Duration
+}
 
 // StreamOptions are the per-request options forwarded to API adapters,
 
@@ -32,6 +45,16 @@ type StreamOptions struct {
 	// Context cancels the request. A canceled context produces a terminal
 	// error event with StopReason "aborted".
 	Context context.Context
+
+	// Client overrides the HTTP client for this request (nil = instance default).
+	Client *http.Client
+
+	// StreamIdleTimeout overrides the stall budget (nil = instance default;
+	// a pointer to zero disables the watchdog).
+	StreamIdleTimeout *time.Duration
+
+	// UserAgent overrides the default User-Agent (empty = instance default).
+	UserAgent string
 }
 
 // APIStreamFunc streams a single model request, dispatching to the API
@@ -83,14 +106,21 @@ type Models struct {
 	models    map[string]*Model
 	providers map[string]*Provider
 	store     CredentialStore
+	opts      Options
 }
 
-// NewModels creates an empty registry. store may be nil.
-func NewModels(store CredentialStore) *Models {
+// NewModels creates an empty registry. store may be nil; options configure the
+// instance's transport (zero value uses package defaults).
+func NewModels(store CredentialStore, options ...Options) *Models {
+	var o Options
+	if len(options) > 0 {
+		o = options[0]
+	}
 	return &Models{
 		models:    map[string]*Model{},
 		providers: map[string]*Provider{},
 		store:     store,
+		opts:      o,
 	}
 }
 
@@ -190,6 +220,16 @@ func (m *Models) Stream(model *Model, ctx *Context, opts *StreamOptions) *EventS
 	o := &StreamOptions{}
 	if opts != nil {
 		*o = *opts
+	}
+	// 实例级传输选项作为请求的默认值；请求级显式设置优先。
+	if o.Client == nil {
+		o.Client = m.opts.Client
+	}
+	if o.StreamIdleTimeout == nil {
+		o.StreamIdleTimeout = m.opts.StreamIdleTimeout
+	}
+	if o.UserAgent == "" {
+		o.UserAgent = m.opts.UserAgent
 	}
 	return LazyStream(func() (*EventStream, error) {
 		if model == nil {

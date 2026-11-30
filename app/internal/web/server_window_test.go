@@ -37,7 +37,7 @@ func newRealShared(t *testing.T, llm *httptest.Server) *harness.AgentSession {
 	dir := t.TempDir()
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
-	runtime := models.NewModelRuntime(auth)
+	runtime := models.NewModelRuntime(auth, ai.Options{StreamIdleTimeout: testStreamIdle})
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: llm.URL, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{
 		ID: "mock-model", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: llm.URL,

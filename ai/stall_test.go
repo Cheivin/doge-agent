@@ -26,13 +26,11 @@ func TestStallTimeoutTerminatesSilentStream(t *testing.T) {
 	}))
 	defer func() { close(stop); srv.Close() }()
 
-	old := stallTimeout()
-	SetStreamIdleTimeout(200 * time.Millisecond)
-	defer SetStreamIdleTimeout(old)
+	idle := 200 * time.Millisecond
 
 	model := &Model{ID: "m", API: APIOpenAICompletions, Provider: "p", BaseURL: srv.URL}
 	stream := openAICompletionsStream(model, &Context{Messages: []*Message{NewUserTextMessage("hi")}},
-		&StreamOptions{APIKey: "sk-test"})
+		&StreamOptions{APIKey: "sk-test", StreamIdleTimeout: &idle})
 	done := make(chan struct{})
 	var final *Message
 	go func() {
@@ -68,13 +66,11 @@ func TestHeaderTimeoutTerminatesUnresponsiveProvider(t *testing.T) {
 	}))
 	defer func() { close(stop); srv.Close() }()
 
-	old := stallTimeout()
-	SetStreamIdleTimeout(300 * time.Millisecond)
-	defer SetStreamIdleTimeout(old)
+	idle := 300 * time.Millisecond
 
 	model := &Model{ID: "m", API: APIOpenAICompletions, Provider: "p", BaseURL: srv.URL}
 	stream := openAICompletionsStream(model, &Context{Messages: []*Message{NewUserTextMessage("hi")}},
-		&StreamOptions{APIKey: "sk-test"})
+		&StreamOptions{APIKey: "sk-test", StreamIdleTimeout: &idle})
 	done := make(chan struct{})
 	var final *Message
 	go func() {
