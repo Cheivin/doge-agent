@@ -7,7 +7,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/components/uploads"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
 // newMesh returns no mesh: this binary was built without -tags mesh.

@@ -10,11 +10,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/components/models"
-	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/components/catalog"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 func main() {
@@ -34,7 +35,7 @@ func main() {
 
 	agentDir := filepath.Join(dir, "agent")
 	auth := models.LoadAuthStore(filepath.Join(agentDir, "auth.json"))
-	rt := models.NewModelRuntime(auth)
+	rt := models.NewModelRuntime(auth).UseBuiltin(catalog.RegisterAll)
 	rt.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: srv.URL, RequiresKey: false})
 	rt.Models.AddModel(&ai.Model{
 		ID: "m", API: ai.APIOpenAICompletions, Provider: "mock", BaseURL: srv.URL,

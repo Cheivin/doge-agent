@@ -16,7 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Cheivin/doge-agent/internal/logging"
+	"github.com/Cheivin/doge-agent/lib/logging"
 	"io"
 	"log/slog"
 	"net/http"

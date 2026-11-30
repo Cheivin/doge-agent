@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness/automation"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // newAutomationServer 构建带真实 automation 管理面的测试服务（store+runner

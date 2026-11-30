@@ -10,10 +10,10 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/components/permissions"
-	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/permissions"
+	"github.com/Cheivin/doge-agent/lib/skills"
 )
 
 type (

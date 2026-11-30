@@ -2,7 +2,7 @@
 // 做成叶子包后运行时与这份具体目录解耦，使用者可整体替换。
 package catalog
 
-import "github.com/Cheivin/doge-agent/loop/ai"
+import "github.com/Cheivin/doge-agent/lib/loop/ai"
 
 // BuiltinModels is the static model catalog: OpenAI + Anthropic via their
 // native APIs, plus OpenAI-compatible services (Chat Completions).
@@ -120,5 +120,13 @@ func Providers() []*ai.Provider {
 func Register(models *ai.Models) {
 	for _, p := range builtinProviders {
 		models.AddProvider(p)
+	}
+}
+
+// RegisterAll 把内置目录整体装入模型注册表：先 provider 后模型
+func RegisterAll(models *ai.Models) {
+	Register(models)
+	for _, m := range Models() {
+		models.AddModel(m)
 	}
 }

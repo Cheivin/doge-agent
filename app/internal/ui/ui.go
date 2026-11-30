@@ -14,13 +14,13 @@ import (
 	"golang.org/x/text/width"
 
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/components/mcp"
-	"github.com/Cheivin/doge-agent/components/permissions"
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/harness/automation"
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/lib/permissions"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // cmdMenuItem is one entry of the slash-command menu.

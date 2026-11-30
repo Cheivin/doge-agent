@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/components/models"
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // fakeMode 假流适配器的行为（并发安全：runner 在 goroutine 里读）

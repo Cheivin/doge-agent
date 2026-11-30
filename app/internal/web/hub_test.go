@@ -10,9 +10,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/Cheivin/doge-agent/components/permissions"
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
 // newWSClient spins up the hub behind an httptest server and dials it.

@@ -3,7 +3,7 @@ package harness
 import (
 	"math"
 
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 // SessionStats aggregates token usage across a conversation. It is the

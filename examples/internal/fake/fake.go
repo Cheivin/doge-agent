@@ -4,8 +4,8 @@ package fake
 import (
 	"strings"
 
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 // Stream 返回一个总是回复 reply 的假流函数。

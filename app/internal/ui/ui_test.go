@@ -10,11 +10,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/components/permissions"
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/permissions"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // fakeMeshView is a scripted mesh view for the /mesh command test.

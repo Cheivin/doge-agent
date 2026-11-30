@@ -6,11 +6,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Cheivin/doge-agent/components/prompts"
-	"github.com/Cheivin/doge-agent/components/skills"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/prompts"
+	"github.com/Cheivin/doge-agent/lib/skills"
 )
 
 func main() {

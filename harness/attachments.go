@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Cheivin/doge-agent/components/uploads"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 // AttachmentLimits 附件直接注入对话的上限；零值用默认（图片 5MiB、文本 64KiB）。

@@ -2,7 +2,7 @@ package services
 
 import (
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/components/skills"
+	"github.com/Cheivin/doge-agent/lib/skills"
 )
 
 type (

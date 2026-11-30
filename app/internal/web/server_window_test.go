@@ -13,10 +13,10 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
-	"github.com/Cheivin/doge-agent/components/models"
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // startMockLLM serves an OpenAI-compatible streaming endpoint that always

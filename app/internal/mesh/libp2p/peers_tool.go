@@ -13,8 +13,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/components/tools"
-	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/tools"
 )
 
 // PeersTool builds the mesh_peers agent tool: it lists the doge nodes

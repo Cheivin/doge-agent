@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
 
-	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/lib/session"
 	_ "modernc.org/sqlite" // 纯 Go SQLite 驱动
 )
 

@@ -20,7 +20,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh/libp2p"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/components/uploads"
-	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
 // runMeshCommand handles `doge mesh ...` in the mesh build.

@@ -21,7 +21,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/components/session"
+	"github.com/Cheivin/doge-agent/lib/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

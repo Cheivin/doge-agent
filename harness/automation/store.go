@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Cheivin/doge-agent/components/session"
-	"github.com/Cheivin/doge-agent/internal/logging"
+	"github.com/Cheivin/doge-agent/lib/logging"
+	"github.com/Cheivin/doge-agent/lib/session"
 	"log/slog"
 )
 

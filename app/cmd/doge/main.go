@@ -12,9 +12,10 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
-	"github.com/Cheivin/doge-agent/components/models"
-	"github.com/Cheivin/doge-agent/components/session"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/components/catalog"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // version 和 gitCommit 由 Makefile 在构建时通过 -ldflags 注入
@@ -347,7 +348,7 @@ func parseArgs(args []string) cliOptions {
 
 func listModels() {
 	auth := models.LoadAuthStore(dogepaths.AuthFile())
-	runtime := models.NewModelRuntime(auth, ai.Options{Logger: logx.Default()})
+	runtime := models.NewModelRuntime(auth, ai.Options{Logger: logx.Default()}).UseBuiltin(catalog.RegisterAll)
 	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		os.Exit(1)

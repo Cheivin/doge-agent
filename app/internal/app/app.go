@@ -17,16 +17,17 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/components/mcp"
-	"github.com/Cheivin/doge-agent/components/models"
-	"github.com/Cheivin/doge-agent/components/prompts"
-	"github.com/Cheivin/doge-agent/components/session"
-	"github.com/Cheivin/doge-agent/components/skills"
+	"github.com/Cheivin/doge-agent/components/catalog"
 	"github.com/Cheivin/doge-agent/components/uploads"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/harness/automation"
-	"github.com/Cheivin/doge-agent/loop/agent"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/doge-agent/lib/prompts"
+	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/doge-agent/lib/skills"
 )
 
 type (
@@ -118,7 +119,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		d := time.Duration(secs) * time.Second
 		aiOpts.StreamIdleTimeout = &d
 	}
-	runtime := models.NewModelRuntime(auth, aiOpts)
+	runtime := models.NewModelRuntime(auth, aiOpts).UseBuiltin(catalog.RegisterAll)
 	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		return nil, err
 	}

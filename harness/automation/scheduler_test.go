@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/components/session"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 /* ---------------- runner ---------------- */

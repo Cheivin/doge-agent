@@ -21,23 +21,6 @@ func (p Paths) projectDir(cwd string) string {
 	return filepath.Join(cwd, p.ProjectDir)
 }
 
-// settingsFile 返回全局设置文件路径（"" = 未配置全局目录）。
-func (p Paths) settingsFile() string {
-	if p.AgentDir == "" {
-		return ""
-	}
-	return filepath.Join(p.AgentDir, "settings.json")
-}
-
-// projectSettingsFile 返回项目设置文件路径（"" = 无项目层）。
-func (p Paths) projectSettingsFile(cwd string) string {
-	d := p.projectDir(cwd)
-	if d == "" {
-		return ""
-	}
-	return filepath.Join(d, "settings.json")
-}
-
 // modelsFile 返回自定义模型文件路径。
 func (p Paths) modelsFile() string {
 	if p.ModelsFile != "" {

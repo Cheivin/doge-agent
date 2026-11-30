@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/components/session"
-	"github.com/Cheivin/doge-agent/components/tools"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/doge-agent/lib/tools"
 )
 
 // toolDescription 工具硬规则（定时任务实战教训提炼）：相对时间必走 delay、

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/loop/agent"
+	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
 // runTool 执行工具并返回结果文本

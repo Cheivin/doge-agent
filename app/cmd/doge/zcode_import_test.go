@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/components/session"
-	"github.com/Cheivin/doge-agent/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // newZCodeTestDB 在临时目录建最小 ZCode 库 schema，返回库路径

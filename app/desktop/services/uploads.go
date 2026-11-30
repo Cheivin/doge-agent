@@ -7,8 +7,8 @@ import (
 	"io"
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/components/mcp"
 	"github.com/Cheivin/doge-agent/components/uploads"
+	"github.com/Cheivin/doge-agent/lib/mcp"
 )
 
 type (

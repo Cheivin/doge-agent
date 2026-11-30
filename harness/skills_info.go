@@ -1,6 +1,6 @@
 package harness
 
-import "github.com/Cheivin/doge-agent/components/skills"
+import "github.com/Cheivin/doge-agent/lib/skills"
 
 // SkillsInfo returns the session's loaded skills — the set behind its skill
 // tool and <available_skills> block (mirrors the session-level MCP view).

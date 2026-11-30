@@ -1,6 +1,6 @@
 package harness
 
-import "github.com/Cheivin/doge-agent/components/session"
+import "github.com/Cheivin/doge-agent/lib/session"
 
 // RegisterActiveSession 把运行中的会话登记到管理器（键为会话文件路径）。
 // 窗口切换/配置热重载据此解析到活跃实例，而不是脱离的分支副本。
