@@ -16,6 +16,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/mesh/libp2p"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
@@ -98,7 +99,7 @@ func meshDaemonCmd(args []string) int {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		return 1
 	}
-	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), settings.UploadsConfig())
+	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), settings.UploadsConfig(), logx.Default())
 	sweepCtx, sweepCancel := context.WithCancel(context.Background())
 	defer sweepCancel()
 	uploadStore.StartSweep(sweepCtx)

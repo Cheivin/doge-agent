@@ -9,7 +9,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/catalog"
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/internal/logging"
+	"log/slog"
 )
 
 // ModelRuntime wires the model catalog, credential store, and streaming
@@ -25,14 +26,19 @@ type ModelRuntime struct {
 	// reloadAfterConfigWrite），无锁读写 slice 头/指针会撞 race
 	mu          sync.Mutex
 	customFirst *ai.Model
+	logger      *slog.Logger
 }
 
 // NewModelRuntime builds the runtime from the catalog and auth store.
 // options configure the instance's transport (zero value uses ai defaults).
 func NewModelRuntime(auth *AuthStore, options ...ai.Options) *ModelRuntime {
+	var logger *slog.Logger
+	if len(options) > 0 {
+		logger = options[0].Logger
+	}
 	models := ai.NewModels(auth, options...)
 	registerCatalog(models)
-	return &ModelRuntime{Models: models, Auth: auth}
+	return &ModelRuntime{Models: models, Auth: auth, logger: logging.OrDiscard(logger)}
 }
 
 // registerCatalog 装入内置目录：先 provider 后模型
@@ -146,7 +152,7 @@ func (r *ModelRuntime) ResolveDefaultWithFallback(defaultProvider, defaultModel 
 		if m, _, err := r.ResolveModel(defaultProvider + "/" + defaultModel); err == nil {
 			return m, ""
 		}
-		logx.Warnf("[runtime] settings 默认模型 %s/%s 不存在，回退到可用目录的第一个", defaultProvider, defaultModel)
+		r.logger.Warn("runtime 默认模型不存在，回退到可用目录", "provider", defaultProvider, "model", defaultModel)
 	}
 	m, _, err := r.DefaultModel()
 	if err != nil {

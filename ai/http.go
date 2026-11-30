@@ -5,13 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"runtime"
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/internal/logging"
 )
 
 // defaultStreamIdleTimeout 未配置时的停滞预算：足够容纳慢供应商的长思考停顿，
@@ -31,14 +32,16 @@ type transportConfig struct {
 	client    *http.Client // nil：按 idle 构造流式客户端
 	userAgent string
 	idle      time.Duration // 0 = 禁用停滞看门狗
+	logger    *slog.Logger
 }
 
 // transportConfigFor 合并请求级覆盖与默认值。
 func transportConfigFor(opts *StreamOptions) transportConfig {
-	cfg := transportConfig{userAgent: defaultUserAgent(), idle: defaultStreamIdleTimeout}
+	cfg := transportConfig{userAgent: defaultUserAgent(), idle: defaultStreamIdleTimeout, logger: logging.OrDiscard(nil)}
 	if opts == nil {
 		return cfg
 	}
+	cfg.logger = logging.OrDiscard(opts.Logger)
 	if opts.Client != nil {
 		cfg.client = opts.Client
 	}
@@ -136,11 +139,11 @@ func (c transportConfig) retry(ctx context.Context, url string, headers map[stri
 		if err != nil {
 			return nil, err
 		}
-		logx.Debugf("[ai] request body %d bytes: %s", len(body), truncateForLog(string(body), 4000))
+		c.logger.Debug("ai request body", "bytes", len(body), "body", truncateForLog(string(body), 4000))
 		started := time.Now()
 		resp, err := c.do(ctx, url, headers, body)
 		if err != nil {
-			logx.Warnf("[ai] request %s attempt %d FAILED after %s: %v", url, attempt+1, time.Since(started).Round(time.Millisecond), err)
+			c.logger.Warn("ai request failed", "url", url, "attempt", attempt+1, "duration", time.Since(started).Round(time.Millisecond), "err", err)
 			// A timeout means the provider did not answer within the stall
 			// budget (ResponseHeaderTimeout): retrying just multiplies the
 			// wait, so fail fast.
@@ -152,12 +155,12 @@ func (c transportConfig) retry(ctx context.Context, url string, headers map[stri
 				return nil, err
 			}
 		} else {
-			logx.Infof("[ai] request %s -> %d in %s (attempt %d)", url, resp.StatusCode, time.Since(started).Round(time.Millisecond), attempt+1)
+			c.logger.Info("ai request", "url", url, "status", resp.StatusCode, "duration", time.Since(started).Round(time.Millisecond), "attempt", attempt+1)
 			retry := retryableStatus(resp.StatusCode) || upstreamTransient400(resp)
 			if !retry || attempt == maxAttempts-1 {
 				return resp, nil
 			}
-			logx.Warnf("[ai] retryable status %d; retrying", resp.StatusCode)
+			c.logger.Warn("ai retryable status", "status", resp.StatusCode)
 			resp.Body.Close()
 		}
 		// Exponential backoff bounded by the request deadline. Rate-limit
@@ -181,7 +184,7 @@ func (c transportConfig) stall(r io.Reader, cancel context.CancelFunc) io.Reader
 	if c.idle <= 0 {
 		return r
 	}
-	return &stallReader{r: r, timeout: c.idle, cancel: cancel}
+	return &stallReader{r: r, timeout: c.idle, cancel: cancel, logger: c.logger}
 }
 
 // stallMessage renders the user-facing message for a stalled provider.

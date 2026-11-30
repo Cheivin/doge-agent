@@ -16,7 +16,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cheivin/doge-agent/internal/logging"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,8 +27,6 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 const (
@@ -117,13 +117,19 @@ type Meta struct {
 
 // Store 上传暂存区（配置在构造时固定，运行期只读）
 type Store struct {
-	dir string
-	cfg Config
+	dir    string
+	cfg    Config
+	logger *slog.Logger
 }
 
 // NewStore 构建暂存区（目录惰性创建）
-func NewStore(dir string, cfg Config) *Store {
-	return &Store{dir: dir, cfg: cfg.WithDefaults()}
+func NewStore(dir string, cfg Config, loggers ...*slog.Logger) *Store {
+	var logger *slog.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
+	return &Store{
+		logger: logging.OrDiscard(logger), dir: dir, cfg: cfg.WithDefaults()}
 }
 
 // Config 返回生效配置
@@ -155,11 +161,11 @@ func (s *Store) StartSweep(ctx context.Context) {
 func (s *Store) sweepOnce() {
 	removed, err := s.Sweep()
 	if err != nil {
-		logx.Errorf("[uploads] 暂存区清理失败: %v", err)
+		s.logger.Error("uploads 暂存区清理失败", "err", err)
 		return
 	}
 	if removed > 0 {
-		logx.Infof("[uploads] 暂存区清理 %d 条", removed)
+		s.logger.Info("uploads 暂存区清理", "removed", removed)
 	}
 }
 

@@ -14,9 +14,9 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/session"
 )
 

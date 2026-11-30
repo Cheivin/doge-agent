@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
-	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/skills"
 )
 

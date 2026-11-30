@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // sessionControl tracks the viewers of one session and who may write it.

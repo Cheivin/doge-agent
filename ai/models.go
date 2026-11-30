@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sync"
@@ -23,6 +24,9 @@ type Options struct {
 
 	// AuthHint 追加到"缺少 API key"错误后的宿主指引（如设置入口与凭据文件位置）。
 	AuthHint string
+
+	// Logger 是注入的日志出口（nil = 丢弃日志）。
+	Logger *slog.Logger
 }
 
 // StreamOptions are the per-request options forwarded to API adapters,
@@ -58,6 +62,10 @@ type StreamOptions struct {
 
 	// UserAgent overrides the default User-Agent (empty = instance default).
 	UserAgent string
+
+	// Logger is the instance's injected logger (set by Models.Stream from
+	// Options.Logger; nil = discard).
+	Logger *slog.Logger
 }
 
 // APIStreamFunc streams a single model request, dispatching to the API
@@ -234,6 +242,7 @@ func (m *Models) Stream(model *Model, ctx *Context, opts *StreamOptions) *EventS
 	if o.UserAgent == "" {
 		o.UserAgent = m.opts.UserAgent
 	}
+	o.Logger = m.opts.Logger
 	return LazyStream(func() (*EventStream, error) {
 		if model == nil {
 			return nil, errors.New("no model selected")

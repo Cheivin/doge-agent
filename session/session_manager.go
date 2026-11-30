@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"github.com/Cheivin/doge-agent/internal/logging"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -11,8 +13,6 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // SessionSummary is the lightweight metadata used for session listing.
@@ -37,8 +37,9 @@ type SessionSummary struct {
 
 // SessionManager owns the session directory and session lifecycle.
 type SessionManager struct {
-	dir string
-	mu  sync.Mutex
+	dir    string
+	logger *slog.Logger
+	mu     sync.Mutex
 
 	// sumCache caches per-file session summaries keyed by file path,
 	// invalidated when the file's size or mtime changes. Summaries read every
@@ -63,8 +64,12 @@ type sumCacheEntry struct {
 }
 
 // NewSessionManager creates a manager rooted at dir (the host's session store).
-func NewSessionManager(dir string) *SessionManager {
-	return &SessionManager{dir: dir}
+func NewSessionManager(dir string, loggers ...*slog.Logger) *SessionManager {
+	var logger *slog.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
+	return &SessionManager{dir: dir, logger: logging.OrDiscard(logger)}
 }
 
 // RegisterActive 登记宿主侧的活跃句柄（键为会话文件路径）；同键覆盖
@@ -174,10 +179,10 @@ func (m *SessionManager) LoadSession(path string) (*Session, error) {
 			}
 			// 末行残缺可容忍：崩溃打断 append 的典型痕迹，丢弃并截掉，
 			// 从上一合法条目续写
-			logx.Warnf("[session] %s 尾行残缺已丢弃 (line %d): %v", path, line+1, err)
+			m.logger.Warn("session 尾行残缺已丢弃", "path", path, "line", line+1, "err", err)
 			off -= int64(len(data)) + 1
 			if terr := os.Truncate(path, off); terr != nil {
-				logx.Warnf("[session] %s 尾行截断失败: %v", path, terr)
+				m.logger.Warn("session 尾行截断失败", "path", path, "err", terr)
 			}
 			break
 		}

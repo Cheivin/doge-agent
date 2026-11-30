@@ -4,8 +4,6 @@ import (
 	"context"
 	"os"
 	"time"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // 调度节奏与窗口
@@ -85,7 +83,7 @@ func (s *Scheduler) maintain(now time.Time) {
 				a.ClaimedAt = 0
 				a.UpdatedAt = now.Unix()
 				changed = true
-				logx.Warnf("[automation] 任务 %s 认领租约过期，已复位", a.ID)
+				s.store.logger.Warn("automation 认领租约过期，已复位", "id", a.ID)
 			}
 			// 本进程在跑任务的租约心跳：防长任务（超时 60min > 租约 10min）被误回收
 			if a.Running && a.OwnerPID == pid && a.ClaimedAt < now.Unix() {
@@ -191,7 +189,7 @@ func (s *Scheduler) claimOne(now time.Time, pid int) (*Automation, int64, bool) 
 		return list, false, nil
 	})
 	if err != nil {
-		logx.Warnf("[automation] 认领失败: %v", err)
+		s.store.logger.Warn("automation 认领失败", "err", err)
 		return nil, 0, false
 	}
 	return claimed, scheduledAt, claimed != nil
@@ -204,6 +202,6 @@ func (s *Scheduler) sweepMaybe(now time.Time) {
 	}
 	s.lastSweep = now
 	if err := s.runner.SweepRuns(); err != nil {
-		logx.Warnf("[automation] 台账裁剪失败: %v", err)
+		s.store.logger.Warn("automation 台账裁剪失败", "err", err)
 	}
 }

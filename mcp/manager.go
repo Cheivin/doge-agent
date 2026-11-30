@@ -13,7 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/internal/logging"
+	"log/slog"
 )
 
 // Options 构造 Manager 的配置
@@ -24,6 +25,8 @@ type Options struct {
 	ProjectDir string
 	// ClientName MCP 客户端标识（空 = "mcp-client"）。
 	ClientName string
+	// Logger 是注入的日志出口（nil = 丢弃）。
+	Logger *slog.Logger
 	// ConfigPath 覆盖全局配置文件位置（--mcp-config）
 	ConfigPath string
 	// NoMcp 完全禁用 MCP（--no-mcp）
@@ -66,6 +69,7 @@ type Manager struct {
 	servers map[string]*server
 	ready   bool // Discover 已完成
 	trace   bool // 请求级调试日志
+	logger  *slog.Logger
 	// writePath 是 API/面板写入配置的主文件（默认 <cwd>/<projectDir>/mcp.json，
 	// 无 cwd 回退 <agentDir>/mcp.json；--mcp-config 可覆盖）。所有
 	// enable/disable/direct/autostart/upsert 均落此处：开关类字段靠
@@ -93,6 +97,7 @@ func New(opts Options) *Manager {
 	return &Manager{
 		opts:      opts,
 		version:   opts.Version,
+		logger:    logging.OrDiscard(opts.Logger),
 		trace:     opts.Trace,
 		servers:   map[string]*server{},
 		writePath: writePath,
@@ -110,7 +115,7 @@ func (m *Manager) Discover() error {
 	paths := McpFilePaths(m.opts.AgentDir, m.opts.Cwd, m.opts.ProjectDir, m.opts.ConfigPath)
 	cfg, err := LoadConfigs(paths)
 	if err != nil {
-		logx.Warnf("[mcp] config load: %v", err)
+		m.logger.Warn("mcp config load", "err", err)
 		return err
 	}
 	m.mu.Lock()
@@ -154,7 +159,7 @@ func (m *Manager) Discover() error {
 	for _, svr := range autoStarts {
 		go m.autoConnect(svr)
 	}
-	logx.Infof("[mcp] discovered %d server(s) from %d config file(s)", len(m.servers), len(paths))
+	m.logger.Info("mcp discovered", "servers", len(m.servers), "files", len(paths))
 	return nil
 }
 
@@ -304,7 +309,7 @@ func (m *Manager) SetServerDirect(name string, on bool) error {
 	}
 	// 提升集合变了，已构建的工具组失效（下次 BuildTools/redistribute 重算）
 	m.invalidateTools()
-	logx.Infof("[mcp] %s direct tools = %v (project config updated)", name, on)
+	m.logger.Info("mcp direct tools updated", "server", name, "on", on)
 	return nil
 }
 
@@ -317,7 +322,7 @@ func (m *Manager) SetServerAutoStart(name string, on bool) error {
 	if err := m.setServerFlag(name, func(sv *Server) { sv.AutoStart = on }); err != nil {
 		return err
 	}
-	logx.Infof("[mcp] %s autoStart = %v (project config updated)", name, on)
+	m.logger.Info("mcp autostart updated", "server", name, "on", on)
 	if s == nil || s.cfg.Disabled {
 		return nil
 	}
@@ -399,10 +404,10 @@ func (m *Manager) UpsertServers(servers map[string]*Server) error {
 		}
 		mergeServer(merged, srv)
 		if err := validateTransport(merged); err != nil {
-			logx.Warnf("[mcp] config import rejected: server %s: %v", name, err)
+			m.logger.Warn("mcp config import rejected", "server", name, "err", err)
 			return fmt.Errorf("server %s: %w", name, err)
 		}
-		logx.Debugf("[mcp] config import: %s type=%s command=%q url=%q", name, merged.Type, merged.Command, merged.URL)
+		m.logger.Debug("mcp config import", "server", name, "type", merged.Type, "command", merged.Command, "url", merged.URL)
 	}
 	clean := make(map[string]*Server, len(servers))
 	for name, srv := range servers {
@@ -419,7 +424,7 @@ func (m *Manager) UpsertServers(servers map[string]*Server) error {
 	}); err != nil {
 		return err
 	}
-	logx.Infof("[mcp] project config upsert %d server(s) (reload to apply)", len(clean))
+	m.logger.Info("mcp project config upsert", "servers", len(clean))
 	return nil
 }
 
@@ -468,7 +473,7 @@ func (m *Manager) RemoveServer(name string) error {
 	if !inProject {
 		return fmt.Errorf("server %q 不在项目 <projectDir>/mcp.json 中（定义于全局/共享配置，请编辑源文件或使用禁用）", name)
 	}
-	logx.Infof("[mcp] project config removed server %s (reload to apply)", name)
+	m.logger.Info("mcp project config removed", "server", name)
 	return nil
 }
 
@@ -524,7 +529,7 @@ func (m *Manager) Setup() error {
 	if err := os.WriteFile(m.writePath, []byte(scaffold), 0o600); err != nil {
 		return err
 	}
-	logx.Infof("[mcp] scaffold written: %s", m.writePath)
+	m.logger.Info("mcp scaffold written", "path", m.writePath)
 	return m.Discover()
 }
 
@@ -617,11 +622,12 @@ func (m *Manager) idleTimeout() time.Duration {
 
 // logf 调试日志：--mcp-trace 时请求级详情直接 info 可见，否则 debug 级
 func (m *Manager) logf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
 	if m.trace {
-		logx.Infof(format, args...)
+		m.logger.Info(msg)
 		return
 	}
-	logx.Debugf(format, args...)
+	m.logger.Debug(msg)
 }
 
 func transportOf(s *Server) string {

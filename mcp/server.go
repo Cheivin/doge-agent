@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // server 一个 MCP server 的运行时：懒连接（首次用时才 spawn 子进程/建立 HTTP
@@ -200,7 +198,7 @@ func (s *server) setErr(err error) {
 	s.mu.Unlock()
 	// 连接/调用失败必须落日志（warn 级别，默认可见）——面板只显示摘要，
 	// 完整报错以诊断日志为准
-	logx.Warnf("[mcp] %s: %v", s.name, err)
+	s.mgr.logger.Warn("mcp server", "server", s.name, "err", err)
 }
 
 // connected 是否在线

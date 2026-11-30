@@ -6,9 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Cheivin/doge-agent/internal/pattern"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/Cheivin/doge-agent/permissions"
 )
 
 // maxOutputBytes 单个 MCP 工具结果的文本上限：超出时全文落临时文件、正文截断。
@@ -97,7 +96,7 @@ func (m *Manager) approved(serverName, toolName string) (bool, string) {
 	}
 	full := cfg.ToolName(serverName, toolName)
 	for _, p := range patterns {
-		if permissions.MatchPattern(p, full) || permissions.MatchPattern(p, toolName) {
+		if pattern.Match(p, full) || pattern.Match(p, toolName) {
 			return true, ""
 		}
 	}

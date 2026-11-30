@@ -686,6 +686,11 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 
 仓库分两层：根 module 是**库**（`agent` / `ai` / `harness` / `mcp` … 作为包，供其他项目 import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web 控制台、桌面客户端、mesh）。组件只向下依赖，且不依赖 `app/`。
 
+库的**最小可用单元是一个 loop**：`agent`（循环内核 + 工具调度 + hook）加 `ai`（模型请求与流类型）。
+日志用 `*slog.Logger` 注入（不注入则丢弃），网关用 `agent.StreamFn` 注入（可完全自建）；
+`permissions` / `mcp` / `skills` / `prompts` / `session` / `compaction` / `models` / `uploads` / `tools`
+都是按需引入的可选件，`harness` 只是它们的组合示例。
+
 ```bash
 # 本地构建：`make build` 会把当前 git commit 写入二进制（产物在 dist/），
 # `./dist/doge --version` 显示如 "0.9.0 (10f8bca)"（工作区有未提交改动时为 -dirty）

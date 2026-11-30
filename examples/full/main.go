@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,8 +45,10 @@ func main() {
 		panic(err)
 	}
 
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
 		Cwd:            dir,
+		Logger:         logger,
 		Paths:          harness.Paths{AgentDir: agentDir, ProjectDir: ".agent"},
 		Identity:       harness.Identity{Name: "example", EnvPrefix: "EXAMPLE"},
 		Model:          model,

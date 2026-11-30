@@ -4,7 +4,7 @@
 
 | 目录 | 组合 | 说明 |
 |---|---|---|
-| `loop-only` | `agent` + `ai` | 只需要循环内核：一个假 StreamFn、一个自定义工具 |
+| `loop-only` | **最小单元**：`agent` + `ai` | 自己的网关（StreamFn）+ 注入的 slog logger + 一个自定义工具；不依赖任何存储/权限/技能 |
 | `loop-mcp` | + `mcp` | MCP manager 产出的工具挂到 Agent（无 server 时为空） |
 | `loop-skills` | + `skills` + `prompts` | 加载 SKILL.md、挂 skill 工具、组装带技能块的提示词 |
 | `full` | + `harness` + `models` + `session` | 电池层：会话持久化 + 工具 + 权限 + 提示词（本地 mock LLM） |

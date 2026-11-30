@@ -15,12 +15,12 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/automation"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/prompts"
@@ -106,11 +106,13 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 
 // Assemble 装配模型运行时、会话、技能、上传暂存区、mesh 与 MCP
 func Assemble(e *Env, opts Options) (*App, error) {
-	// 模型运行时（认证 + 目录）；传输选项随实例注入，不落进程全局
+	logger := logx.Default()
+	// 模型运行时（认证 + 目录）；传输选项与日志随实例注入，不落进程全局
 	auth := models.LoadAuthStore(dogepaths.AuthFile())
 	aiOpts := ai.Options{
 		UserAgent: dogeUserAgent(opts.Version),
 		AuthHint:  "可在设置 → 密钥中添加，或将密钥写入 " + dogepaths.AuthFile() + "。",
+		Logger:    logger,
 	}
 	if secs := e.Settings.Settings.StreamIdleSeconds; secs > 0 {
 		d := time.Duration(secs) * time.Second
@@ -146,7 +148,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	}
 
 	// 会话选择
-	manager := session.NewSessionManager(dogepaths.SessionsDir())
+	manager := session.NewSessionManager(dogepaths.SessionsDir(), logger)
 	var session *session.Session
 	switch {
 	case opts.NoSession:
@@ -195,7 +197,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 
 	// 上传暂存区：web 与 mesh 共用（settings.uploads 节配置，未配置取默认值）。
 	// 周期清理挂在这里而不是 web server：TUI-only / mesh-only 同样生效
-	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), e.Settings.UploadsConfig())
+	uploadStore := uploads.NewStore(dogepaths.UploadsDir(), e.Settings.UploadsConfig(), logger)
 	sweepCtx, sweepCancel := context.WithCancel(context.Background())
 	uploadStore.StartSweep(sweepCtx)
 
@@ -214,7 +216,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	autoSettings := e.Settings.AutomationConfig()
 	autoCfg := automation.ConfigFromValues(autoSettings.MaxConcurrentRuns, autoSettings.RunTimeoutMinutes,
 		autoSettings.HistoryRetentionDays, autoSettings.MaxAutomations)
-	autoStore := automation.NewStore(dogepaths.AutomationsFile(), autoCfg)
+	autoStore := automation.NewStore(dogepaths.AutomationsFile(), autoCfg, logger)
 	autoDeps := &automation.ToolDeps{Store: autoStore}
 
 	compactionCfg := e.Settings.Compaction()
@@ -238,6 +240,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		SessionManager:  manager,
 		Session:         session,
 		ModelRuntime:    runtime,
+		Logger:          logger,
 		Skills:          loaded,
 		SkillsDirs:      skillDirs,
 		PromptTemplates: templates,
@@ -260,6 +263,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 
 	// MCP：发现配置，构建代理+直接工具，挂载到会话
 	mcpMgr := mcp.New(mcp.Options{
+		Logger:     logger,
 		AgentDir:   dogepaths.AgentDir(),
 		Cwd:        e.Cwd,
 		ProjectDir: dogepaths.ProjectDirName(),

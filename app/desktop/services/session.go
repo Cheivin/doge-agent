@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/permissions"
 )
 

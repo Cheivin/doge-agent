@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"time"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // ErrStallTimeout reports a provider stream that produced no data within the
@@ -23,6 +22,7 @@ type stallReader struct {
 	r       io.Reader
 	timeout time.Duration
 	cancel  context.CancelFunc // aborts the in-flight request on stall
+	logger  *slog.Logger
 }
 
 // stallCancelWait bounds how long a stall waits for the aborted read to
@@ -56,7 +56,7 @@ func (s *stallReader) Read(p []byte) (int, error) {
 	default:
 	}
 	// Cancel the request so the blocked read returns, then report the stall.
-	logx.Warnf("[ai] stream stalled: no data for %s, aborting request", s.timeout)
+	s.logger.Warn("ai stream stalled", "timeout", s.timeout)
 	s.cancel()
 	select {
 	case <-done:

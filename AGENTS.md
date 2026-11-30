@@ -33,7 +33,6 @@ import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、�
 
 - `agent/` — agent 循环内核：流式 turn、steering/follow-up 双队列、工具编排、并发控制
 - `ai/` — 多模型网关：OpenAI Responses / OpenAI Chat Completions 兼容 / Anthropic Messages
-- `logx/` — 日志
 - `harness/` — 会话层（电池）：AgentSession，装配会话、压缩、技能、提示词、模型与内置工具
 - `session/` — append-only JSONL 会话存储、分支、会话管理器
 - `skills/` — SKILL.md 加载、提示词块、`skill` 工具
@@ -55,6 +54,7 @@ import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、�
 - `app/internal/web/` — Web 控制台（API + WebSocket）；`app/internal/webui/static/` 是原生
   HTML/JS/CSS，go:embed 内嵌，无构建步骤
 - `app/internal/console/` — 控制台的传输无关操作层（Web 与桌面共用）
+- `app/internal/logx/` — 进程文件日志 + `logx.Default()`（slog ∪ 文件，注入给组件）
 - `app/internal/guide/` — 使用指南 `guide.md` 随二进制分发（go:embed），以 `guide` 工具暴露
 - `app/internal/mesh/` — P2P 层：接口、协议、token 与配置无 tag（默认构建也编译），`libp2p/` 实现在 `-tags mesh` 下编译
 - `app/desktop/` — wails v3 桌面客户端，独立 Go module（replace 指回仓库根）
@@ -66,7 +66,9 @@ import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、�
 
 - **组件依赖**：根 module 内组件只允许向下依赖（见设计文档的 DAG）；`app/` 是嵌套
   module，通过 `replace` 消费根库；desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
-- **两层结构**：库里的包（`agent` / `ai` / `logx` / `harness` / `session` / `skills` / `compaction` / `prompts` / `models` /
+- **注入而非全局**：组件日志走 stdlib `slog`（默认丢弃，宿主注入 `*slog.Logger`）；
+  模型网关走 `agent.StreamFn`；doge 自己的文件日志在 `app/internal/logx`，不进入库。
+- **两层结构**：库里的包（`agent` / `ai` / `harness` / `session` / `skills` / `compaction` / `prompts` / `models` /
   `tools` / `permissions` / `catalog` / `mcp` / `uploads` /
   `automation`）不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走

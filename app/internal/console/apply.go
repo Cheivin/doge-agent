@@ -13,7 +13,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/skills"

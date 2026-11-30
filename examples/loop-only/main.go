@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"os"
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
@@ -23,10 +25,15 @@ func main() {
 		},
 	}
 
+	// 最小单元：ai（模型请求/流类型）+ agent（循环/工具调度）。
+	// 日志与网关都由宿主注入：StreamFn 就是"自己的网关"，这里用离线假流；
+	// logger 用 stdlib slog（换成自己的实现即可）。
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	a := agent.NewAgent(agent.AgentOptions{
 		Model:    &ai.Model{ID: "fake", API: ai.APIOpenAICompletions, Provider: "demo"},
 		StreamFn: fake.Stream("loop-only: hello from the kernel"),
 		Tools:    []*agent.AgentTool{echo},
+		Logger:   logger,
 	})
 	unsub := a.Subscribe(func(ev agent.AgentEvent) error {
 		if ev.Type == agent.EventToolExecutionStart {

@@ -1,46 +1,16 @@
 package permissions
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Cheivin/doge-agent/internal/pattern"
+)
 
 // MatchPattern reports whether the glob pattern matches s. `*` matches any
 // run sequence (including slashes and spaces), `?` matches a single rune.
-// Exported for MCP approveTools reuse.
-func MatchPattern(pattern, s string) bool {
-	return matchAt(pattern, s, 0, 0)
-}
-
-func matchAt(p, s string, pIdx, si int) bool {
-	for pIdx < len(p) {
-		switch p[pIdx] {
-		case '*':
-			// Collapse consecutive stars, then try consuming 0..n runes.
-			for pIdx < len(p) && p[pIdx] == '*' {
-				pIdx++
-			}
-			if pIdx == len(p) {
-				return true
-			}
-			for i := si; i <= len(s); i++ {
-				if matchAt(p, s, pIdx, i) {
-					return true
-				}
-			}
-			return false
-		case '?':
-			if si >= len(s) {
-				return false
-			}
-			pIdx++
-			si++
-		default:
-			if si >= len(s) || p[pIdx] != s[si] {
-				return false
-			}
-			pIdx++
-			si++
-		}
-	}
-	return si == len(s)
+// Exported for callers that share the permission wildcard semantics.
+func MatchPattern(patternStr, s string) bool {
+	return pattern.Match(patternStr, s)
 }
 
 // normalizeCommand strips leading/trailing whitespace, collapses runs of

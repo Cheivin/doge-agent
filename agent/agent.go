@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/internal/logging"
 )
 
 // AgentOptions 配置 Agent
@@ -29,6 +31,9 @@ type AgentOptions struct {
 	FollowUpMode QueueMode // 跟进队列模式
 
 	SessionID string // 会话 ID，转发给缓存感知后端
+
+	// Logger 是注入的日志出口（nil = 丢弃日志）。库不持有全局日志状态。
+	Logger *slog.Logger
 
 	ToolExecution ToolExecutionMode // 工具执行模式：parallel/sequential
 
@@ -306,6 +311,7 @@ func (a *Agent) loopConfig() *loopConfig {
 		afterToolCall:       a.opts.AfterToolCall,
 		prepareNextTurn:     a.opts.PrepareNextTurn,
 		getAPIKey:           a.opts.GetAPIKey,
+		logger:              logging.OrDiscard(a.opts.Logger),
 		getSteeringMessages: func() []*ai.Message { return a.steeringQ.Drain() },
 		getFollowUpMessages: func() []*ai.Message { return a.followUpQ.Drain() },
 		steeringAvailable:   func() bool { return a.steeringQ.HasItems() },

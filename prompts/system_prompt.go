@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/skills"
 )
 
 // SystemPromptOptions configure the system prompt assembly.
@@ -28,8 +27,9 @@ type SystemPromptOptions struct {
 	// Product is the host product name shown in the default template (e.g.
 	// "doge"); empty renders a neutral "a command-line agent harness".
 	Product string
-	// Skills are injected as an XML block.
-	Skills []skills.Skill
+	// SkillsBlock is the host-formatted skills block (e.g. the output of
+	// skills.FormatSkillsForPrompt); empty = none.
+	SkillsBlock string
 	// Cwd is the current working directory.
 	Cwd string
 }
@@ -73,8 +73,8 @@ func BuildSystemPrompt(opts SystemPromptOptions) string {
 		out.WriteString("\n</project_context>\n\n")
 	}
 
-	if len(opts.Skills) > 0 {
-		out.WriteString(skills.FormatSkillsForPrompt(opts.Skills))
+	if opts.SkillsBlock != "" {
+		out.WriteString(opts.SkillsBlock)
 		out.WriteString("\n")
 	}
 

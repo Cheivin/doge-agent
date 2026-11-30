@@ -17,7 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cheivin/doge-agent/internal/logging"
 	"github.com/Cheivin/doge-agent/session"
+	"log/slog"
 )
 
 // 调度类型（Schedule.Kind 三选一，互斥校验在工具层与 store 层双重实现）
@@ -124,9 +126,10 @@ type (
 
 	// Store automations.json 存储：所有读改写都在 flock 内进行
 	Store struct {
-		path string
-		cfg  Config
-		now  func() time.Time
+		path   string
+		cfg    Config
+		now    func() time.Time
+		logger *slog.Logger
 	}
 )
 
@@ -169,8 +172,12 @@ func ConfigFromValues(maxConcurrentRuns, runTimeoutMinutes, historyRetentionDays
 }
 
 // NewStore 构建存储（文件惰性创建：无任务不落盘）
-func NewStore(path string, cfg Config) *Store {
-	return &Store{path: path, cfg: cfg.WithDefaults(), now: time.Now}
+func NewStore(path string, cfg Config, loggers ...*slog.Logger) *Store {
+	var logger *slog.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
+	return &Store{path: path, cfg: cfg.WithDefaults(), now: time.Now, logger: logging.OrDiscard(logger)}
 }
 
 // Path 返回定义文件路径

@@ -7,8 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/logx"
-	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/internal/pattern"
 )
 
 // directToolNames 解析某 server 的 directTools 设置（server 级优先，否则全局）：
@@ -38,7 +37,7 @@ func (m *Manager) directToolNames(cfg *Config, serverName string, s *Server) (bo
 // included 代理模式工具过滤：excludeTools 排除，includeTools 空=全收
 func included(s *Server, fullName, toolName string) bool {
 	for _, p := range s.ExcludeTools {
-		if permissions.MatchPattern(p, fullName) || permissions.MatchPattern(p, toolName) {
+		if pattern.Match(p, fullName) || pattern.Match(p, toolName) {
 			return false
 		}
 	}
@@ -46,7 +45,7 @@ func included(s *Server, fullName, toolName string) bool {
 		return true
 	}
 	for _, p := range s.IncludeTools {
-		if permissions.MatchPattern(p, fullName) || permissions.MatchPattern(p, toolName) {
+		if pattern.Match(p, fullName) || pattern.Match(p, toolName) {
 			return true
 		}
 	}
@@ -76,7 +75,7 @@ func (m *Manager) buildDirectTools(cfg *Config) []*agent.AgentTool {
 		tools := m.cachedTools(svr)
 		if len(tools) == 0 {
 			if !m.tryRefresh(name) {
-				logx.Warnf("[mcp] %s direct tools: %v", name, m.lastError(name))
+				m.logger.Warn("mcp direct tools", "server", name, "err", m.lastError(name))
 				continue
 			}
 			tools = m.cachedTools(svr)

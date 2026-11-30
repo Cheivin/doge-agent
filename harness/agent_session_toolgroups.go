@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"github.com/Cheivin/doge-agent/agent"
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // 会话级工具组：一组工具（如 MCP 代理 + direct 提升）作为整体挂载/卸载。
@@ -101,8 +100,7 @@ func (s *AgentSession) RefreshToolGroup(name string, tools []*agent.AgentTool) {
 	}
 	s.Agent.SetTools(live)
 	s.Agent.SetSystemPrompt(s.buildSystemPrompt(customPrompt))
-	logx.Infof("[session] %s tool group %q refreshed (%d tool(s), mounted=%v)",
-		sessionID, name, len(tools), on)
+	s.log().Info("session tool group refreshed", "session", sessionID, "group", name, "tools", len(tools), "mounted", on)
 }
 
 // sameTools 指针级比较两组工具是否完全一致
@@ -236,7 +234,7 @@ func (s *AgentSession) applyToolGroups() {
 		if c.on {
 			state = "mounted"
 		}
-		logx.Infof("[session] %s tool group %q %s (reload applied)", sessionID, c.name, state)
+		s.log().Info("session tool group applied", "session", sessionID, "group", c.name, "state", state)
 	}
 }
 

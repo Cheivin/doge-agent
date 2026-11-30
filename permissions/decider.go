@@ -2,13 +2,13 @@ package permissions
 
 import (
 	"encoding/json"
+	"github.com/Cheivin/doge-agent/internal/logging"
+	"log/slog"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
-
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // CheckContext describes the tool call being checked.
@@ -55,6 +55,7 @@ type Approver interface {
 type Decider struct {
 	policyPtr atomic.Pointer[Policy]
 	cwd       string
+	logger    *slog.Logger
 
 	mu            sync.RWMutex
 	ask           AskHandler
@@ -65,11 +66,15 @@ type Decider struct {
 // NewDecider builds a decider. ask may be nil: ask decisions then default
 // to deny. SetAskHandler can install a handler later (e.g. once the TUI
 // is running).
-func NewDecider(policy *Policy, cwd string, ask AskHandler) *Decider {
+func NewDecider(policy *Policy, cwd string, ask AskHandler, loggers ...*slog.Logger) *Decider {
 	if policy == nil {
 		policy = &Policy{}
 	}
-	d := &Decider{cwd: cwd, ask: ask, allowedAlways: map[string]bool{}}
+	var logger *slog.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
+	d := &Decider{cwd: cwd, ask: ask, allowedAlways: map[string]bool{}, logger: logging.OrDiscard(logger)}
 	d.policyPtr.Store(policy)
 	return d
 }
@@ -461,23 +466,23 @@ func (d *Decider) resolveAsk(req AskRequest) (Decision, string) {
 		// approval for high-risk commands when configured).
 		allowed, reason := d.autoDecide(req)
 		if allowed {
-			logx.Infof("[perm] ask %s auto-decided ALLOW (unattended)", askSubject(req))
+			d.logger.Info("perm ask auto-allowed (unattended)", "subject", askSubject(req))
 		} else {
-			logx.Infof("[perm] ask %s auto-decided DENY (unattended): %s", askSubject(req), reason)
+			d.logger.Info("perm ask auto-denied (unattended)", "subject", askSubject(req), "reason", reason)
 		}
 		if allowed {
 			return Allow, ""
 		}
 		return Deny, reason
 	}
-	logx.Infof("[perm] ask %s -> waiting for human answer", askSubject(req))
+	d.logger.Info("perm ask waiting", "subject", askSubject(req))
 	resp, err := ask.Ask(req)
 	if err != nil {
-		logx.Warnf("[perm] ask %s prompt FAILED: %v", askSubject(req), err)
+		d.logger.Warn("perm ask prompt failed", "subject", askSubject(req), "err", err)
 		return Deny, "permission prompt failed: " + err.Error()
 	}
 	if resp.Deny {
-		logx.Infof("[perm] ask %s denied by user", askSubject(req))
+		d.logger.Info("perm ask denied by user", "subject", askSubject(req))
 		return Deny, "denied by user"
 	}
 	if resp.AllowAlways {
@@ -485,7 +490,7 @@ func (d *Decider) resolveAsk(req AskRequest) (Decision, string) {
 		d.allowedAlways[req.Reason] = true
 		d.mu.Unlock()
 	}
-	logx.Infof("[perm] ask %s allowed by user (always=%v)", askSubject(req), resp.AllowAlways)
+	d.logger.Info("perm ask allowed by user", "subject", askSubject(req), "always", resp.AllowAlways)
 	return Allow, ""
 }
 
@@ -511,10 +516,10 @@ func (d *Decider) Check(ctx CheckContext) (allowed bool, reason string) {
 	decision, why := d.Decide(ctx)
 	switch decision {
 	case Allow:
-		logx.Debugf("[perm] allow %s %s args=%s", ctx.ToolName, askSubject(AskRequest{ToolName: ctx.ToolName, Command: commandArg(ctx.Args), Path: pathArg(ctx.Args)}), shortArgs(ctx.Args))
+		d.logger.Debug("perm allow", "tool", ctx.ToolName, "subject", askSubject(AskRequest{ToolName: ctx.ToolName, Command: commandArg(ctx.Args), Path: pathArg(ctx.Args)}), "args", shortArgs(ctx.Args))
 		return true, ""
 	case Deny:
-		logx.Warnf("[perm] deny %s %s: %s", ctx.ToolName, askSubject(AskRequest{ToolName: ctx.ToolName, Command: commandArg(ctx.Args), Path: pathArg(ctx.Args)}), why)
+		d.logger.Warn("perm deny", "tool", ctx.ToolName, "subject", askSubject(AskRequest{ToolName: ctx.ToolName, Command: commandArg(ctx.Args), Path: pathArg(ctx.Args)}), "reason", why)
 		return false, why
 	case Ask:
 		return d.resolveAskResult(ctx, why)

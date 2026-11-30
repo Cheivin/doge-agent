@@ -2,7 +2,9 @@
 package logx
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -201,4 +203,51 @@ func (l *logger) rotateLocked(oldDay string) {
 	}
 	l.f = f
 	l.written = 0
+}
+
+// Default 返回写入当前文件接收器的 slog.Logger（宿主注入给库组件用）。
+// 未 Setup 时日志全部丢弃。
+func Default() *slog.Logger {
+	return slog.New(slogHandler{})
+}
+
+// slogHandler 把 slog 记录写到 logx 的文件接收器（等级映射到 logx 级别）。
+type slogHandler struct{ attrs []slog.Attr }
+
+func (h slogHandler) Enabled(_ context.Context, l slog.Level) bool {
+	return Enabled(levelOf(l))
+}
+
+func (h slogHandler) Handle(_ context.Context, r slog.Record) error {
+	line := r.Message
+	for _, a := range h.attrs {
+		line += " " + a.Key + "=" + a.Value.String()
+	}
+	r.Attrs(func(a slog.Attr) bool {
+		line += " " + a.Key + "=" + a.Value.String()
+		return true
+	})
+	write(levelOf(r.Level), "%s", line)
+	return nil
+}
+
+func (h slogHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	merged := append(append([]slog.Attr{}, h.attrs...), attrs...)
+	return slogHandler{attrs: merged}
+}
+
+func (h slogHandler) WithGroup(name string) slog.Handler { return h }
+
+// levelOf 把 slog 等级映射到 logx 等级
+func levelOf(l slog.Level) Level {
+	switch {
+	case l >= slog.LevelError:
+		return LevelError
+	case l >= slog.LevelWarn:
+		return LevelWarn
+	case l >= slog.LevelInfo:
+		return LevelInfo
+	default:
+		return LevelDebug
+	}
 }

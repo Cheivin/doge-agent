@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // loopConfig carries per-run configuration into the loop.
@@ -17,6 +17,7 @@ type loopConfig struct {
 	model         *ai.Model
 	thinkingLevel string
 	sessionID     string
+	logger        *slog.Logger
 
 	streamFn      StreamFn
 	toolExecution ToolExecutionMode
@@ -89,17 +90,16 @@ func runLoopContinue(context *AgentContext, config *loopConfig, emit func(AgentE
 func runLoopBody(current *AgentContext, newMessages []*ai.Message, config *loopConfig, emit func(AgentEvent) error, ctx context.Context) error {
 	firstTurn := true
 	started := time.Now()
-	if logx.Enabled(logx.LevelInfo) {
-		model := ""
-		if config.model != nil {
-			model = config.model.Provider + "/" + config.model.ID
-		}
-		logx.Infof("[agent] run start session=%s model=%s messages=%d", config.sessionID, model, len(current.Messages))
+	modelID := ""
+	if config.model != nil {
+		modelID = config.model.Provider + "/" + config.model.ID
 	}
+	config.logger.Info("agent run start", "session", config.sessionID, "model", modelID, "messages", len(current.Messages))
 	// Deferred args are evaluated at defer time in Go, so the duration must
 	// be computed inside a closure to see the real elapsed time.
 	defer func() {
-		logx.Infof("[agent] run end session=%s duration=%s messages=%d", config.sessionID, time.Since(started).Round(time.Millisecond), len(current.Messages))
+		config.logger.Info("agent run end", "session", config.sessionID,
+			"duration", time.Since(started).Round(time.Millisecond), "messages", len(current.Messages))
 	}()
 	// Check for steering messages at start (user may have typed while waiting).
 	pending := config.getSteeringMessages()
@@ -114,7 +114,7 @@ func runLoopBody(current *AgentContext, newMessages []*ai.Message, config *loopC
 				}
 			}
 			firstTurn = false
-			logx.Debugf("[agent] turn start")
+			config.logger.Debug("agent turn start", "session", config.sessionID)
 
 			// Inject pending messages before the next assistant response.
 			if len(pending) > 0 {
@@ -134,13 +134,13 @@ func runLoopBody(current *AgentContext, newMessages []*ai.Message, config *loopC
 			// Stream the assistant response.
 			message, err := streamAssistantResponse(current, config, emit, ctx)
 			if err != nil {
-				logx.Warnf("[agent] stream aborted by error: %v", err)
+				config.logger.Warn("agent stream aborted", "session", config.sessionID, "err", err)
 				return err
 			}
 			newMessages = append(newMessages, message)
 
 			if message.StopReason == ai.StopReasonError || message.StopReason == ai.StopReasonAborted {
-				logx.Warnf("[agent] stream ended reason=%s error=%q", message.StopReason, message.ErrorMessage)
+				config.logger.Warn("agent stream ended", "session", config.sessionID, "reason", message.StopReason, "err", message.ErrorMessage)
 				if err := emit(AgentEvent{Type: EventTurnEnd, Message: message}); err != nil {
 					return err
 				}
@@ -168,7 +168,7 @@ func runLoopBody(current *AgentContext, newMessages []*ai.Message, config *loopC
 				}
 				if executed.err != nil {
 					// 工具批次失败：结束本轮并把错误上抛，不能静默当成功
-					logx.Warnf("[agent] tool batch failed: %v", executed.err)
+					config.logger.Warn("agent tool batch failed", "session", config.sessionID, "err", executed.err)
 					if err := emit(AgentEvent{Type: EventTurnEnd, Message: message, ToolResults: toolResults}); err != nil {
 						return err
 					}
@@ -205,14 +205,14 @@ func runLoopBody(current *AgentContext, newMessages []*ai.Message, config *loopC
 
 			pending = config.getSteeringMessages()
 			if len(pending) > 0 {
-				logx.Debugf("[agent] steering messages injected: %d", len(pending))
+				config.logger.Debug("agent steering messages injected", "session", config.sessionID, "count", len(pending))
 			}
 		}
 
 		// The agent would stop here; check for follow-up messages.
 		followUps := config.getFollowUpMessages()
 		if len(followUps) > 0 {
-			logx.Debugf("[agent] follow-up messages injected: %d", len(followUps))
+			config.logger.Debug("agent follow-up messages injected", "session", config.sessionID, "count", len(followUps))
 			pending = followUps
 			continue
 		}
@@ -506,7 +506,7 @@ waitLoop:
 	// interrupted are reported to the model as interrupted or skipped, so it
 	// knows exactly what ran and what did not.
 	if doneBeforeCancel != nil {
-		logx.Warnf("[agent] tool batch interrupted: %s", stopReason)
+		config.logger.Warn("agent tool batch interrupted", "session", config.sessionID, "reason", stopReason)
 		for i := range results {
 			if doneBeforeCancel[i] {
 				continue
@@ -579,9 +579,9 @@ func runOneToolCall(current *AgentContext, assistant *ai.Message, call ai.Conten
 // runPreparedToolCall executes an already-prepared tool call and applies the
 // afterToolCall hook.
 func runPreparedToolCall(current *AgentContext, assistant *ai.Message, prepared *preparedToolCall, config *loopConfig, emit func(AgentEvent) error, ctx context.Context) (finalizedToolCall, error) {
-	logx.Debugf("[agent] tool %s start args=%s", prepared.call.ToolName, shortJSON(prepared.args))
+	config.logger.Debug("agent tool start", "session", config.sessionID, "tool", prepared.call.ToolName, "args", shortJSON(prepared.args))
 	started := time.Now()
-	result, isError := executePreparedToolCall(prepared, emit, ctx)
+	result, isError := executePreparedToolCall(prepared, emit, ctx, config.logger)
 
 	if config.afterToolCall != nil {
 		after, err := config.afterToolCall(AfterToolCallContext{
@@ -612,7 +612,7 @@ func runPreparedToolCall(current *AgentContext, assistant *ai.Message, prepared 
 	}
 
 	f := finalizedToolCall{toolCall: prepared.call, result: result, isError: isError}
-	logx.Infof("[agent] tool %s end %s error=%v", prepared.call.ToolName, time.Since(started).Round(time.Millisecond), isError)
+	config.logger.Info("agent tool end", "session", config.sessionID, "tool", prepared.call.ToolName, "duration", time.Since(started).Round(time.Millisecond), "error", isError)
 	if err := emitToolExecutionEnd(f, emit); err != nil {
 		return finalizedToolCall{}, err
 	}
@@ -644,7 +644,7 @@ func prepareToolCall(current *AgentContext, assistant *ai.Message, call ai.Conte
 		if parseErr != nil {
 			reason = "arguments json invalid: " + parseErr.Error()
 		}
-		logx.Warnf("[agent] tool %s %s", call.ToolName, reason)
+		config.logger.Warn("agent tool skipped", "session", config.sessionID, "tool", call.ToolName, "reason", reason)
 		return nil, &finalizedToolCall{
 			toolCall: call,
 			result: &AgentToolResult{Content: []ai.ContentBlock{ai.TextBlock(
@@ -654,7 +654,7 @@ func prepareToolCall(current *AgentContext, assistant *ai.Message, call ai.Conte
 	}
 	tool := findTool(current.Tools, call.ToolName)
 	if tool == nil {
-		logx.Warnf("[agent] tool %s not found", call.ToolName)
+		config.logger.Warn("agent tool not found", "session", config.sessionID, "tool", call.ToolName)
 		return nil, &finalizedToolCall{
 			toolCall: call,
 			result:   &AgentToolResult{Content: []ai.ContentBlock{ai.TextBlock("Tool " + call.ToolName + " not found")}},
@@ -722,7 +722,7 @@ func prepareToolCall(current *AgentContext, assistant *ai.Message, call ai.Conte
 
 // executePreparedToolCall runs the tool, forwarding partial updates as
 // tool_execution_update events. A tool error becomes an error result.
-func executePreparedToolCall(prepared *preparedToolCall, emit func(AgentEvent) error, ctx context.Context) (*AgentToolResult, bool) {
+func executePreparedToolCall(prepared *preparedToolCall, emit func(AgentEvent) error, ctx context.Context, logger *slog.Logger) (*AgentToolResult, bool) {
 	var mu sync.Mutex
 	accepting := true
 	updates := []func(){}
@@ -753,7 +753,7 @@ func executePreparedToolCall(prepared *preparedToolCall, emit func(AgentEvent) e
 		u()
 	}
 	if err != nil {
-		logx.Warnf("[agent] tool %s end ERROR %s: %v", name, time.Since(started).Round(time.Millisecond), err)
+		logger.Warn("agent tool end error", "tool", name, "duration", time.Since(started).Round(time.Millisecond), "err", err)
 		return &AgentToolResult{Content: []ai.ContentBlock{ai.TextBlock(err.Error())}}, true
 	}
 	if result == nil {

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 )
 
 // handleMcpStatus reports the MCP manager state: per-server connection status,

@@ -16,7 +16,6 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/logx"
 )
 
 // 运行结局
@@ -120,7 +119,7 @@ func (r *Runner) execute(ctx context.Context, a *Automation, trigger string, sch
 		OwnerPID:     os.Getpid(),
 	}
 	r.AppendRun(run)
-	logx.Infof("[automation] 任务开始 %s (%s) trigger=%s", a.ID, a.Title, trigger)
+	r.store.logger.Info("automation 任务开始", "id", a.ID, "title", a.Title, "trigger", trigger)
 
 	outcome, summary, runErr, permanent := r.runOnce(ctx, a, run)
 
@@ -132,7 +131,7 @@ func (r *Runner) execute(ctx context.Context, a *Automation, trigger string, sch
 		run.Error = runErr.Error()
 	}
 	r.AppendRun(run)
-	logx.Infof("[automation] 任务完成 %s outcome=%s err=%v", a.ID, outcome, runErr)
+	r.store.logger.Info("automation 任务完成", "id", a.ID, "outcome", outcome, "err", runErr)
 	r.settle(a, trigger, scheduledAt, outcome, runErr, permanent)
 	releaseOnce()
 	r.notify(a, run)
@@ -387,7 +386,7 @@ func scheduledRunID(id string, scheduledAt int64) string {
 // AppendRun 追加一行台账（同 ID 多行末行生效）
 func (r *Runner) AppendRun(run *Run) {
 	if err := appendRunLine(r.runsPath, run); err != nil {
-		logx.Errorf("[automation] 台账写入失败: %v", err)
+		r.store.logger.Error("automation 台账写入失败", "err", err)
 	}
 }
 
@@ -446,7 +445,7 @@ func (r *Runner) Reconcile() {
 	runs, err := r.Runs()
 	if err != nil {
 		if !os.IsNotExist(err) {
-			logx.Warnf("[automation] 台账对账失败: %v", err)
+			r.store.logger.Warn("automation 台账对账失败", "err", err)
 		}
 		return
 	}
@@ -463,7 +462,7 @@ func (r *Runner) Reconcile() {
 		fin.Outcome = OutcomeStopped
 		fin.Error = "宿主进程退出"
 		r.AppendRun(&fin)
-		logx.Warnf("[automation] run %s 属主进程已退出，标记 stopped", run.ID)
+		r.store.logger.Warn("automation 属主进程已退出，标记 stopped", "run", run.ID)
 	}
 }
 

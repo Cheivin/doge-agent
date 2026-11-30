@@ -18,13 +18,14 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/compaction"
-	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/internal/logging"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/prompts"
 	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/tools"
+	"log/slog"
 )
 
 // AgentSessionOptions configures an AgentSession.
@@ -48,6 +49,9 @@ type AgentSessionOptions struct {
 	// DisabledSkills 返回当前禁用的技能名集合（宿主按自己的配置实现，可为
 	// nil = 不禁用）。每次加载/热重载技能时调用，宿主可在此重读配置文件。
 	DisabledSkills func() map[string]bool
+
+	// Logger 是注入的日志出口（nil = 丢弃）。
+	Logger *slog.Logger
 
 	Skills          []skills.Skill
 	PromptTemplates []prompts.PromptTemplate
@@ -92,6 +96,7 @@ type AgentSession struct {
 	compaction       compaction.CompactionSettings
 	attachmentLimits AttachmentLimits
 	disabledSkillsFn func() map[string]bool
+	logger           *slog.Logger
 	paths            Paths
 	identity         Identity
 	customPrompt     string
@@ -175,6 +180,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 		extraTools:       opts.ExtraTools,
 		attachmentLimits: opts.AttachmentLimits,
 		disabledSkillsFn: opts.DisabledSkills,
+		logger:           logging.OrDiscard(opts.Logger),
 		paths:            opts.Paths,
 		identity:         opts.Identity,
 		cwdCell:          tools.NewCwdCell(opts.Cwd),
@@ -264,18 +270,7 @@ func (s *AgentSession) checkToolPermission(ctx agent.BeforeToolCallContext) (*ag
 	if s.permissions == nil {
 		return nil, nil
 	}
-	allowed, reason := s.permissions.Check(permissions.CheckContext{
-		ToolName: ctx.ToolCall.ToolName,
-		Args:     ctx.Args,
-		Cwd:      s.Cwd,
-	})
-	if !allowed {
-		return &agent.BeforeToolCallResult{
-			Block:  true,
-			Reason: "Permission denied: " + reason,
-		}, nil
-	}
-	return nil, nil
+	return s.permissions.BeforeToolCall(ctx)
 }
 
 // codeToolCaller implements tools.CodeCaller: every tool call made from
@@ -338,6 +333,11 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 	}
 }
 
+// log 返回日志出口（直接构造的会话未注入时丢弃）
+func (s *AgentSession) log() *slog.Logger {
+	return logging.OrDiscard(s.logger)
+}
+
 // callDisabledSkills 安全调用宿主的禁用技能回调
 func callDisabledSkills(fn func() map[string]bool) map[string]bool {
 	if fn == nil {
@@ -361,9 +361,17 @@ func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool,
 		Product:        identity.Name,
 		GlobalContext:  prompts.LoadGlobalContext(paths.globalContextFile()),
 		ProjectContext: prompts.LoadProjectContext(cwd),
-		Skills:         skills,
+		SkillsBlock:    formatSkillsBlock(skills),
 		Cwd:            cwd,
 	})
+}
+
+// formatSkillsBlock 把技能渲染成提示词块（空集返回空串）
+func formatSkillsBlock(loaded []skills.Skill) string {
+	if len(loaded) == 0 {
+		return ""
+	}
+	return skills.FormatSkillsForPrompt(loaded)
 }
 
 // buildSystemPrompt rebuilds the prompt with the current tool set (used
@@ -439,8 +447,8 @@ func (s *AgentSession) handleAgentEvent(ev agent.AgentEvent) error {
 				// A failed append aborts the run (the error propagates
 				// through the emit chain); log it — this is the one failure
 				// that otherwise ends a run silently.
-				logx.Errorf("[session] %s persist %s failed (run will stop): %v",
-					s.Session.Header.ID, msg.Role, persistErr)
+				s.log().Error("session persist failed (run will stop)",
+					"session", s.Session.Header.ID, "role", msg.Role, "err", persistErr)
 			}
 		}
 	case agent.EventAgentEnd:
@@ -465,7 +473,7 @@ func (s *AgentSession) fanOut(ev agent.AgentEvent) {
 	s.mu.Unlock()
 	for _, c := range consumers {
 		if err := c.fn(ev); err != nil {
-			logx.Debugf("agent session: consumer error: %v", err)
+			s.log().Debug("agent session consumer error", "err", err)
 		}
 	}
 }
@@ -1110,6 +1118,7 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 		Skills:          s.loadedSkills(),
 		SkillsDirs:      s.skillsDirs,
 		PromptTemplates: s.promptTemplates,
+		Logger:          s.logger,
 		Tools:           s.customTools,
 		ExtraTools:      s.extraTools,
 	})
@@ -1253,6 +1262,7 @@ func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
 		Skills:          s.loadedSkills(),
 		SkillsDirs:      s.skillsDirs,
 		PromptTemplates: s.promptTemplates,
+		Logger:          s.logger,
 	}
 	if opts.ToolLevel != "" {
 		built := toolSetForLevel(ops, opts.ToolLevel)

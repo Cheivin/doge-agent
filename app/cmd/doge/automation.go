@@ -17,12 +17,13 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/automation"
 )
 
 // automationStore 构建直接读写定义文件的存储（无会话依赖）
 func automationStore() *automation.Store {
-	return automation.NewStore(dogepaths.AutomationsFile(), automation.DefaultConfig())
+	return automation.NewStore(dogepaths.AutomationsFile(), automation.DefaultConfig(), logx.Default())
 }
 
 // runAutomationCommand 分发 automation 子命令，返回进程退出码

@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
@@ -144,7 +146,7 @@ func main() {
 			}
 			dbPath = filepath.Join(home, ".zcode", "cli", "db", "db.sqlite")
 		}
-		mgr := session.NewSessionManager(dogepaths.SessionsDir())
+		mgr := session.NewSessionManager(dogepaths.SessionsDir(), logx.Default())
 		imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -179,7 +181,7 @@ func main() {
 	}
 
 	if opts.export != "" {
-		manager := session.NewSessionManager(dogepaths.SessionsDir())
+		manager := session.NewSessionManager(dogepaths.SessionsDir(), logx.Default())
 		var target *session.Session
 		if filepath.IsAbs(opts.export) {
 			target, err = manager.LoadSession(opts.export)
@@ -345,7 +347,7 @@ func parseArgs(args []string) cliOptions {
 
 func listModels() {
 	auth := models.LoadAuthStore(dogepaths.AuthFile())
-	runtime := models.NewModelRuntime(auth)
+	runtime := models.NewModelRuntime(auth, ai.Options{Logger: logx.Default()})
 	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		os.Exit(1)
