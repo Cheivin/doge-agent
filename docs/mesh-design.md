@@ -57,32 +57,33 @@ pi-subagents（单机）的核心原语：
 分层 + build tags 双包：
 
 ```
-┌───────────────────────────────────────────────────────┐
-│  app/cmd/doge  (main.go, flag 解析, 运行模式)          │
-│    + mesh_stub.go  (!mesh)  : 空实现                   │
-│    + mesh_mesh.go  (mesh)   : 构造 mesh + remote 工具  │
-├───────────────────────────────────────────────────────┤
+┌─────────────────────────────────────────────────────────┐
+│  app/cmd/doge  (main.go, flag 解析, 运行模式)           │
+│    + mesh.go       (无 tag) : mesh 子命令分发           │
+│    + mesh_stub.go  (!mesh)  : newMesh()=nil 空实现      │
+│    + mesh_mesh.go  (mesh)   : 构造 mesh + remote 工具   │
+├─────────────────────────────────────────────────────────┤
 │  app/internal/mesh                                      │
 │    mesh.go       (无 tag)  : Mesh 接口 + 类型           │
 │    envelope.go   (无 tag)  : 消息信封 + 协议类型        │
-│    stub.go       (!mesh)   : Mesh stub                 │
-│    libp2p/       (mesh)     : libp2p 实现              │
+│    config.go     (无 tag)  : mesh.json 配置 + token     │
+│    token.go      (无 tag)  : 网络令牌编解码             │
+│    libp2p/       (mesh)     : libp2p 实现               │
 │      node.go                : host、生命周期            │
 │      discovery.go           : mDNS + DHT                │
-│      stream.go              : /doge/* stream 协议       │
-│      forward.go            : 端口转发                  │
-│    agent/        (mesh)     : agent 协作层              │
+│      stream.go              : /doge/* stream 协议、握手 │
+│      forward.go             : 端口转发                  │
 │      bridge.go              : 主侧（派任务/收结果）     │
-│      remote_tool.go         : remote_agent 工具        │
-│      handler.go             : 从侧（接受任务/执行）     │
-│      session.go             : 会话共享/订阅            │
-├───────────────────────────────────────────────────────┤
+│      remote_tool.go         : remote_agent 工具         │
+│      agent_handler.go       : 从侧（接受任务/执行）     │
+│      collab.go              : 会话共享/订阅             │
+├─────────────────────────────────────────────────────────┤
 │  harness  (core，无 P2P 依赖)                           │
 │    AgentSession.ForkNew/ForkSession ← 已有，复用        │
 │    AgentSessionOptions.Tools    ← 注入 remote_agent     │
 │  agent  (AgentEvent ← 复用做事件流)                     │
 │  app/internal/web    (Backend 模式 ← 会话共享参考)      │
-└───────────────────────────────────────────────────────┘
+└─────────────────────────────────────────────────────────┘
 ```
 
 **核心原则**：`harness` 和 `agent` 永不 import libp2p。
@@ -357,7 +358,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
 主 agent 通过 `remote_agent` 工具派任务给远端节点：
 
 ```go
-// app/internal/mesh/collab/remote_tool.go  (+build mesh)
+// app/internal/mesh/libp2p/remote_tool.go  (+build mesh)
 // 工具名：remote_agent
 // 参数（全是小数据，LLM 直接填；不暴露 Snapshot）：
 //   peer     string   // 目标 PeerID；空则按 roles 路由
@@ -402,7 +403,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
 ### 5.3 从侧（接受任务）
 
 ```go
-// app/internal/mesh/collab/handler.go  (+build mesh)
+// app/internal/mesh/libp2p/agent_handler.go  (+build mesh)
 // 注册 /doge/agent/0.1 stream handler：
 //   1. 解析 Envelope，Type=task
 //   2. 校验发送方在白名单内
@@ -537,32 +538,35 @@ remote_agent 默认同步（阻塞等 MsgResult），但远端任务可能跑很
 
 ```
 app/cmd/doge/
-  main.go            # 无 tag：解析 flag，调用 mesh 构造函数
+  main.go            # 无 tag：解析 flag，运行模式分派
+  mesh.go            # 无 tag：mesh 子命令（new / join）
   mesh_stub.go       # +build !mesh：newMesh()=nil, remoteTools=nil
   mesh_mesh.go       # +build mesh：构造 libp2p Mesh，返回 remoteTools
 
-app/internal/mesh/
-  mesh.go            # 无 tag：Mesh 接口、PeerInfo、Capability 类型
-  envelope.go        # 无 tag：Envelope、MsgType、payload 结构体
-  errors.go          # 无 tag：ErrMeshDisabled 等
-  stub.go            # +build !mesh：New() 返回 disabled Mesh
+app/internal/mesh/   # 以下均无 tag，默认构建也编译
+  mesh.go            # Mesh 接口、PeerInfo、Capability 类型
+  envelope.go        # Envelope、MsgType、payload、AgentProfile
+  errors.go          # ErrMeshDisabled 等
+  token.go           # 网络令牌生成/解析（base64 JSON：rendezvous + psk）
+  config.go          # mesh.json 配置加载/保存 + token 绑定
   libp2p/            # +build mesh
     node.go          # libp2p host、Start/Close、Peers、Advertise
     discovery.go     # mDNS + DHT + rendezvous
-    stream.go        # /doge/agent/0.1、/doge/forward/0.1 frame 读写
-    forward.go       # 端口转发
+    stream.go        # /doge/agent/0.1、/doge/forward/0.1 frame 读写 + 握手
+    forward.go       # 端口转发：规则加载、unix/TCP 桥接、热启停
+    forward_tool.go  # mesh_forward 工具
     crypto.go        # PSK 认证/加密（libp2p 已有 TLS，PSK 做准入）
-  collab/           # +build mesh（不叫 agent/，避免与 core agent 撞名）
+    identity.go      # 节点身份密钥（mesh.json 旁 mesh-key）
     bridge.go        # RemoteBridge：主侧状态机（task↔result，question 旁路）
     remote_tool.go   # remote_agent AgentTool 定义
     status_tool.go   # remote_agent_status：查 in-flight 异步任务状态
-    handler.go       # 从侧 stream handler + fork 执行
-    session.go       # 会话快照/订阅（含 shareSessions 授权）
-    profile.go       # AgentProfile 构建/解析（从 core 读 tools/skills/cwds）
-    config.go        # 配置协作：config-push handler、Files 白名单、重广播
-    cwd.go           # cwd 别名解析 + 白名单校验（命中 mesh.json cwds）
-    forward.go       # 声明式端口转发：规则加载、unix/TCP 桥接、热启停、单独重载
-    forward_tool.go  # mesh_forward 工具：让 agent 自行 add/remove/enable/disable/reload 转发
+    agent_handler.go # 从侧 stream handler + fork 执行 + cwd 白名单
+    collab.go        # 协作层装配（Bridge + 会话快照/订阅）
+    toolcall.go      # 远端工具直接调用 handler（并发上限/超时/trustedPeers）
+    direct_tool.go   # remote_tool 工具：不经远端 LLM，直接调用节点级工具
+    file.go          # 文件传输协议（上传/下载帧）
+    file_tool.go     # 文件传输工具
+    peers_tool.go    # mesh_peers 工具
 ```
 
 ## 7. 接入点
@@ -876,22 +880,24 @@ go get github.com/libp2p/go-libp2p-kad-dht@v0.36.0
 ```
 app/cmd/doge/
   main.go            # 无 tag：调用 newMesh(opts)（见 11.8）
+  mesh.go            # 无 tag：mesh 子命令（new / join）
   mesh_stub.go       # +build !mesh：newMesh()=nil, remoteTools=nil
   mesh_mesh.go       # +build mesh：构造 libp2p Mesh，返回 remoteTools
-app/internal/mesh/
-  mesh.go            # 无 tag：Mesh 接口、PeerInfo、Envelope、MsgType、错误类型
-  errors.go          # 无 tag：ErrMeshDisabled 等
-  stub.go            # +build !mesh：New() 返回 disabled Mesh（所有方法报错）
-  token.go           # 无 tag：token 生成/解析（base64 JSON：rendezvous + psk）
+app/internal/mesh/   # 以下均无 tag（完整文件树见 §6）
+  mesh.go            # Mesh 接口、PeerInfo、Envelope、MsgType、错误类型
+  envelope.go        # Envelope、MsgType、payload、AgentProfile
+  errors.go          # ErrMeshDisabled 等
+  token.go           # token 生成/解析（base64 JSON：rendezvous + psk）
+  config.go          # mesh.json 配置加载/保存
   libp2p/            # +build mesh
     node.go          # host 生命周期、Start/Close/ID/Peers/Advertise、连接管理
     discovery.go     # mDNS（局域网）+ DHT rendezvous（公网）+ 自定 bootstrap
     stream.go        # /doge/agent/0.1 长度前缀 JSON frame、Send/Subscribe/连接互验
     crypto.go        # PSK → HMAC 互验 + record AES-GCM 加解密
-    profile.go       # AgentProfile 构建（从 core 读 skills/version 等）+ 握手 + 缓存
+    identity.go      # 节点身份密钥（mesh.json 旁 mesh-key）
 ```
 
-**第一步**：建 `mesh.go`/`errors.go`/`stub.go`/`token.go`（无 tag），先保证
+**第一步**：建 `mesh.go`/`envelope.go`/`errors.go`/`token.go`/`config.go`（无 tag），先保证
 `go build`（无 mesh）编译通过、`doge --mesh` 报 "mesh disabled, build with -tags mesh"。
 
 ### 11.3 Mesh 接口（mesh.go，无 tag）
@@ -971,7 +977,7 @@ h, err := libp2p.New(
 - 实现：libp2p option 在 host 构造时按配置条件追加，`Start` 前根据
   `mesh.json.privateNetwork` 决定是否 `libp2p.PrivateNetwork(...)`。
 
-### 11.7 通信与 AgentProfile 握手（libp2p/stream.go、profile.go）
+### 11.7 通信与 AgentProfile 握手（libp2p/stream.go、node.go）
 
 - 协议：`/doge/agent/0.1`。frame = 4 字节大端长度 + JSON（`Envelope`）。
 - `Send(peerID, env)`：`host.NewStream(ctx, peer, proto)` → 写 frame（点对点，不用 pubsub）。
@@ -1101,10 +1107,12 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 ### 结构（与 §11.2 一致）
 
 - `app/internal/mesh/` 无 tag：`mesh.go`（接口+类型）、`envelope.go`（协议类型）、
-  `token.go`、`config.go`、`errors.go`、`stub.go`(!mesh)。
+  `token.go`、`config.go`、`errors.go`；禁用实现见 `app/internal/app/mesh_stub.go`(!mesh)。
 - `app/internal/mesh/libp2p/`（+build mesh）：`node.go`、`identity.go`、`discovery.go`、
-  `stream.go`、`crypto.go`、`forward.go`、`forward_tool.go`、`log.go`。
-- `app/cmd/doge/mesh.go`（无 tag 子命令分发）、`mesh_mesh.go`(+mesh)、`mesh_stub.go`(!mesh)。
+  `stream.go`、`crypto.go`、`forward.go`、`forward_tool.go`、`bridge.go`、`remote_tool.go`、
+  `agent_handler.go`、`collab.go`、`toolcall.go`、`direct_tool.go`、`file.go`、`file_tool.go`、
+  `peers_tool.go`、`status_tool.go`。
+- `app/cmd/doge/`：`mesh.go`（无 tag 子命令分发）、`mesh_mesh.go`(+mesh)、`mesh_stub.go`(!mesh)。
 - `Mesh` 接口与设计**完全一致**（含 5 个 `Forward*` 方法）；`Envelope` 14 个 MsgType
   （P1+P2 仅用到 `MsgAdvertise`，其余为 P3+ 预留）。
 

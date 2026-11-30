@@ -51,7 +51,7 @@ cd app/desktop && go vet ./... && go test ./...
 - `app/internal/mesh/` — P2P 层：接口、协议、token 与配置无 tag（默认构建也编译），`libp2p/` 实现在 `-tags mesh` 下编译
 - `app/desktop/` — wails v3 桌面客户端，独立 Go module（replace 指回仓库根）
 
-其他：`docs/` — 设计文档；`docs/internal/` 内部设计稿；`research/` 是参考资料，不属于 doge 代码
+其他：`docs/` — 设计文档；`docs/internal/` 内部设计稿；`research/`（本地参考资料，不入库）
 
 ## 硬性约定
 
@@ -79,6 +79,6 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 文档
 
-- 各子系统设计：`docs/*-design.md`（mcp / mesh / skills / file-transfer / web-api）
+- 各子系统设计：`docs/*-design.md`（mcp / mesh / skills / file-transfer / automation / onboarding）与 `docs/web-api.md`
 - 内部设计稿（agent 设计、loop 护栏等）：`docs/internal/`
 - 动大模块先补设计文档再动代码（mermaid 图 + 取舍表）。

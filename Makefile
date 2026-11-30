@@ -48,4 +48,6 @@ test-mesh: ## run the mesh test suite (-tags mesh)
 	go test -tags mesh ./app/internal/mesh/...
 
 clean:
-	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64 dist/doge-darwin-amd64 dist/doge-desktop dist/doge-desktop-mesh
+	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64
+	rm -f dist/doge dist/doge-mesh dist/doge-linux-amd64 dist/doge-mesh-linux-amd64
+	rm -f dist/doge-darwin-amd64 dist/doge-desktop dist/doge-desktop-mesh

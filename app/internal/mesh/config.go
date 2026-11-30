@@ -26,9 +26,9 @@ type Config struct {
 	// 改动转发规则）。默认关；AllowRemoteTools 只放开只读操作
 	AllowRemoteForwards bool     `json:"allowRemoteForwards"`
 	TrustedPeers        []string `json:"trustedPeers,omitempty"`
-	MaxConcurrentTasks int      `json:"maxConcurrentTasks,omitempty"`
-	BootstrapPeers     []string `json:"bootstrapPeers,omitempty"`
-	PrivateNetwork     bool     `json:"privateNetwork"`
+	MaxConcurrentTasks  int      `json:"maxConcurrentTasks,omitempty"`
+	BootstrapPeers      []string `json:"bootstrapPeers,omitempty"`
+	PrivateNetwork      bool     `json:"privateNetwork"`
 	// ListenPort 本节点固定 TCP 监听端口（0=每次启动随机）。种子节点设置它
 	// （配合持久化身份），保证跨重启地址稳定、token 内嵌 bootstrap 地址长期有效
 	ListenPort int `json:"listenPort,omitempty"`

@@ -1,6 +1,7 @@
 // Package mesh 是 doge 的 P2P 层，按构建标签拆分：接口、协议类型、token 与配置
 // 放这里（无 tag，默认构建不引入 libp2p 依赖）；libp2p 实现在
-// app/internal/mesh/libp2p（+build mesh）；禁用 stub 在 stub.go（+build !mesh）。
+// app/internal/mesh/libp2p（+build mesh）；禁用实现由 app/internal/app/mesh_stub.go 与
+// app/cmd/doge/mesh_stub.go 提供（+build !mesh）。
 package mesh
 
 import (

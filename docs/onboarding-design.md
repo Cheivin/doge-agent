@@ -48,7 +48,7 @@ key 的云同步；不做多套 profile 切换。
 
 1. **两个前端都没有任何配 key 的 UI**：Web 前端从未调用 `/api/config/auth` 与
    `/api/config/settings`（grep 无匹配）；模型表单（web/desktop 的 `openModelForm`）
-   没有 key 字段。桌面前端 shim（`app/desktop/frontend/app.js:51-159`）连
+   没有 key 字段。桌面前端 shim（`app/desktop/frontend/platform-desktop.js`）连
    `/api/config`、`/api/config/auth`、`/api/config/settings` 都未接线——Go 侧
    方法齐备但前端调不到（落到"未接线的 API 调用"分支）。
 2. **无首次运行检测**：`app.Prepare`/`app/desktop/main.go` 没有"配置不存在→引导"逻辑；
@@ -151,7 +151,7 @@ auth.json）：
 | `app/internal/web/config.go` | `handleConfigOverview` 响应加 `setup`；（可选）加 `GET /api/config/providers`：内置 provider 列表 + baseUrl + 是否需要 key + 环境变量名 |
 | `ai/models.go` 或 `catalog/catalog.go` | `RegisterBuiltinProviders` 填 `Provider.EnvKeys`（`defaultEnvKeys` 表搬运），供上项导出 |
 | `app/desktop/services/config.go` | `Overview` 响应同步 `setup` 节 |
-| `app/desktop/frontend/app.js` | shim 接线 `/api/config`、`/api/config/auth`、`/api/config/settings` |
+| `app/desktop/frontend/platform-desktop.js` | shim 接线 `/api/config`、`/api/config/auth`、`/api/config/settings` |
 | `ai/auth.go` | `MissingAPIKeyError` 文案改写（§3.4） |
 | `app/cmd/doge/main.go` | `--list-models` 改用 `AvailableModels`（标注不可用项或只列可用，名实相符） |
 
@@ -159,8 +159,8 @@ auth.json）：
 
 | 端 | 改动 | 参照 |
 |---|---|---|
-| Web `app/internal/web/frontend/` | 向导组件（全屏遮罩 + 四步卡，`setup.ready` 判定入口）；设置 tab「密钥」；模型 tab 默认模型下拉；模型下拉"未配置密钥"徽标 | 设置 tab 容器（index.html:88-91）、`openMcp` 面板四件套、`openModelMenu` |
-| 桌面 `app/desktop/frontend/` | 同上四项（两份前端代码相似，逐项对齐）+ shim 接线 | 同上 |
+| Web `app/internal/webui/static/` | 向导组件（全屏遮罩 + 四步卡，`setup.ready` 判定入口）；设置 tab「密钥」；模型 tab 默认模型下拉；模型下拉"未配置密钥"徽标 | 设置 tab 容器（index.html:88-91）、`openMcp` 面板四件套、`openModelMenu` |
+| 桌面 `app/desktop/frontend/` | 复用共享 UI 内核（app.js），仅 overlay 与传输差异；向导四项同 Web | 同上 |
 
 向导组件保持原生 JS 零构建风格（一个 overlay div + 步骤状态机 + 三四个 API 调用），
 不引框架。

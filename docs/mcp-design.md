@@ -133,31 +133,33 @@ doge 的工具链路（实现已核实）：
 ```
 mcp/
   config.go    mcp.json/.mcp.json/.doge/mcp.json 发现与合并（mcpServers + settings）
-  manager.go   MCPManager：server 注册表、懒连接、空闲回收、进程级共享
-  transport.go 基于 go-sdk 的 stdio / StreamableHTTP 客户端封装（Connect/ListTools/CallTool）
+  manager.go   Manager：server 注册表、懒连接、空闲回收、进程级共享
+  server.go    go-sdk 客户端封装：stdio 子进程 / StreamableHTTP（header 注入）、连接与调用
   cache.go     工具元数据磁盘缓存（~/.doge/agent/mcp-cache/），search/describe 无连接可用
   proxy.go     生成 `mcp` 代理工具（search/describe/call/status/connect/reconnect）
+  panel.go     `mcp` 工具各 action 的文本渲染与检索分页
+  search.go    工具检索打分（name/server/description/keywords 加权）
   direct.go    directTools 提升：MCP 工具 → *agent.AgentTool（命名 server__tool）
-  approval.go  与 permissions 集成的内层工具审批（approveTools glob 复用 wildcard 匹配）
+  output.go    CallToolResult 序列化（二进制落临时文件）+ 内层工具审批（approveTools glob）
 ```
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ app/cmd/doge (main.go)                                    │
+│ app/cmd/doge (main.go)                                     │
 │   └── NewAgentSession ── ExtraToolsBuilder / AppendExtra   │
-│         └── mcp.MCPManager（进程级单例，引用计数）          │
-│               ├─ config: 全局+项目 mcpServers 合并          │
-│               ├─ server registry: lazy spawn / idle 回收    │
-│               ├─ cache: 工具元数据磁盘缓存                   │
-│               └─ 产出: mcp 代理工具 + direct 工具             │
-│                     │                                     │
+│         └── mcp.Manager（进程级单例，引用计数）            │
+│               ├─ config: 全局+项目 mcpServers 合并         │
+│               ├─ server registry: lazy spawn / idle 回收   │
+│               ├─ cache: 工具元数据磁盘缓存                 │
+│               └─ 产出: mcp 代理工具 + direct 工具          │
+│                     │                                      │
 │   agent loop: toolsToLlm → provider（JSON Schema 原样）    │
 │   checkToolPermission → permissions.Decider                │
-│   code 工具（PTC）可编排 mcp 代理工具                        │
+│   code 工具（PTC）可编排 mcp 代理工具                      │
 └────────────────────────────────────────────────────────────┘
 ```
 
-进程级共享 + 引用计数：mesh fork 出的子会话共享同一个 MCPManager，不重复 spawn server
+进程级共享 + 引用计数：mesh fork 出的子会话共享同一个 Manager，不重复 spawn server
 （同 mesh 的 port forward 进程级共享思路）；每个 AgentSession 的 toolset 各自引用
 manager 产出的工具实例。
 
@@ -177,7 +179,7 @@ manager 产出的工具实例。
 数组）、`includeTools` / `excludeTools`、`searchKeywords`、`approveTools`（全局或
 per-server）、`disabled`、`notifyOnStartupConnect`。
 
-**懒加载**：`MCPManager.New()` 不读配置；首次构建 toolset 时才
+**懒加载**：`Manager.New()` 不读配置；首次构建 toolset 时才
 `DiscoverAndBuild()`——没有配置文件就直接返回空 toolset，不建 `mcp-cache/` 目录。
 
 ### 4.2 代理工具 `mcp`
@@ -219,7 +221,7 @@ server 级 `directTools: true`（全量）或 `["tool_a", "tool_b"]`，或全局
   `~/.doge/agent/mcp-cache/<server>.json`，带 mtime；search/describe/status 只用缓存。
 - npx 解析（可选优化）：stdio command 为 `npx`/`npx.cmd` 时解析真实二进制路径缓存，
   跳过 npm 父进程（对齐 pi-mcp-adapter）。
-- 并发：MCPManager 为 server 连接加锁，单 server 串行调用、多 server 并行；
+- 并发：Manager 为 server 连接加锁，单 server 串行调用、多 server 并行；
   `code` 脚本内并发编排多个 `mcp call` 安全。
 
 ### 4.5 输出保护
@@ -232,7 +234,7 @@ server 级 `directTools: true`（全量）或 `["tool_a", "tool_b"]`，或全局
 ### 4.6 权限与审批
 
 - 代理模式：外层 `mcp` 工具走正常 `checkToolPermission`；内层具体 `server__tool` 由
-  `approval.go` 查 `approveTools` glob（复用 `permissions/wildcard.go` 的匹配逻辑），
+  `output.go` 的 `approved` 查 `approveTools` glob（复用 `permissions/wildcard.go` 的匹配逻辑），
   未配置 ask handler 的 headless 场景 fail-closed 拒绝。
 - direct 模式：每个工具天然过 `checkToolPermission`，无需额外逻辑。
 - mesh 远程任务（`remote_agent` 派发到从节点）复用从节点自己的权限与审批，无需透传。
@@ -262,7 +264,7 @@ doge 无保留 `/mcp`）：
   是其前身、仍在维护，两者 API 同源，选官方。
 - 默认构建包含（无需 build tag）：无 CGO、无网络绑定，二进制增量可接受。
 - mesh 协作（AgentProfile 广播 MCP 能力、远端下发 mcp 配置）留到 mesh 二阶段，本期
-  只保证 MCPManager 可被远程配置驱动（配置对象可从远端覆盖）。
+  只保证 Manager 可被远程配置驱动（配置对象可从远端覆盖）。
 
 ## 6. 里程碑
 

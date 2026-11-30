@@ -50,11 +50,11 @@ func TestSaveCustomModelsRoundTrip(t *testing.T) {
 func TestMergeModelEdit(t *testing.T) {
 	old := &ai.Model{
 		ID: "m1", Name: "旧名", API: "openai-completions", Provider: "gw",
-		Headers:         map[string]string{"X-Key": "k1"},
-		SessionAffinity: "openai",
-		Impersonate:     "codex",
+		Headers:          map[string]string{"X-Key": "k1"},
+		SessionAffinity:  "openai",
+		Impersonate:      "codex",
 		ThinkingLevelMap: map[string]any{"high": "high"},
-		Cost:            ai.ModelCost{Input: 1, Output: 2, Currency: "¥"},
+		Cost:             ai.ModelCost{Input: 1, Output: 2, Currency: "¥"},
 	}
 	// 常规编辑：基础字段变化，扩展字段保留
 	next := &ai.Model{ID: "m1", Name: "新名", API: "openai-completions", Provider: "gw", ContextWindow: 200000}

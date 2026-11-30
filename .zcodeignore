@@ -21,6 +21,12 @@ research/
 # local-only e2e harness for the desktop frontend (dev scaffold, not shipped)
 /app/desktop/e2e/
 
+# internal notes & third-party extracted assets (not part of the open-source tree)
+/docs/internal/
+
+# IDE
+/.idea/
+
 # ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
 .git/
 .hg/
