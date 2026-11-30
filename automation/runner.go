@@ -159,8 +159,8 @@ func (r *Runner) runOnce(ctx context.Context, a *Automation, run *Run) (outcome,
 	// 会话头标注任务标题（UIs 在消息卡片上显示派发来源，代替裸的 USER）
 	fork.CurrentSession().Header.SourceName = "定时任务 · " + a.Title
 	run.SessionID = fork.CurrentSession().Header.ID
-	fork.SessionManager.RegisterActive(fork)
-	defer fork.SessionManager.UnregisterActive(fork)
+	harness.RegisterActiveSession(fork)
+	defer harness.UnregisterActiveSession(fork)
 	unsub, _ := fork.Subscribe(func(agent.AgentEvent) error { return nil }, harness.ConsumerHeadless)
 	defer unsub()
 

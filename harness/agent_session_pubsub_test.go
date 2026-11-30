@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // TestAgentSessionSubscribeFanout covers the §8.5.2 pub-sub contract: multiple
@@ -76,7 +77,7 @@ func TestHandleAgentEventFanoutOnPersistFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess := &AgentSession{
-		Session: &Session{FilePath: filepath.Join(blocker, "sess.jsonl"), HasAssistant: true},
+		Session: &session.Session{FilePath: filepath.Join(blocker, "sess.jsonl"), HasAssistant: true},
 	}
 
 	var got []agent.AgentEvent

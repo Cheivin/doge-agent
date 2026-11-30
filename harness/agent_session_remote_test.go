@@ -7,6 +7,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // TestForkRemoteToolLevels: the remote task permission levels mount the right
@@ -140,8 +141,8 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k := fork.CurrentSession().Header.Kind; k != SessionKindRemote {
-		t.Fatalf("remote fork kind = %q, want %q", k, SessionKindRemote)
+	if k := fork.CurrentSession().Header.Kind; k != session.SessionKindRemote {
+		t.Fatalf("remote fork kind = %q, want %q", k, session.SessionKindRemote)
 	}
 	if k := base.CurrentSession().Header.Kind; k != "" {
 		t.Fatalf("user session kind = %q, want empty", k)
@@ -161,8 +162,8 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 	for _, s := range summaries {
 		if s.ID == fork.CurrentSession().Header.ID {
 			found = true
-			if s.Kind != SessionKindRemote {
-				t.Fatalf("listed kind = %q, want %q", s.Kind, SessionKindRemote)
+			if s.Kind != session.SessionKindRemote {
+				t.Fatalf("listed kind = %q, want %q", s.Kind, session.SessionKindRemote)
 			}
 		}
 	}
@@ -196,12 +197,12 @@ func TestSessionManagerActiveRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := fork.CurrentSession().FilePath
-	fork.SessionManager.RegisterActive(fork)
-	if got := fork.SessionManager.ActiveFor(path); got != fork {
+	RegisterActiveSession(fork)
+	if got := ActiveSession(fork.SessionManager, path); got != fork {
 		t.Fatal("active instance not found after register")
 	}
-	fork.SessionManager.UnregisterActive(fork)
-	if got := fork.SessionManager.ActiveFor(path); got != nil {
+	UnregisterActiveSession(fork)
+	if got := ActiveSession(fork.SessionManager, path); got != nil {
 		t.Fatal("active instance still present after unregister")
 	}
 }

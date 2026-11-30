@@ -20,6 +20,7 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // cmdMenuItem is one entry of the slash-command menu.
@@ -112,7 +113,7 @@ type sessionLike interface {
 	NewSession() error
 	OpenSession(id string) error // switch to a same-cwd historical session
 	DeleteSession(id string) error
-	ListSessions() ([]harness.SessionSummary, error)
+	ListSessions() ([]session.SessionSummary, error)
 	GetCwd() string
 	CurrentSessionID() string
 	AgentRuntime() *agent.Agent
@@ -898,7 +899,7 @@ func (m *model) loadSessionPicker() bool {
 		if s.Cwd != m.sess.GetCwd() {
 			continue // TUI switches only within the current directory
 		}
-		if s.Kind == harness.SessionKindRemote || s.Kind == harness.SessionKindAutomation {
+		if s.Kind == session.SessionKindRemote || s.Kind == session.SessionKindAutomation {
 			if !m.showRemoteSessions {
 				remoteHidden++
 				continue
@@ -906,10 +907,10 @@ func (m *model) loadSessionPicker() bool {
 		}
 		preview := truncateRunesUI(s.FirstMessage, 24)
 		label := fmt.Sprintf("#%s  %d 条  %s", shortID(s.ID), s.MessageCount, s.Timestamp.Format("01-02 15:04"))
-		if s.Kind == harness.SessionKindRemote {
+		if s.Kind == session.SessionKindRemote {
 			label = "[远端] " + label
 		}
-		if s.Kind == harness.SessionKindAutomation {
+		if s.Kind == session.SessionKindAutomation {
 			label = "[定时] " + label
 		}
 		if preview != "" {

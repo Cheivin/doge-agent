@@ -13,6 +13,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // errSessionReadOnly is returned by write operations on a session the window
@@ -456,7 +457,7 @@ func (b *sessionBackend) SwitchSession(id string) error {
 		return err
 	}
 	active, _, err := b.ctrl.open(key, b.id, func() (*harness.AgentSession, error) {
-		if act := oldCur.SessionManager.ActiveFor(key); act != nil {
+		if act := harness.ActiveSession(oldCur.SessionManager, key); act != nil {
 			return act, nil
 		}
 		return oldCur.ForkSession(id)
@@ -602,7 +603,7 @@ func (b *sessionBackend) Status() Status {
 func (b *sessionBackend) Stats() harness.SessionStats {
 	cur := b.current()
 	sess := cur.CurrentSession()
-	msgs := harness.ContextEntriesToMessages(sess.ContextEntries())
+	msgs := session.ContextEntriesToMessages(sess.ContextEntries())
 	st := harness.ComputeSessionStats(msgs, cur.CostPolicyFor)
 	st.SessionID = sess.Header.ID
 	st.Cwd = sess.Header.Cwd
@@ -736,7 +737,7 @@ func (b *sessionBackend) SessionInfo() SessionInfo {
 		info.SourcePeerID = sess.Header.SourcePeerID
 		info.Kind = sess.Header.Kind
 	}
-	info.Messages = harness.ContextEntriesToMessages(sess.ContextEntries())
+	info.Messages = session.ContextEntriesToMessages(sess.ContextEntries())
 	return info
 }
 

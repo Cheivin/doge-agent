@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // newZCodeTestDB 在临时目录建最小 ZCode 库 schema，返回库路径
@@ -180,7 +180,7 @@ func TestImportZCodeSessions(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := newZCodeTestDB(t)
 	seedZCodeFixtures(t, dbPath)
-	mgr := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	mgr := session.NewSessionManager(filepath.Join(dir, "sessions"))
 
 	imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 	if err != nil {
@@ -266,15 +266,15 @@ func TestImportZCodeSessions(t *testing.T) {
 		t.Fatalf("entry4 text=%q", txt)
 	}
 	info := s.Entries[5]
-	if info.Type != harness.EntrySessionInfo || info.Name != "导入测试会话" {
+	if info.Type != session.EntrySessionInfo || info.Name != "导入测试会话" {
 		t.Fatalf("entry5: type=%s name=%s", info.Type, info.Name)
 	}
 
 	// 压缩会话：压缩条目带摘要、tokensBefore 和回填的保留起点
 	s5 := loadImported(t, mgr, "t5")
-	var comp *harness.SessionEntry
+	var comp *session.SessionEntry
 	for _, e := range s5.Entries {
-		if e.Type == harness.EntryCompaction {
+		if e.Type == session.EntryCompaction {
 			comp = e
 		}
 	}
@@ -289,14 +289,14 @@ func TestImportZCodeSessions(t *testing.T) {
 	}
 	// doge 上下文裁剪：压缩前的早先消息应被摘要掉（末尾带 session_info 叶子）
 	ctx := s5.ContextEntries()
-	if len(ctx) != 4 || ctx[0].Type != harness.EntryCompaction || ctx[1].Message.Text() != "保留的问题" ||
+	if len(ctx) != 4 || ctx[0].Type != session.EntryCompaction || ctx[1].Message.Text() != "保留的问题" ||
 		ctx[2].Message.Text() != "压缩后的回答" {
 		t.Fatalf("context entries: %+v", ctx)
 	}
 }
 
 // loadImported 按 id 找到导入的会话并重新加载
-func loadImported(t *testing.T, mgr *harness.SessionManager, id string) *harness.Session {
+func loadImported(t *testing.T, mgr *session.SessionManager, id string) *session.Session {
 	t.Helper()
 	path := mgr.FindSessionFile(id)
 	if path == "" {
@@ -343,7 +343,7 @@ func TestZCodeImportCompactionWithoutSummary(t *testing.T) {
 			"type": "compaction", "compactReason": "manual",
 		}))
 
-	mgr := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	mgr := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 	if err != nil {
 		t.Fatalf("import: %v", err)
@@ -353,7 +353,7 @@ func TestZCodeImportCompactionWithoutSummary(t *testing.T) {
 	}
 	s := loadImported(t, mgr, "c1")
 	for _, e := range s.Entries {
-		if e.Type == harness.EntryCompaction {
+		if e.Type == session.EntryCompaction {
 			t.Fatal("compaction entry should be skipped without summary")
 		}
 	}
@@ -387,7 +387,7 @@ func TestZCodeImportDirtyMessage(t *testing.T) {
 	mustExec("INSERT INTO part (id, message_id, sequence, time_created, data) VALUES (?,?,?,?,?)",
 		"r1", "msg_y1", 0, int64(1789820642100), zcodeJSON(t, map[string]any{"type": "text", "text": "你好"}))
 
-	mgr := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	mgr := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 	if err != nil {
 		t.Fatalf("import: %v", err)
@@ -408,7 +408,7 @@ func TestZCodeImportFileShape(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := newZCodeTestDB(t)
 	seedZCodeFixtures(t, dbPath)
-	mgr := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	mgr := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	if _, _, err := ImportZCodeSessions(dbPath, mgr); err != nil {
 		t.Fatalf("import: %v", err)
 	}
@@ -424,7 +424,7 @@ func TestZCodeImportFileShape(t *testing.T) {
 	if len(lines) != 7 { // header + 6 entries
 		t.Fatalf("lines=%d, want 7", len(lines))
 	}
-	var hdr harness.SessionHeader
+	var hdr session.SessionHeader
 	if err := json.Unmarshal([]byte(lines[0]), &hdr); err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 func assistantMsg(text string) *ai.Message {
@@ -18,12 +19,12 @@ func assistantMsg(text string) *ai.Message {
 func userMsg(text string) *ai.Message { return ai.NewUserTextMessage(text) }
 
 func TestRewritePlan(t *testing.T) {
-	entries := []*SessionEntry{
-		{ID: "e1", Type: EntryMessage, Message: userMsg("q1")},
-		{ID: "e2", Type: EntryMessage, Message: assistantMsg("a1")},
-		{ID: "e3", Type: EntryMessage, Message: userMsg("q2")},
-		{ID: "e4", Type: EntryMessage, Message: assistantMsg("a2")},
-		{ID: "e5", Type: EntryMessage, Message: userMsg("q3")},
+	entries := []*session.SessionEntry{
+		{ID: "e1", Type: session.EntryMessage, Message: userMsg("q1")},
+		{ID: "e2", Type: session.EntryMessage, Message: assistantMsg("a1")},
+		{ID: "e3", Type: session.EntryMessage, Message: userMsg("q2")},
+		{ID: "e4", Type: session.EntryMessage, Message: assistantMsg("a2")},
+		{ID: "e5", Type: session.EntryMessage, Message: userMsg("q3")},
 	}
 	// Edit the 2nd user message (seq 1): keep everything before it.
 	keep, keepEnd, err := rewritePlan(entries, 1)
@@ -53,7 +54,7 @@ func TestRewritePlan(t *testing.T) {
 func TestRewriteTurnRebasesSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	sess, err := manager.CreateSession("/proj")
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestRewriteTurnRebasesSession(t *testing.T) {
 
 	// The context must now read the NEW branch only: the old q2/a2 are off
 	// the leaf path.
-	msgs := ContextEntriesToMessages(sess.ContextEntries())
+	msgs := session.ContextEntriesToMessages(sess.ContextEntries())
 	var texts []string
 	for _, m := range msgs {
 		texts = append(texts, m.Text())

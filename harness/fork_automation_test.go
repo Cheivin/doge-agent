@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // fakeAskFunc 适配 permissions.AskHandler 的测试桩
@@ -24,7 +25,7 @@ func TestForkAutomationUnattended(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ForkAutomation: %v", err)
 	}
-	if fork.CurrentSession().Header.Kind != SessionKindAutomation {
+	if fork.CurrentSession().Header.Kind != session.SessionKindAutomation {
 		t.Fatalf("kind = %q", fork.CurrentSession().Header.Kind)
 	}
 	fork.SetPermissionAskHandler(fakeAskFunc(func() {}))

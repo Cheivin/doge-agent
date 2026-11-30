@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 func testSkillDir(t *testing.T) (string, []Skill) {
@@ -114,7 +115,7 @@ func TestExpandSkillCommandEmbedsContent(t *testing.T) {
 func TestAgentSessionSkillBlockInjection(t *testing.T) {
 	dir, skills := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")
-	manager := NewSessionManager(sessionDir)
+	manager := session.NewSessionManager(sessionDir)
 
 	call := 0
 	srv := startCompletionsServer(t, func(req map[string]any) []string {
@@ -187,7 +188,7 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 func TestSkillToolRegistered(t *testing.T) {
 	dir, skills := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")
-	manager := NewSessionManager(sessionDir)
+	manager := session.NewSessionManager(sessionDir)
 
 	srv := startCompletionsServer(t, func(req map[string]any) []string {
 		return []string{

@@ -7,12 +7,12 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // ExportToHTML renders a session transcript as a standalone HTML file,
 // following the export functionality in a simplified form.
-func ExportToHTML(session *harness.Session, outPath string) error {
+func ExportToHTML(session *session.Session, outPath string) error {
 	var body strings.Builder
 	for _, entry := range session.Entries {
 		if entry.Message == nil {

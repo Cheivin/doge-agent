@@ -14,6 +14,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // fakeMeshView is a scripted mesh view for the /mesh command test.
@@ -364,7 +365,7 @@ func TestHandleEvents(t *testing.T) {
 
 type agentSessionStub struct {
 	messages []*ai.Message
-	sessions []harness.SessionSummary
+	sessions []session.SessionSummary
 	cwd      string
 	deleted  []string
 }
@@ -383,12 +384,12 @@ func (s *agentSessionStub) DeleteSession(id string) error {
 	s.deleted = append(s.deleted, id)
 	return nil
 }
-func (s *agentSessionStub) ListSessions() ([]harness.SessionSummary, error) {
+func (s *agentSessionStub) ListSessions() ([]session.SessionSummary, error) {
 	gone := map[string]bool{}
 	for _, id := range s.deleted {
 		gone[id] = true
 	}
-	var out []harness.SessionSummary
+	var out []session.SessionSummary
 	for _, sess := range s.sessions {
 		if !gone[sess.ID] {
 			out = append(out, sess)
@@ -582,7 +583,7 @@ func (f *fakeSession) SwitchModel(spec string) error                   { return 
 func (f *fakeSession) NewSession() error                               { return nil }
 func (f *fakeSession) OpenSession(id string) error                     { return nil }
 func (f *fakeSession) DeleteSession(id string) error                   { return nil }
-func (f *fakeSession) ListSessions() ([]harness.SessionSummary, error) { return nil, nil }
+func (f *fakeSession) ListSessions() ([]session.SessionSummary, error) { return nil, nil }
 func (f *fakeSession) GetCwd() string                                  { return "" }
 func (f *fakeSession) CurrentSessionID() string                        { return "" }
 func (f *fakeSession) CostPolicyFor(provider, model string) harness.CostPolicy {
@@ -933,7 +934,7 @@ func TestCommandTabCompletion(t *testing.T) {
 func TestSessionPickerDelete(t *testing.T) {
 	stub := &agentSessionStub{
 		cwd: "/tmp",
-		sessions: []harness.SessionSummary{
+		sessions: []session.SessionSummary{
 			{ID: "sess-old-1", Cwd: "/tmp", MessageCount: 2, FirstMessage: "hello"},
 			{ID: "sess-old-2", Cwd: "/tmp", MessageCount: 4, FirstMessage: "world"},
 		},

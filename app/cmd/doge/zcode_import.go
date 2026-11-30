@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 
+	"github.com/Cheivin/doge-agent/session"
 	_ "modernc.org/sqlite" // 纯 Go SQLite 驱动
 )
 
@@ -76,16 +76,16 @@ type (
 
 	// zcodeConverted 是一个 ZCode 会话转换出的待写入条目集合
 	zcodeConverted struct {
-		entries    []*harness.SessionEntry          // 按序待写入
+		entries    []*session.SessionEntry          // 按序待写入
 		msgCount   int                              // 消息条目数，0 表示无可导入内容
-		firstByMsg map[string]*harness.SessionEntry // zcode 消息 id 到首个条目
-		tailOf     map[*harness.SessionEntry]string // 压缩条目到保留起始消息 id
+		firstByMsg map[string]*session.SessionEntry // zcode 消息 id 到首个条目
+		tailOf     map[*session.SessionEntry]string // 压缩条目到保留起始消息 id
 	}
 )
 
 // ImportZCodeSessions 把 ZCode 会话库中的 interactive 会话导入 doge 会话目录，
 // 返回导入与跳过的数量；目标已存在、无消息、转换或写入失败都算跳过，不中断整体
-func ImportZCodeSessions(dbPath string, mgr *harness.SessionManager) (imported, skipped int, err error) {
+func ImportZCodeSessions(dbPath string, mgr *session.SessionManager) (imported, skipped int, err error) {
 	db, err := openZCodeDB(dbPath)
 	if err != nil {
 		return 0, 0, err
@@ -158,8 +158,8 @@ func openZCodeDB(path string) (*sql.DB, error) {
 // convertZCodeSession 把一个 ZCode 会话的 message/part 转成 doge 条目（不落盘）
 func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error) {
 	conv := &zcodeConverted{
-		firstByMsg: map[string]*harness.SessionEntry{},
-		tailOf:     map[*harness.SessionEntry]string{},
+		firstByMsg: map[string]*session.SessionEntry{},
+		tailOf:     map[*session.SessionEntry]string{},
 	}
 	msgs, err := loadZCodeMessages(db, zs.ID)
 	if err != nil || len(msgs) == 0 {
@@ -191,9 +191,9 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 			if text == "" {
 				continue
 			}
-			e := &harness.SessionEntry{
+			e := &session.SessionEntry{
 				Timestamp: md.Time.Created,
-				Type:      harness.EntryMessage,
+				Type:      session.EntryMessage,
 				Message: &ai.Message{
 					Role:      ai.RoleUser,
 					Content:   []ai.ContentBlock{ai.TextBlock(text)},
@@ -206,8 +206,8 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 
 		case ai.RoleAssistant:
 			var blocks []ai.ContentBlock
-			var results []*harness.SessionEntry
-			var compactions []*harness.SessionEntry
+			var results []*session.SessionEntry
+			var compactions []*session.SessionEntry
 			for i := range parts {
 				p := &parts[i]
 				switch p.Type {
@@ -221,9 +221,9 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 						continue
 					}
 					blocks = append(blocks, ai.ToolCallBlock(p.CallID, p.Tool, p.State.Input))
-					results = append(results, &harness.SessionEntry{
+					results = append(results, &session.SessionEntry{
 						Timestamp: md.Time.Created,
-						Type:      harness.EntryMessage,
+						Type:      session.EntryMessage,
 						Message: &ai.Message{
 							Role:       ai.RoleToolResult,
 							Content:    []ai.ContentBlock{ai.TextBlock(p.State.Output)},
@@ -243,9 +243,9 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 					if ts == 0 {
 						ts = md.Time.Created
 					}
-					e := &harness.SessionEntry{
+					e := &session.SessionEntry{
 						Timestamp:    ts,
-						Type:         harness.EntryCompaction,
+						Type:         session.EntryCompaction,
 						Summary:      sum,
 						TokensBefore: p.PreCompactTokenCount,
 					}
@@ -256,9 +256,9 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 				}
 			}
 			if len(blocks) > 0 {
-				e := &harness.SessionEntry{
+				e := &session.SessionEntry{
 					Timestamp: md.Time.Created,
-					Type:      harness.EntryMessage,
+					Type:      session.EntryMessage,
 					Message: &ai.Message{
 						Role:      ai.RoleAssistant,
 						Provider:  md.ProviderID,
@@ -281,7 +281,7 @@ func convertZCodeSession(db *sql.DB, zs zcodeSessionRow) (*zcodeConverted, error
 }
 
 // writeZCodeSession 把转换结果落盘为 doge 会话文件，标题写进 session_info
-func writeZCodeSession(mgr *harness.SessionManager, zs zcodeSessionRow, conv *zcodeConverted) error {
+func writeZCodeSession(mgr *session.SessionManager, zs zcodeSessionRow, conv *zcodeConverted) error {
 	id := strings.TrimPrefix(zs.ID, "sess_")
 	s, err := mgr.CreateSession(zs.Directory)
 	if err != nil {
@@ -290,7 +290,7 @@ func writeZCodeSession(mgr *harness.SessionManager, zs zcodeSessionRow, conv *zc
 	// 覆写为 ZCode 的会话 id 和创建时间，文件名沿用 <时间>_<id>.jsonl 约定
 	s.Header.ID = id
 	s.Header.Timestamp = zs.TimeCreated
-	s.FilePath = filepath.Join(filepath.Dir(s.FilePath), harness.SessionFileName(time.UnixMilli(zs.TimeCreated), id))
+	s.FilePath = filepath.Join(filepath.Dir(s.FilePath), session.SessionFileName(time.UnixMilli(zs.TimeCreated), id))
 
 	for _, e := range conv.entries {
 		// 回填压缩条目的保留起点，起点条目一定先于压缩条目写入
@@ -303,7 +303,7 @@ func writeZCodeSession(mgr *harness.SessionManager, zs zcodeSessionRow, conv *zc
 			return err
 		}
 	}
-	return s.AppendCustomEntry(&harness.SessionEntry{Type: harness.EntrySessionInfo, Name: zs.Title})
+	return s.AppendCustomEntry(&session.SessionEntry{Type: session.EntrySessionInfo, Name: zs.Title})
 }
 
 // loadZCodeMessages 按 sequence 读出一个会话的全部消息

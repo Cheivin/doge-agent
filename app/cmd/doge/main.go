@@ -12,6 +12,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/ui"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // version 和 gitCommit 由 Makefile 在构建时通过 -ldflags 注入
@@ -144,7 +145,7 @@ func main() {
 			}
 			dbPath = filepath.Join(home, ".zcode", "cli", "db", "db.sqlite")
 		}
-		mgr := harness.NewSessionManager(harness.SessionsDir())
+		mgr := session.NewSessionManager(harness.SessionsDir())
 		imported, skipped, err := ImportZCodeSessions(dbPath, mgr)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -179,8 +180,8 @@ func main() {
 	}
 
 	if opts.export != "" {
-		manager := harness.NewSessionManager(harness.SessionsDir())
-		var target *harness.Session
+		manager := session.NewSessionManager(harness.SessionsDir())
+		var target *session.Session
 		if filepath.IsAbs(opts.export) {
 			target, err = manager.LoadSession(opts.export)
 		} else {

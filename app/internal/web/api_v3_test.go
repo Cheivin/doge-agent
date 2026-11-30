@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // cwdBackend 覆盖 Status().Cwd 的 fakeBackend 包装（项目级技能目录测试用）
@@ -78,7 +79,7 @@ func TestThinkingEndpoint(t *testing.T) {
 func TestStatsContextFields(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: "http://127.0.0.1:9", RequiresKey: false})

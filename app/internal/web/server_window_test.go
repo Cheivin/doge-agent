@@ -14,6 +14,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // startMockLLM serves an OpenAI-compatible streaming endpoint that always
@@ -33,7 +34,7 @@ func startMockLLM(t *testing.T) *httptest.Server {
 func newRealShared(t *testing.T, llm *httptest.Server) *harness.AgentSession {
 	t.Helper()
 	dir := t.TempDir()
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: llm.URL, RequiresKey: false})

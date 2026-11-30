@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
@@ -36,7 +37,7 @@ func newAttachmentSession(t *testing.T, imageInput bool) *AgentSession {
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
-		SessionManager: NewSessionManager(filepath.Join(dir, "sessions")),
+		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,
 		ModelRuntime:   runtime,
 	})

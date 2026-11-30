@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // fakeMode 假流适配器的行为（并发安全：runner 在 goroutine 里读）
@@ -79,7 +80,7 @@ func init() {
 func newTestSession(t *testing.T) (*harness.AgentSession, string) {
 	t.Helper()
 	dir := t.TempDir()
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "fake", Name: "Fake", RequiresKey: false})

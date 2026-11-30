@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // readModelsFile 读测试目录的 models.json 原文
@@ -137,5 +138,5 @@ func indexOf(s, sub string) int {
 func contains(s, sub string) bool { return indexOf(s, sub) >= 0 }
 
 // 编译期引用（fakeBackend 的 harness 类型链）
-var _ = harness.SessionKindAutomation
+var _ = session.SessionKindAutomation
 var _ = http.StatusOK

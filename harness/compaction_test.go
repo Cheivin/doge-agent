@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 func TestShouldCompact(t *testing.T) {
@@ -23,12 +24,12 @@ func TestShouldCompact(t *testing.T) {
 
 func TestFindCutPoint(t *testing.T) {
 	// Build entries: user, assistant, toolResult, user, assistant.
-	var entries []*SessionEntry
+	var entries []*session.SessionEntry
 	roles := []string{ai.RoleUser, ai.RoleAssistant, ai.RoleToolResult, ai.RoleUser, ai.RoleAssistant}
 	for i, role := range roles {
-		entries = append(entries, &SessionEntry{
+		entries = append(entries, &session.SessionEntry{
 			ID:   string(rune('a' + i)),
-			Type: EntryMessage,
+			Type: session.EntryMessage,
 			Message: &ai.Message{Role: role,
 				Content: []ai.ContentBlock{ai.TextBlock(strings.Repeat("x", 40))}, // 10 tokens each
 			},
@@ -52,8 +53,8 @@ func TestFindCutPoint(t *testing.T) {
 }
 
 func TestBuildSummarizationPrompt(t *testing.T) {
-	entries := []*SessionEntry{{
-		Type: EntryMessage,
+	entries := []*session.SessionEntry{{
+		Type: session.EntryMessage,
 		Message: &ai.Message{Role: ai.RoleUser,
 			Content: []ai.ContentBlock{ai.TextBlock("fix the build")}},
 	}}
@@ -73,11 +74,11 @@ func TestBuildSummarizationPrompt(t *testing.T) {
 }
 
 func TestSerializeConversation(t *testing.T) {
-	entries := []*SessionEntry{
-		{Type: EntryMessage, Message: ai.NewUserTextMessage("hello")},
-		{Type: EntryMessage, Message: &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonToolUse,
+	entries := []*session.SessionEntry{
+		{Type: session.EntryMessage, Message: ai.NewUserTextMessage("hello")},
+		{Type: session.EntryMessage, Message: &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonToolUse,
 			Content: []ai.ContentBlock{ai.ToolCallBlock("c1", "bash", map[string]any{"command": "ls"})}}},
-		{Type: EntryMessage, Message: &ai.Message{Role: ai.RoleToolResult, ToolCallID: "c1", ToolName: "bash",
+		{Type: session.EntryMessage, Message: &ai.Message{Role: ai.RoleToolResult, ToolCallID: "c1", ToolName: "bash",
 			Content: []ai.ContentBlock{ai.TextBlock("file list")}}},
 	}
 	text := SerializeConversation(entries)

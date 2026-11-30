@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 func TestExportToHTML(t *testing.T) {
 	dir := t.TempDir()
-	m := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	m := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	s, err := m.CreateSession("/proj")
 	if err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 func TestBuildSystemPrompt(t *testing.T) {
@@ -187,7 +188,7 @@ func TestLoadGlobalContext(t *testing.T) {
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            proj,
 		Model:          model,
-		SessionManager: NewSessionManager(filepath.Join(dir, "sessions")),
+		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,
 		ModelRuntime:   runtime,
 	})

@@ -7,6 +7,7 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // newToolSession builds an AgentSession over the mock LLM, with the given tool
@@ -14,7 +15,7 @@ import (
 func newToolSession(t *testing.T, extraTools, customTools []*agent.AgentTool) *AgentSession {
 	t.Helper()
 	dir := t.TempDir()
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", RequiresKey: false})
@@ -111,7 +112,7 @@ func TestRemoteSessionRefusesAskHandler(t *testing.T) {
 		t.Fatal("clearing the ask handler must work")
 	}
 
-	sess.CurrentSession().Header.Kind = SessionKindRemote
+	sess.CurrentSession().Header.Kind = session.SessionKindRemote
 	sess.SetPermissionAskHandler(stubAskHandler{})
 	if sess.permissions.AskHandlerInstalled() {
 		t.Fatal("a remote-task session must refuse interactive ask handlers (unattended)")

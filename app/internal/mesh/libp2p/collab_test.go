@@ -18,6 +18,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -133,7 +134,7 @@ func toolCallStop(id, name string, args map[string]any) *ai.Message {
 func newMockSession(t *testing.T, api string) *harness.AgentSession {
 	t.Helper()
 	dir := t.TempDir()
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: api, Name: api, RequiresKey: false})
@@ -1328,7 +1329,7 @@ func TestRemoteTaskRecordsSourceAndActive(t *testing.T) {
 	}
 
 	path := fork.CurrentSession().FilePath
-	if fork.CurrentSession().Header.Kind != harness.SessionKindRemote {
+	if fork.CurrentSession().Header.Kind != session.SessionKindRemote {
 		t.Fatalf("fork kind = %q, want remote", fork.CurrentSession().Header.Kind)
 	}
 	if fork.CurrentSession().Header.SourcePeerID != p.a.host.ID().String() {
@@ -1337,7 +1338,7 @@ func TestRemoteTaskRecordsSourceAndActive(t *testing.T) {
 	if fork.CurrentSession().Header.SourceName != "node-a" {
 		t.Fatalf("source name = %q, want node-a", fork.CurrentSession().Header.SourceName)
 	}
-	if fork.SessionManager.ActiveFor(path) != fork {
+	if harness.ActiveSession(fork.SessionManager, path) != fork {
 		t.Fatal("fork not registered as the live active instance")
 	}
 
@@ -1346,7 +1347,7 @@ func TestRemoteTaskRecordsSourceAndActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, 5*time.Second, func() bool {
-		return fork.SessionManager.ActiveFor(path) == nil
+		return harness.ActiveSession(fork.SessionManager, path) == nil
 	}, "fork unregistered after completion")
 }
 

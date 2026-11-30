@@ -14,6 +14,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -40,7 +41,7 @@ func startCompletionsServer(t *testing.T, script func(request map[string]any) []
 func TestAgentSessionEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	sessionDir := filepath.Join(dir, "sessions")
-	manager := NewSessionManager(sessionDir)
+	manager := session.NewSessionManager(sessionDir)
 
 	// Script: first call → tool call; second call → text done.
 	call := 0
@@ -159,7 +160,7 @@ func TestAgentSessionSkillExpansion(t *testing.T) {
 
 func TestAgentSessionCompactionTrigger(t *testing.T) {
 	dir := t.TempDir()
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := NewModelRuntime(auth)
 
@@ -227,7 +228,7 @@ func TestAgentSessionCompactionTrigger(t *testing.T) {
 	}
 	foundCompaction := false
 	for _, e := range loaded.Entries {
-		if e.Type == EntryCompaction {
+		if e.Type == session.EntryCompaction {
 			foundCompaction = true
 			if e.Summary == "" {
 				t.Error("compaction summary is empty")
@@ -242,7 +243,7 @@ func TestAgentSessionCompactionTrigger(t *testing.T) {
 // TestSetThinkingLevelEntry 调整推理级别更新 agent 状态并落 thinking_level_change entry
 func TestSetThinkingLevelEntry(t *testing.T) {
 	dir := t.TempDir()
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := NewModelRuntime(auth)
 	sess, err := NewAgentSession(AgentSessionOptions{
@@ -265,7 +266,7 @@ func TestSetThinkingLevelEntry(t *testing.T) {
 	}
 	found := false
 	for _, e := range loaded.Entries {
-		if e.Type == EntryThinkingLevelChange {
+		if e.Type == session.EntryThinkingLevelChange {
 			found = true
 			if e.ThinkingLevel != "high" {
 				t.Fatalf("entry level = %q, want high", e.ThinkingLevel)
@@ -295,7 +296,7 @@ func TestToolsIntegration(t *testing.T) {
 // tool batch) instead of rejecting it as "agent is busy".
 func TestAgentSessionSteeringWhileBusy(t *testing.T) {
 	dir := t.TempDir()
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 
 	// Script: first call → tool call to the blocking "slow" tool; second call
 	// → text done (the steering message is injected before it).

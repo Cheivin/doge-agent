@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // TestReloadSkillsConcurrentAccess 回归 reloadSkills 数据竞争：web /api/reload
@@ -48,7 +49,7 @@ func TestReloadSkillsConcurrentAccess(t *testing.T) {
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
-		SessionManager: NewSessionManager(filepath.Join(dir, "sessions")),
+		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,
 		ModelRuntime:   runtime,
 		SkillsDirs:     []string{skillsDir},

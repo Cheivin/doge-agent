@@ -1,4 +1,4 @@
-package harness
+package session
 
 import (
 	"bufio"
@@ -48,12 +48,11 @@ type SessionManager struct {
 	sumMu    sync.Mutex
 	sumCache map[string]sumCacheEntry
 
-	// active tracks live AgentSession instances by session file path (the mesh
-	// slave's remote-task forks register here). The web console resolves a
-	// switched-to session to its ACTIVE instance when one exists, so viewing a
-	// running remote task streams its events live instead of a detached fork.
+	// activeMu 保护 active：宿主登记的活跃句柄（如正在运行的 AgentSession），
+	// 键为会话文件路径。会话存储层不解释句柄类型——登记与查询由上层包装成
+	// 带类型的 API（见 harness 的 RegisterActiveSession/ActiveSession）。
 	activeMu sync.Mutex
-	active   map[string]*AgentSession
+	active   map[string]any
 }
 
 // sumCacheEntry is a cached summary plus the file identity it was built from.
@@ -69,48 +68,37 @@ func NewSessionManager(dir string) *SessionManager {
 	return &SessionManager{dir: dir}
 }
 
-// RegisterActive records a live AgentSession instance by its session file path
-// (the mesh slave registers each remote-task fork). UnregisterActive removes
-// it when the task ends.
-func (m *SessionManager) RegisterActive(s *AgentSession) {
-	if s == nil || s.CurrentSession() == nil {
-		return
-	}
+// RegisterActive 登记宿主侧的活跃句柄（键为会话文件路径）；同键覆盖
+func (m *SessionManager) RegisterActive(filePath string, handle any) {
 	m.activeMu.Lock()
 	if m.active == nil {
-		m.active = map[string]*AgentSession{}
+		m.active = map[string]any{}
 	}
-	m.active[s.CurrentSession().FilePath] = s
+	m.active[filePath] = handle
 	m.activeMu.Unlock()
 }
 
-// UnregisterActive removes a live instance (call when its run finishes).
-func (m *SessionManager) UnregisterActive(s *AgentSession) {
-	if s == nil || s.CurrentSession() == nil {
-		return
-	}
+// UnregisterActive 移除活跃句柄
+func (m *SessionManager) UnregisterActive(filePath string) {
 	m.activeMu.Lock()
-	delete(m.active, s.CurrentSession().FilePath)
+	delete(m.active, filePath)
 	m.activeMu.Unlock()
 }
 
-// ActiveFor returns the live AgentSession instance for a session file path, if
-// one is currently registered (e.g. a running remote-task fork).
-func (m *SessionManager) ActiveFor(filePath string) *AgentSession {
+// ActiveFor 返回登记的活跃句柄（nil 表示无）
+func (m *SessionManager) ActiveFor(filePath string) any {
 	m.activeMu.Lock()
 	defer m.activeMu.Unlock()
 	return m.active[filePath]
 }
 
-// ActiveSessions lists every live registered instance (当前窗口、调度器 fork、
-// 远端任务 fork)。配置写盘后的热重载扇出用：只重载请求窗口会让其余活跃
-// 会话继续持旧模型目录——「改了配置没生效」即来源于此
-func (m *SessionManager) ActiveSessions() []*AgentSession {
+// ActiveHandles 返回全部活跃句柄的快照（当前窗口、调度器 fork、远端任务 fork）
+func (m *SessionManager) ActiveHandles() []any {
 	m.activeMu.Lock()
 	defer m.activeMu.Unlock()
-	out := make([]*AgentSession, 0, len(m.active))
-	for _, s := range m.active {
-		out = append(out, s)
+	out := make([]any, 0, len(m.active))
+	for _, h := range m.active {
+		out = append(out, h)
 	}
 	return out
 }

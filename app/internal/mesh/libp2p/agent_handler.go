@@ -19,6 +19,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/tools"
 	"github.com/Cheivin/doge-agent/uploads"
 )
@@ -230,7 +231,7 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 		delete(h.tasks, taskID)
 		h.mu.Unlock()
 		if sess != nil {
-			sess.SessionManager.UnregisterActive(sess)
+			harness.UnregisterActiveSession(sess)
 		}
 		h.release()
 		close(rec.done)
@@ -253,7 +254,7 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 		// 记录了创建者的会话只有创建者本人可续（防 peer A 续 peer B 的会话
 		// 读其转录）；旧版本会话无 SourcePeerID，保持可续（兼容）
 		target, err := h.sess.ResolveSession(tp.Session)
-		if err != nil || target.Header.Kind != harness.SessionKindRemote {
+		if err != nil || target.Header.Kind != session.SessionKindRemote {
 			h.sendError(env.From, taskID, "bad-session", "no prior remote-task session "+tp.Session)
 			return
 		}
@@ -286,7 +287,7 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 	masterName := h.m.peerName(env.From)
 	sess.CurrentSession().Header.SourceName = masterName
 	sess.CurrentSession().Header.SourcePeerID = env.From
-	sess.SessionManager.RegisterActive(sess)
+	harness.RegisterActiveSession(sess)
 	h.mu.Lock()
 	rec.sess = sess
 	h.mu.Unlock()

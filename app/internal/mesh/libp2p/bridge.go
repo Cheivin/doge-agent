@@ -17,6 +17,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // Defaults for the master side (overridable in tests).
@@ -688,8 +689,8 @@ func (b *Bridge) persistInflight(taskID, status string) {
 	if target == nil || target.Session == nil {
 		return
 	}
-	_ = target.Session.AppendCustomEntry(&harness.SessionEntry{
-		Type:       harness.EntryCustom,
+	_ = target.Session.AppendCustomEntry(&session.SessionEntry{
+		Type:       session.EntryCustom,
 		CustomType: "mesh_inflight",
 		Timestamp:  time.Now().UnixMilli(),
 		Data:       map[string]any{"taskId": taskID, "status": status},
@@ -703,7 +704,7 @@ func (b *Bridge) restoreInflight() {
 		return
 	}
 	for _, e := range b.sess.Session.ContextEntries() {
-		if e.Type != harness.EntryCustom || e.CustomType != "mesh_inflight" {
+		if e.Type != session.EntryCustom || e.CustomType != "mesh_inflight" {
 			continue
 		}
 		d, _ := e.Data.(map[string]any)

@@ -8,13 +8,14 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // newReloadTestSession 构建真实 AgentSession（mock provider 免密本地端点），
 // 供模型配置热更新链路回归用
 func newReloadTestSession(t *testing.T, dir string) *harness.AgentSession {
 	t.Helper()
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "mock", Name: "Mock", BaseURL: "http://127.0.0.1:9", RequiresKey: false})

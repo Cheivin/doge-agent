@@ -1,4 +1,6 @@
-package harness
+// Package session 实现 append-only JSONL 会话存储：条目树、分支、逐出压缩的
+// 上下文视图与会话管理器。
+package session
 
 import (
 	"crypto/rand"

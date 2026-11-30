@@ -20,6 +20,7 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
@@ -136,8 +137,8 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	}
 
 	// 会话选择
-	manager := harness.NewSessionManager(harness.SessionsDir())
-	var session *harness.Session
+	manager := session.NewSessionManager(harness.SessionsDir())
+	var session *session.Session
 	switch {
 	case opts.NoSession:
 		session, _ = manager.CreateSession(e.Cwd)

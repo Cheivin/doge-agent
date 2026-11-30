@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"github.com/Cheivin/doge-agent/session"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,7 +66,7 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 		Cwd:            dir,
 		Skills:         LoadSkills(skillsDir),
 		SkillsDirs:     []string{skillsDir},
-		SessionManager: NewSessionManager(filepath.Join(dir, "sessions")),
+		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,
 		ModelRuntime:   runtime,
 	})

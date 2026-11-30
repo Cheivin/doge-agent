@@ -9,6 +9,7 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // newRealSession builds a real AgentSession (mock catalog, no LLM calls in
@@ -16,7 +17,7 @@ import (
 func newRealSession(t *testing.T) *harness.AgentSession {
 	t.Helper()
 	dir := t.TempDir()
-	manager := harness.NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := harness.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := harness.NewModelRuntime(auth)
 	runtime.Models.AddProvider(&ai.Provider{ID: "webmock", Name: "webmock", RequiresKey: false})

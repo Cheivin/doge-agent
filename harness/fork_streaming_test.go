@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // TestForkWhileStreaming: forking derives an independent session from static
@@ -19,7 +20,7 @@ import (
 // remote task while the local session is active.
 func TestForkWhileStreaming(t *testing.T) {
 	dir := t.TempDir()
-	manager := NewSessionManager(filepath.Join(dir, "sessions"))
+	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 
 	// A streaming endpoint that holds the run open until released, so the
 	// source agent provably stays in-flight while we fork.

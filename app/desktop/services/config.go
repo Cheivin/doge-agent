@@ -210,7 +210,7 @@ func reloadAllSessions(d Deps) error {
 		seen[d.Session] = true
 	}
 	if d.Session != nil && d.Session.SessionManager != nil {
-		for _, sess := range d.Session.SessionManager.ActiveSessions() {
+		for _, sess := range harness.ActiveSessions(d.Session.SessionManager) {
 			if sess == nil || seen[sess] {
 				continue
 			}

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/session"
 )
 
 // CompactionSettings mirror the defaults: reserve tokens for the response,
@@ -34,7 +35,7 @@ func ShouldCompact(contextTokens, contextWindow, reserveTokens int) bool {
 // keepRecentTokens remain in context. Entries before the cut are summarized.
 // The cut never falls on a tool result ; the returned index is
 // the first entry to KEEP.
-func FindCutPoint(entries []*SessionEntry, keepRecentTokens int) (int, bool) {
+func FindCutPoint(entries []*session.SessionEntry, keepRecentTokens int) (int, bool) {
 	tokens := 0
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
@@ -56,17 +57,17 @@ func FindCutPoint(entries []*SessionEntry, keepRecentTokens int) (int, bool) {
 	return -1, false
 }
 
-func isLegalCut(e *SessionEntry) bool {
-	if e.Type != EntryMessage || e.Message == nil {
+func isLegalCut(e *session.SessionEntry) bool {
+	if e.Type != session.EntryMessage || e.Message == nil {
 		// Compaction/branch-summary/custom entries are legal cuts.
-		return e.Type == EntryCompaction || e.Type == EntryBranchSummary ||
-			e.Type == EntryCustomMessage || e.Type == EntryCustom
+		return e.Type == session.EntryCompaction || e.Type == session.EntryBranchSummary ||
+			e.Type == session.EntryCustomMessage || e.Type == session.EntryCustom
 	}
 	role := e.Message.Role
 	return role == ai.RoleUser || role == ai.RoleAssistant
 }
 
-func estimateEntryTokens(e *SessionEntry) int {
+func estimateEntryTokens(e *session.SessionEntry) int {
 	if e.Message != nil {
 		return ai.EstimateMessageTokens(e.Message)
 	}
@@ -132,7 +133,7 @@ const SummarizationSystemPrompt = `You are an expert conversation summarizer. Yo
 
 // SerializeConversation renders entries as plain text (tool results
 // truncated), so the model summarizes instead of continuing the dialogue.
-func SerializeConversation(entries []*SessionEntry) string {
+func SerializeConversation(entries []*session.SessionEntry) string {
 	var out strings.Builder
 	out.WriteString("<conversation>\n")
 	for _, e := range entries {
@@ -175,7 +176,7 @@ func marshalArgs(args map[string]any) string {
 
 // BuildSummarizationPrompt builds the summarization prompt for the entries
 // before the cut point.
-func BuildSummarizationPrompt(entries []*SessionEntry, previousSummary string) string {
+func BuildSummarizationPrompt(entries []*session.SessionEntry, previousSummary string) string {
 	conversation := SerializeConversation(entries)
 	if previousSummary != "" {
 		prompt := UpdateSummarizationPrompt

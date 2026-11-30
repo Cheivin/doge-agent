@@ -5,6 +5,8 @@ package harness
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -17,6 +19,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -28,8 +31,8 @@ type AgentSessionOptions struct {
 	CustomPrompt  string
 	APIKey        string
 
-	SessionManager *SessionManager
-	Session        *Session // existing session to resume, or nil
+	SessionManager *session.SessionManager
+	Session        *session.Session // existing session to resume, or nil
 	Settings       *SettingsManager
 	ModelRuntime   *ModelRuntime
 
@@ -59,11 +62,11 @@ type AgentSessionOptions struct {
 type AgentSession struct {
 	Cwd     string
 	Agent   *agent.Agent
-	Session *Session
+	Session *session.Session
 
 	Settings       *SettingsManager
 	ModelRuntime   *ModelRuntime
-	SessionManager *SessionManager
+	SessionManager *session.SessionManager
 
 	skills          []Skill
 	skillsDirs      []string
@@ -192,7 +195,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 
 	// Restore messages from the session context (compaction-aware).
 	contextEntries := s.Session.ContextEntries()
-	messages := ContextEntriesToMessages(contextEntries)
+	messages := session.ContextEntriesToMessages(contextEntries)
 
 	// Permission policy: global + project files; built-in high-risk
 	// command denial applies even without a config file.
@@ -303,7 +306,7 @@ func (s *AgentSession) codeToolCaller(name string, args map[string]any) (string,
 // console viewing a running remote task) must not turn asks into a block on
 // its prompt modal — that stalls the whole remote run for the ask timeout.
 func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
-	if s.Session != nil && (s.Session.Header.Kind == SessionKindRemote || s.Session.Header.Kind == SessionKindAutomation) {
+	if s.Session != nil && (s.Session.Header.Kind == session.SessionKindRemote || s.Session.Header.Kind == session.SessionKindAutomation) {
 		return
 	}
 	if s.permissions != nil {
@@ -607,9 +610,11 @@ func (s *AgentSession) EmitMeshProgress(p agent.MeshProgress) {
 	s.fanOut(agent.AgentEvent{Type: agent.EventMeshProgress, MeshProgress: &p})
 }
 
-// newQuestionID returns a short random id for a question.
+// newQuestionID 返回短随机 id（问题路由用）
 func newQuestionID() string {
-	return newSessionID()
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 // SwitchModel resolves and switches the active model (slash /model command).
@@ -628,8 +633,8 @@ func (s *AgentSession) SwitchModel(spec string) error {
 // SetThinkingLevel 调整推理级别并落 thinking_level_change entry（TUI /model、Web /api/thinking 共用）
 func (s *AgentSession) SetThinkingLevel(level string) error {
 	s.Agent.SetThinkingLevel(level)
-	return s.CurrentSession().AppendCustomEntry(&SessionEntry{
-		Type:          EntryThinkingLevelChange,
+	return s.CurrentSession().AppendCustomEntry(&session.SessionEntry{
+		Type:          session.EntryThinkingLevelChange,
 		ThinkingLevel: level,
 	})
 }
@@ -749,7 +754,7 @@ func (s *AgentSession) CurrentMessages() []*ai.Message {
 
 // currentSession returns the active session, guarded so a concurrent
 // /new or session switch never tears a reader.
-func (s *AgentSession) CurrentSession() *Session {
+func (s *AgentSession) CurrentSession() *session.Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.Session
@@ -793,7 +798,7 @@ func (s *AgentSession) ForkNewIn(cwd string) (*AgentSession, error) {
 }
 
 // createSessionIn 校验并准备目标目录，空 cwd 用当前会话目录
-func (s *AgentSession) createSessionIn(cwd string) (*Session, error) {
+func (s *AgentSession) createSessionIn(cwd string) (*session.Session, error) {
 	cwd = strings.TrimSpace(cwd)
 	if cwd == "" {
 		return s.SessionManager.CreateSession(s.Cwd)
@@ -839,7 +844,7 @@ func (s *AgentSession) OpenSession(idOrPath string) error {
 }
 
 // ListSessions returns the persisted session summaries (newest first).
-func (s *AgentSession) ListSessions() ([]SessionSummary, error) {
+func (s *AgentSession) ListSessions() ([]session.SessionSummary, error) {
 	return s.SessionManager.ListSessions()
 }
 
@@ -900,7 +905,7 @@ func (s *AgentSession) RewriteTurn(messageSeq int, newText string) ([]*ai.Messag
 // the target) and the number of leading entries they correspond to. Compaction
 // and branch summaries count as user messages in the view, matching what the
 // UIs display.
-func rewritePlan(entries []*SessionEntry, messageSeq int) ([]*ai.Message, int, error) {
+func rewritePlan(entries []*session.SessionEntry, messageSeq int) ([]*ai.Message, int, error) {
 	msgs, ends := contextEntriesToMessagesWithEnd(entries)
 	target := -1
 	seen := 0
@@ -926,22 +931,22 @@ func rewritePlan(entries []*SessionEntry, messageSeq int) ([]*ai.Message, int, e
 // contextEntriesToMessagesWithEnd converts entries to messages and records,
 // for each message, the entry index one past the last entry that produced it
 // (so entries[:end] yield messages[:i+1]).
-func contextEntriesToMessagesWithEnd(entries []*SessionEntry) ([]*ai.Message, []int) {
+func contextEntriesToMessagesWithEnd(entries []*session.SessionEntry) ([]*ai.Message, []int) {
 	var msgs []*ai.Message
 	var ends []int
 	for j, e := range entries {
 		switch e.Type {
-		case EntryMessage:
+		case session.EntryMessage:
 			if e.Message != nil {
 				msgs = append(msgs, e.Message)
 				ends = append(ends, j+1)
 			}
-		case EntryCompaction, EntryBranchSummary, EntryCustomMessage:
+		case session.EntryCompaction, session.EntryBranchSummary, session.EntryCustomMessage:
 			msg := &ai.Message{Role: ai.RoleUser, Timestamp: e.Timestamp}
 			switch e.Type {
-			case EntryCompaction:
+			case session.EntryCompaction:
 				msg.Content = []ai.ContentBlock{ai.TextBlock("<compaction-summary>\n" + e.Summary + "\n</compaction-summary>")}
-			case EntryBranchSummary:
+			case session.EntryBranchSummary:
 				msg.Content = []ai.ContentBlock{ai.TextBlock("<branch-summary>\n" + e.Summary + "\n</branch-summary>")}
 			default:
 				msg.Content = e.Content
@@ -963,7 +968,7 @@ func (s *AgentSession) CurrentSessionID() string {
 func (s *AgentSession) GetCwd() string { return s.Cwd }
 
 // resolveSession finds a session by id or file path.
-func (s *AgentSession) resolveSession(idOrPath string) (*Session, error) {
+func (s *AgentSession) resolveSession(idOrPath string) (*session.Session, error) {
 	if filepath.IsAbs(idOrPath) {
 		return s.SessionManager.LoadSession(idOrPath)
 	}
@@ -990,7 +995,7 @@ func (s *AgentSession) resolveSession(idOrPath string) (*Session, error) {
 // activateSession swaps the active session: the tool working directory is
 // rebound to the session's directory (per-agent, never the process cwd), then
 // the transcript, system prompt, and tool session environment are rebuilt.
-func (s *AgentSession) activateSession(sess *Session) error {
+func (s *AgentSession) activateSession(sess *session.Session) error {
 	if sess.Header.Cwd != s.Cwd {
 		s.Cwd = sess.Header.Cwd
 		s.cwdCell.Set(sess.Header.Cwd)
@@ -999,7 +1004,7 @@ func (s *AgentSession) activateSession(sess *Session) error {
 		s.permissions.SetCwd(s.Cwd)
 	}
 
-	msgs := ContextEntriesToMessages(sess.ContextEntries())
+	msgs := session.ContextEntriesToMessages(sess.ContextEntries())
 	if s.ops != nil {
 		s.ops.SessionID = sess.Header.ID
 		s.ops.SessionFile = sess.FilePath
@@ -1050,7 +1055,7 @@ func (s *AgentSession) ForkSession(idOrPath string) (*AgentSession, error) {
 
 // forkTo builds a new AgentSession for the target session, cloning this
 // session's configuration (model, thinking level, prompts, skills, API key).
-func (s *AgentSession) forkTo(sess *Session) (*AgentSession, error) {
+func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 	state := s.Agent.State()
 	cwd := sess.Header.Cwd
 	fork, err := NewAgentSession(AgentSessionOptions{
@@ -1107,7 +1112,7 @@ const (
 )
 
 // ForkRemote creates an INDEPENDENT AgentSession for a remote task: a fresh
-// session bound to cwd (marked SessionKindRemote so the UIs can filter it out
+// session bound to cwd (marked session.SessionKindRemote so the UIs can filter it out
 // of the user's own session list), using the tool set of the given permission
 // level plus any extra tools (e.g. the slave's contact_supervisor). The
 // receiver is untouched and may be mid-run. The fork shares this session's
@@ -1118,7 +1123,7 @@ func (s *AgentSession) ForkRemote(cwd string, level RemoteToolLevel, model *ai.M
 	if err != nil {
 		return nil, err
 	}
-	sess.Header.Kind = SessionKindRemote
+	sess.Header.Kind = session.SessionKindRemote
 	return s.ForkRemoteTo(sess, level, model, extra)
 }
 
@@ -1127,8 +1132,8 @@ func (s *AgentSession) ForkRemote(cwd string, level RemoteToolLevel, model *ai.M
 // transcript is restored and the new task is appended to it). Tool set,
 // model and isolation semantics are identical to ForkRemote. The receiver is
 // untouched. The caller must ensure the target session is a remote-task
-// session (Header.Kind == SessionKindRemote) before continuing it.
-func (s *AgentSession) ForkRemoteTo(sess *Session, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
+// session (Header.Kind == session.SessionKindRemote) before continuing it.
+func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
 	state := s.Agent.State()
 	if model == nil {
 		model = state.Model
@@ -1183,7 +1188,7 @@ func (s *AgentSession) ForkRemoteTo(sess *Session, level RemoteToolLevel, model 
 }
 
 // ForkAutomation creates an INDEPENDENT AgentSession for a scheduled
-// automation run: a fresh session bound to cwd, marked SessionKindAutomation
+// automation run: a fresh session bound to cwd, marked session.SessionKindAutomation
 // (the UIs group these under 定时任务会话). The tool set follows the same
 // level tiers as remote tasks; the automation tool itself is NEVER included
 // (it is not part of the built-ins nor passed here), which is the physical
@@ -1196,13 +1201,13 @@ func (s *AgentSession) ForkAutomation(cwd string, model *ai.Model, level RemoteT
 	if err != nil {
 		return nil, err
 	}
-	sess.Header.Kind = SessionKindAutomation
+	sess.Header.Kind = session.SessionKindAutomation
 	return s.ForkRemoteTo(sess, level, model, nil)
 }
 
 // ResolveSession loads a persisted session by id, file path, or basename
 // (used by the mesh slave to continue a previous remote-task session).
-func (s *AgentSession) ResolveSession(idOrPath string) (*Session, error) {
+func (s *AgentSession) ResolveSession(idOrPath string) (*session.Session, error) {
 	return s.resolveSession(idOrPath)
 }
 
@@ -1240,7 +1245,7 @@ func (s *AgentSession) RecentMessages() []*ai.Message {
 	if cut, ok := FindCutPoint(entries, s.compaction.KeepRecentTokens); ok && cut > 0 {
 		entries = entries[cut:]
 	}
-	return ContextEntriesToMessages(entries)
+	return session.ContextEntriesToMessages(entries)
 }
 
 // checkCompaction evaluates the compaction triggers after a turn:
@@ -1343,8 +1348,8 @@ func (s *AgentSession) Compact() error {
 	if len(kept) > 0 {
 		firstKept = kept[0].ID
 	}
-	compactionEntry := &SessionEntry{
-		Type:             EntryCompaction,
+	compactionEntry := &session.SessionEntry{
+		Type:             session.EntryCompaction,
 		Summary:          summary,
 		FirstKeptEntryID: firstKept,
 		TokensBefore:     sumTokens(entries),
@@ -1354,7 +1359,7 @@ func (s *AgentSession) Compact() error {
 	}
 
 	// Rebuild the agent transcript from the compaction-aware context.
-	messages := ContextEntriesToMessages(s.Session.ContextEntries())
+	messages := session.ContextEntriesToMessages(s.Session.ContextEntries())
 	s.Agent.SetMessages(messages)
 	s.Agent.ResetQueues()
 	return nil
@@ -1362,7 +1367,7 @@ func (s *AgentSession) Compact() error {
 
 // summarize calls the LLM with the summarization prompt. The call does not
 // enter the session transcript.
-func (s *AgentSession) summarize(entries []*SessionEntry) (string, error) {
+func (s *AgentSession) summarize(entries []*session.SessionEntry) (string, error) {
 	state := s.Agent.State()
 	model := state.Model
 	if model == nil {
@@ -1406,16 +1411,16 @@ func (s *AgentSession) summarize(entries []*SessionEntry) (string, error) {
 	return strings.TrimSpace(text.String()), nil
 }
 
-func previousSummary(entries []*SessionEntry) string {
+func previousSummary(entries []*session.SessionEntry) string {
 	for _, e := range entries {
-		if e.Type == EntryCompaction && e.Summary != "" {
+		if e.Type == session.EntryCompaction && e.Summary != "" {
 			return e.Summary
 		}
 	}
 	return ""
 }
 
-func sumTokens(entries []*SessionEntry) int {
+func sumTokens(entries []*session.SessionEntry) int {
 	total := 0
 	for _, e := range entries {
 		total += estimateEntryTokens(e)

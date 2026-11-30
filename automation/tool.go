@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/session"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -78,7 +79,7 @@ func executeTool(d *ToolDeps, params map[string]any) (*agent.AgentToolResult, er
 	origin := sessionKind(d.Session)
 	switch action {
 	case "create", "update", "delete", "enable", "disable", "run":
-		if origin == harness.SessionKindAutomation {
+		if origin == session.SessionKindAutomation {
 			return tools.ToolError("automation: scheduled runs must not manage automations (self-replication guard)"), nil
 		}
 	}
