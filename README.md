@@ -698,7 +698,7 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 # `./dist/doge --version` 显示如 "0.9.0 (10f8bca)"（工作区有未提交改动时为 -dirty）
 make build && ./dist/doge --version
 # 或直接构建（不带 git hash）：
-# go build -o doge ./app/cmd/doge
+# cd app && go build -o ../doge ./cmd/doge
 make vet                     # 根库 + app 的 go vet
 make test                    # 根库 + app 的测试
 make test-race               # 合并前完整回归（根库 + app，-race）
@@ -707,9 +707,9 @@ make tidy                    # 根库 + app + desktop + examples 的 go mod tidy
 # Mesh 相关（-tags mesh 编译开关，默认构建不引入 libp2p）
 make build-mesh              # 构建带 mesh 的二进制 ./dist/doge-mesh
 make build-mesh-linux        # 交叉编译 linux/amd64
-make test-mesh               # 运行 mesh 测试（go test -tags mesh ./app/internal/mesh/...）
-go vet -tags mesh ./...
-go test -tags mesh -race ./app/internal/mesh/...   # 完整回归（默认 + mesh 双配置）
+make test-mesh               # 运行 mesh 测试（cd app && go test -tags mesh ./internal/mesh/...）
+cd app && go vet -tags mesh ./...
+cd app && go test -tags mesh -race ./internal/mesh/...   # 完整回归（默认 + mesh 双配置）
 
 # 桌面客户端（app/desktop/ 独立 Go module，replace 指回仓库根；macOS 需 CGO）
 make desktop                 # 构建 ./dist/doge-desktop
