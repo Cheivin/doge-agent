@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -159,18 +158,14 @@ func (c Config) WithDefaults() Config {
 	return c
 }
 
-// ConfigFromSettings settings.json automation 节转 Config（nil 取默认）
-func ConfigFromSettings(s *harness.AutomationSettings) Config {
-	c := Config{}
-	if s != nil {
-		c = Config{
-			MaxConcurrentRuns:    s.MaxConcurrentRuns,
-			RunTimeoutMinutes:    s.RunTimeoutMinutes,
-			HistoryRetentionDays: s.HistoryRetentionDays,
-			MaxAutomations:       s.MaxAutomations,
-		}
-	}
-	return c.WithDefaults()
+// ConfigFromValues 由宿主配置构造（零值取默认值）；库不依赖宿主的配置结构。
+func ConfigFromValues(maxConcurrentRuns, runTimeoutMinutes, historyRetentionDays, maxAutomations int) Config {
+	return Config{
+		MaxConcurrentRuns:    maxConcurrentRuns,
+		RunTimeoutMinutes:    runTimeoutMinutes,
+		HistoryRetentionDays: historyRetentionDays,
+		MaxAutomations:       maxAutomations,
+	}.WithDefaults()
 }
 
 // NewStore 构建存储（文件惰性创建：无任务不落盘）

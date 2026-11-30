@@ -37,8 +37,17 @@ type AgentSessionOptions struct {
 
 	SessionManager *session.SessionManager
 	Session        *session.Session // existing session to resume, or nil
-	Settings       *SettingsManager
 	ModelRuntime   *models.ModelRuntime
+
+	// Compaction 压缩参数；nil = 默认（启用，reserve 16k / keep-recent 20k）。
+	Compaction *compaction.CompactionSettings
+
+	// AttachmentLimits 附件直接注入对话的上限；零值用默认。
+	AttachmentLimits AttachmentLimits
+
+	// DisabledSkills 返回当前禁用的技能名集合（宿主按自己的配置实现，可为
+	// nil = 不禁用）。每次加载/热重载技能时调用，宿主可在此重读配置文件。
+	DisabledSkills func() map[string]bool
 
 	Skills          []skills.Skill
 	PromptTemplates []prompts.PromptTemplate
@@ -74,18 +83,19 @@ type AgentSession struct {
 	Agent   *agent.Agent
 	Session *session.Session
 
-	Settings       *SettingsManager
 	ModelRuntime   *models.ModelRuntime
 	SessionManager *session.SessionManager
 
-	skills          []skills.Skill
-	skillsDirs      []string
-	promptTemplates []prompts.PromptTemplate
-	compaction      compaction.CompactionSettings
-	paths           Paths
-	identity        Identity
-	customPrompt    string
-	apiKey          string
+	skills           []skills.Skill
+	skillsDirs       []string
+	promptTemplates  []prompts.PromptTemplate
+	compaction       compaction.CompactionSettings
+	attachmentLimits AttachmentLimits
+	disabledSkillsFn func() map[string]bool
+	paths            Paths
+	identity         Identity
+	customPrompt     string
+	apiKey           string
 	// Tool configuration inherited by forked sessions (ForkNew/ForkSession):
 	// customTools is the Tools override, extraTools the injected extras (mesh
 	// tools). Without this, a web window that forks its own session would lose
@@ -150,26 +160,27 @@ type consumerEntry struct {
 // NewAgentSession builds a session: tools, agent, system prompt, session
 // storage.
 func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
-	// 全局禁用的技能（settings.disabledSkills）加载前剔除，模型不可见也不可调用
-	loaded := skills.FilterDisabled(opts.Skills, DisabledSkillSet(opts.Paths, opts.Cwd))
+	// 宿主禁用的技能加载前剔除，模型不可见也不可调用
+	loaded := skills.FilterDisabled(opts.Skills, callDisabledSkills(opts.DisabledSkills))
 	s := &AgentSession{
-		Cwd:             opts.Cwd,
-		Settings:        opts.Settings,
-		ModelRuntime:    opts.ModelRuntime,
-		SessionManager:  opts.SessionManager,
-		skills:          loaded,
-		skillsDirs:      opts.SkillsDirs,
-		promptTemplates: opts.PromptTemplates,
-		customPrompt:    opts.CustomPrompt,
-		apiKey:          opts.APIKey,
-		customTools:     opts.Tools,
-		extraTools:      opts.ExtraTools,
-		paths:           opts.Paths,
-		identity:        opts.Identity,
-		cwdCell:         tools.NewCwdCell(opts.Cwd),
+		Cwd:              opts.Cwd,
+		ModelRuntime:     opts.ModelRuntime,
+		SessionManager:   opts.SessionManager,
+		skills:           loaded,
+		skillsDirs:       opts.SkillsDirs,
+		promptTemplates:  opts.PromptTemplates,
+		customPrompt:     opts.CustomPrompt,
+		apiKey:           opts.APIKey,
+		customTools:      opts.Tools,
+		extraTools:       opts.ExtraTools,
+		attachmentLimits: opts.AttachmentLimits,
+		disabledSkillsFn: opts.DisabledSkills,
+		paths:            opts.Paths,
+		identity:         opts.Identity,
+		cwdCell:          tools.NewCwdCell(opts.Cwd),
 	}
-	if s.Settings != nil {
-		s.compaction = s.Settings.Compaction()
+	if opts.Compaction != nil {
+		s.compaction = *opts.Compaction
 	} else {
 		s.compaction = compaction.DefaultCompactionSettings()
 	}
@@ -325,6 +336,19 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 	if s.permissions != nil {
 		s.permissions.SetAskHandler(h)
 	}
+}
+
+// callDisabledSkills 安全调用宿主的禁用技能回调
+func callDisabledSkills(fn func() map[string]bool) map[string]bool {
+	if fn == nil {
+		return nil
+	}
+	return fn()
+}
+
+// disabledSkills 返回当前禁用技能集合（热重载时重问宿主）
+func (s *AgentSession) disabledSkills() map[string]bool {
+	return callDisabledSkills(s.disabledSkillsFn)
 }
 
 // buildSystemPromptWithTools assembles the prompt without needing the agent.
@@ -687,7 +711,7 @@ func (s *AgentSession) reloadSkills() {
 		dirs = s.paths.skillsDirs(s.Cwd)
 	}
 	fresh := skills.LoadSkills(dirs...)
-	fresh = skills.FilterDisabled(fresh, DisabledSkillSet(s.paths, s.Cwd))
+	fresh = skills.FilterDisabled(fresh, s.disabledSkills())
 	// skills 与 agent loop（prepareNextTurn/expandCommands）并发读，写必须持锁
 	s.mu.Lock()
 	unchanged := slices.Equal(s.skills, fresh)
@@ -1080,7 +1104,6 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 		APIKey:          s.apiKey,
 		SessionManager:  s.SessionManager,
 		Session:         sess,
-		Settings:        s.Settings,
 		ModelRuntime:    s.ModelRuntime,
 		Paths:           s.paths,
 		Identity:        s.identity,
@@ -1224,7 +1247,6 @@ func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
 		APIKey:          s.apiKey,
 		SessionManager:  s.SessionManager,
 		Session:         sess,
-		Settings:        s.Settings,
 		ModelRuntime:    s.ModelRuntime,
 		Paths:           s.paths,
 		Identity:        s.identity,

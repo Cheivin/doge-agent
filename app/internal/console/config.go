@@ -10,8 +10,8 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/catalog"
-	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/models"
 )
@@ -70,7 +70,7 @@ func maskKey(key string) string {
 
 // SettingsGet 生效设置（全局 + 项目合并）与两个文件路径
 func SettingsGet(cwd string) (map[string]any, *Error) {
-	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
+	settings, err := settings.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, Wrap(err)
 	}
@@ -83,7 +83,7 @@ func SettingsGet(cwd string) (map[string]any, *Error) {
 
 // SettingsPut 整体替换全局 settings.json（GET → 编辑 → PUT），启动时生效。
 // 原子落盘；项目层持有旧默认模型时同步清掉（project wins 会遮蔽全局新值）。
-func SettingsPut(cfg harness.Settings, d ConfigDeps) *Error {
+func SettingsPut(cfg settings.Settings, d ConfigDeps) *Error {
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return Wrap(err)
@@ -103,7 +103,7 @@ func SettingsPut(cfg harness.Settings, d ConfigDeps) *Error {
 // 已保存但实际仍是旧值即来源于此。清场后默认模型的决定权归全局。
 func clearProjectDefaultIfStale(cwd, provider, model string) {
 	path := dogepaths.ProjectSettingsFile(cwd)
-	st, err := harness.ReadSettingsFile(path)
+	st, err := settings.ReadSettingsFile(path)
 	if err != nil || st.DefaultProvider == "" {
 		return
 	}
@@ -112,7 +112,7 @@ func clearProjectDefaultIfStale(cwd, provider, model string) {
 	}
 	st.DefaultProvider = ""
 	st.DefaultModel = ""
-	if err := harness.SaveSettings(path, st); err != nil {
+	if err := settings.SaveSettings(path, st); err != nil {
 		logx.Warnf("[console] clear project default: %v", err)
 		return
 	}
@@ -392,7 +392,7 @@ func syncSettingsDefault(cwd, oldSpec, newSpec string) {
 		dogepaths.SettingsFile(),
 		dogepaths.ProjectSettingsFile(cwd),
 	} {
-		st, err := harness.ReadSettingsFile(path)
+		st, err := settings.ReadSettingsFile(path)
 		if err != nil {
 			logx.Warnf("[console] sync settings default: %v", err)
 			continue
@@ -408,7 +408,7 @@ func syncSettingsDefault(cwd, oldSpec, newSpec string) {
 			st.DefaultProvider = ""
 			st.DefaultModel = ""
 		}
-		if err := harness.SaveSettings(path, st); err != nil {
+		if err := settings.SaveSettings(path, st); err != nil {
 			logx.Warnf("[console] sync settings default: %v", err)
 			continue
 		}

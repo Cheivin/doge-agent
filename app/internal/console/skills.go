@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/skills"
 )
@@ -15,7 +15,7 @@ import (
 // （agent 实际加载的集合）由各传输的会话接口提供。
 func SkillsList(cwd string) (map[string]any, *Error) {
 	loaded := skills.LoadSkills(dogepaths.SkillsDirs(cwd)...)
-	disabled := harness.DisabledSkillSet(dogepaths.Layout(), cwd)
+	disabled := settings.DisabledSkillSet(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	infos := make([]skills.SkillInfo, 0, len(loaded))
 	for _, sk := range loaded {
 		infos = append(infos, skills.SkillInfo{
@@ -32,7 +32,7 @@ func SkillsList(cwd string) (map[string]any, *Error) {
 
 // SkillDetail 单个技能全文与文件树（元数据 + SKILL.md 正文 + 包内文件树）
 func SkillDetail(cwd, name string) (skills.SkillDetail, *Error) {
-	disabled := harness.DisabledSkillSet(dogepaths.Layout(), cwd)
+	disabled := settings.DisabledSkillSet(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	for _, sk := range skills.LoadSkills(dogepaths.SkillsDirs(cwd)...) {
 		if sk.Name == name {
 			view := skills.SkillDetailView(sk)
@@ -46,7 +46,7 @@ func SkillDetail(cwd, name string) (skills.SkillDetail, *Error) {
 // SkillSetEnabled 全局启停技能：写入全局 settings.json 的 disabledSkills 后
 // 热重载（会话重扫技能目录时剔除/恢复）
 func SkillSetEnabled(name string, enabled bool, d ConfigDeps) (map[string]any, *Error) {
-	if err := harness.SetSkillEnabled(dogepaths.Layout(), name, enabled); err != nil {
+	if err := settings.SetSkillEnabled(dogepaths.SettingsFile(), name, enabled); err != nil {
 		return nil, Wrap(err)
 	}
 	logx.Infof("[console] skill %s enabled=%v", name, enabled)

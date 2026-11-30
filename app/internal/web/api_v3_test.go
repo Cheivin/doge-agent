@@ -93,16 +93,11 @@ func TestStatsContextFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := harness.LoadSettings(filepath.Join(dir, "settings.json"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
 		Paths:          dogepaths.Layout(),
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {

@@ -1,4 +1,4 @@
-package harness
+package settings
 
 import (
 	"encoding/json"
@@ -217,12 +217,11 @@ func SaveSettings(path string, s Settings) error {
 }
 
 // SetSkillEnabled 全局启停技能：禁用追加（去重）、启用移除，写回全局 settings.json
-func SetSkillEnabled(paths Paths, name string, enabled bool) error {
-	file := paths.settingsFile()
-	if file == "" {
+func SetSkillEnabled(settingsFile, name string, enabled bool) error {
+	if settingsFile == "" {
 		return errors.New("no global settings file configured")
 	}
-	s, err := readSettingsFile(file)
+	s, err := readSettingsFile(settingsFile)
 	if err != nil {
 		return err
 	}
@@ -231,12 +230,12 @@ func SetSkillEnabled(paths Paths, name string, enabled bool) error {
 	} else if !slices.Contains(s.DisabledSkills, name) {
 		s.DisabledSkills = append(s.DisabledSkills, name)
 	}
-	return SaveSettings(file, s)
+	return SaveSettings(settingsFile, s)
 }
 
 // DisabledSkillSet 全局+项目 settings 合并后的禁用技能名集合
-func DisabledSkillSet(paths Paths, cwd string) map[string]bool {
-	m, err := LoadSettings(paths.settingsFile(), paths.projectSettingsFile(cwd))
+func DisabledSkillSet(globalPath, projectPath string) map[string]bool {
+	m, err := LoadSettings(globalPath, projectPath)
 	if err != nil {
 		return nil
 	}

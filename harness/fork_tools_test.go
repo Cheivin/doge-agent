@@ -25,12 +25,8 @@ func newToolSession(t *testing.T, extraTools, customTools []*agent.AgentTool) *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "s.json"), filepath.Join(dir, "p", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := NewAgentSession(AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
+		Cwd: dir, Model: model, SessionManager: manager, ModelRuntime: runtime,
 		Tools: customTools, ExtraTools: extraTools,
 	})
 	if err != nil {

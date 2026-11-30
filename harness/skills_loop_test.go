@@ -61,16 +61,11 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
 		Skills:         loaded,
 	})
@@ -121,10 +116,9 @@ func TestSkillToolRegistered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
 
 	sess, err := NewAgentSession(AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime, Skills: loaded,
+		Cwd: dir, Model: model, SessionManager: manager, ModelRuntime: runtime, Skills: loaded,
 	})
 	if err != nil {
 		t.Fatalf("new session: %v", err)
@@ -140,7 +134,7 @@ func TestSkillToolRegistered(t *testing.T) {
 	}
 
 	sess2, err := NewAgentSession(AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
+		Cwd: dir, Model: model, SessionManager: manager, ModelRuntime: runtime,
 	})
 	if err != nil {
 		t.Fatalf("new session (no skills): %v", err)

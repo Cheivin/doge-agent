@@ -90,12 +90,8 @@ func newTestSession(t *testing.T) (*harness.AgentSession, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := harness.LoadSettings(filepath.Join(dir, "s.json"), filepath.Join(dir, "p.settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
+		Cwd: dir, Model: model, SessionManager: manager, ModelRuntime: runtime,
 	})
 	if err != nil {
 		t.Fatal(err)

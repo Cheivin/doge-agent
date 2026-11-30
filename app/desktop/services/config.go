@@ -8,6 +8,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
@@ -25,7 +26,7 @@ type (
 // Overview 配置总览：文件位置 + 生效设置 + mcp/skills 概况
 func (s *ConfigService) Overview() (map[string]any, error) {
 	cwd := s.d.Backend.Status().Cwd
-	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
+	settings, err := settings.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, errInternal(err)
 	}
@@ -78,7 +79,7 @@ func (s *ConfigService) SettingsGet() (map[string]any, error) {
 
 // SettingsPut 整体替换全局 settings.json（GET → 编辑 → PUT），启动时生效。
 // 项目层持有旧默认时同步清掉（project wins 会遮蔽全局新值），默认决定权归全局。
-func (s *ConfigService) SettingsPut(cfg harness.Settings) error {
+func (s *ConfigService) SettingsPut(cfg settings.Settings) error {
 	if e := console.SettingsPut(cfg, s.d.consoleDeps()); e != nil {
 		return consoleErr(e)
 	}

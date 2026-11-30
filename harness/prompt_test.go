@@ -46,16 +46,11 @@ func TestLoadGlobalContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            proj,
 		Paths:          Paths{AgentDir: dir, ProjectDir: ".doge"},
 		Model:          model,
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {

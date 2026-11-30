@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/session"
 )
 
@@ -90,7 +90,7 @@ func TestConfigModelsDeleteFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	// settings 默认指向将被删除的模型
-	if err := harness.SaveSettings(dogepaths.SettingsFile(), harness.Settings{
+	if err := settings.SaveSettings(dogepaths.SettingsFile(), settings.Settings{
 		DefaultProvider: "mygw", DefaultModel: "custom-a",
 	}); err != nil {
 		t.Fatal(err)
@@ -104,10 +104,11 @@ func TestConfigModelsDeleteFallback(t *testing.T) {
 		t.Fatalf("delete status=%d", code)
 	}
 	// settings 默认已清除（fallback 链下次启动接管）
-	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), filepath.Join(agentDir, "proj", ".doge", "settings.json"))
+	settings, err := settings.LoadSettings(dogepaths.SettingsFile(), filepath.Join(agentDir, "proj", ".doge", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	// settings 默认已清除（fallback 链下次启动接管）
 	if settings.Settings.DefaultProvider != "" || settings.Settings.DefaultModel != "" {
 		t.Fatalf("settings default not cleared: %v", settings.Settings)
 	}

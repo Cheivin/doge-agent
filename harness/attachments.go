@@ -10,6 +10,23 @@ import (
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
+// AttachmentLimits 附件直接注入对话的上限；零值用默认（图片 5MiB、文本 64KiB）。
+type AttachmentLimits struct {
+	MaxImageInlineBytes int64
+	MaxTextInlineBytes  int64
+}
+
+// withDefaults 补齐零值
+func (l AttachmentLimits) withDefaults() AttachmentLimits {
+	if l.MaxImageInlineBytes <= 0 {
+		l.MaxImageInlineBytes = 5 << 20
+	}
+	if l.MaxTextInlineBytes <= 0 {
+		l.MaxTextInlineBytes = 64 << 10
+	}
+	return l
+}
+
 // Attachment 是一条进对话的附件（来自上传暂存区），自带内容路径，
 // 不回查 Store——web/mesh 等来源解析出路径后统一走这里。
 type Attachment struct {
@@ -40,7 +57,7 @@ func (s *AgentSession) PromptWithAttachments(text string, atts []Attachment) err
 
 // buildAttachmentMessage 组装带附件的 user 消息
 func (s *AgentSession) buildAttachmentMessage(text string, atts []Attachment) *ai.Message {
-	cfg := s.Settings.UploadsConfig()
+	cfg := s.attachmentLimits.withDefaults()
 	supportsImages := false
 	if m := s.Agent.State().Model; m != nil {
 		supportsImages = m.SupportsImages()

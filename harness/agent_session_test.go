@@ -80,16 +80,10 @@ func TestAgentSessionEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {
@@ -189,17 +183,15 @@ func TestAgentSessionCompactionTrigger(t *testing.T) {
 	})
 	model, _, _ := runtime.ResolveModel("mock/tiny")
 
-	settings, _ := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	compaction := compaction.DefaultCompactionSettings()
-	compaction.KeepRecentTokens = 10 // tiny keep window for the test
-	settings.Settings.Compaction = &compaction
+	compactionCfg := compaction.DefaultCompactionSettings()
+	compactionCfg.KeepRecentTokens = 10 // tiny keep window for the test
 
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
+		Compaction:     &compactionCfg,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -334,12 +326,8 @@ func TestAgentSessionSteeringWhileBusy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := NewAgentSession(AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime,
+		Cwd: dir, Model: model, SessionManager: manager, ModelRuntime: runtime,
 	})
 	if err != nil {
 		t.Fatalf("new session: %v", err)

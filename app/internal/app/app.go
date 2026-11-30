@@ -16,6 +16,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/automation"
 	"github.com/Cheivin/doge-agent/harness"
@@ -32,7 +33,7 @@ type (
 	// Env 启动环境：工作目录与设置，装配前由 Prepare 准备
 	Env struct {
 		Cwd      string
-		Settings *harness.SettingsManager
+		Settings *settings.SettingsManager
 	}
 
 	// Options 装配选项，语义对齐原 CLI 参数
@@ -56,7 +57,7 @@ type (
 
 	// App 装配产物：会话与各运行时组件
 	App struct {
-		Settings *harness.SettingsManager
+		Settings *settings.SettingsManager
 		Runtime  *models.ModelRuntime
 		Session  *harness.AgentSession
 		MeshNode mesh.Mesh    // nil = 未启用
@@ -79,7 +80,7 @@ func Prepare(cwd string) (*Env, error) {
 	if err := dogepaths.EnsureAgentDir(); err != nil {
 		return nil, err
 	}
-	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
+	settings, err := settings.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		return nil, err
 	}
@@ -210,22 +211,32 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	// list 返回空、create 可用，功能可发现性优先）。执行器绑定会话后经 deps
 	// 指针回填（工具闭包执行期才读）；调度器只在常驻进程形态挂载（print 即
 	// 退不挂），settings.automation.enabled=false 可整体停用
-	autoCfg := automation.ConfigFromSettings(e.Settings.AutomationConfig())
+	autoSettings := e.Settings.AutomationConfig()
+	autoCfg := automation.ConfigFromValues(autoSettings.MaxConcurrentRuns, autoSettings.RunTimeoutMinutes,
+		autoSettings.HistoryRetentionDays, autoSettings.MaxAutomations)
 	autoStore := automation.NewStore(dogepaths.AutomationsFile(), autoCfg)
 	autoDeps := &automation.ToolDeps{Store: autoStore}
-	autoSettings := e.Settings.Settings.Automation
 
+	compactionCfg := e.Settings.Compaction()
+	uploadCfg := e.Settings.UploadsConfig()
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
-		Cwd:             e.Cwd,
-		Paths:           dogepaths.Layout(),
-		Identity:        dogepaths.Identity(),
+		Cwd:        e.Cwd,
+		Paths:      dogepaths.Layout(),
+		Identity:   dogepaths.Identity(),
+		Compaction: &compactionCfg,
+		AttachmentLimits: harness.AttachmentLimits{
+			MaxImageInlineBytes: uploadCfg.MaxImageInlineBytes,
+			MaxTextInlineBytes:  uploadCfg.MaxTextInlineBytes,
+		},
+		DisabledSkills: func() map[string]bool {
+			return settings.DisabledSkillSet(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(e.Cwd))
+		},
 		Model:           model,
 		ThinkingLevel:   thinking,
 		CustomPrompt:    opts.SystemPrompt,
 		APIKey:          opts.APIKey,
 		SessionManager:  manager,
 		Session:         session,
-		Settings:        e.Settings,
 		ModelRuntime:    runtime,
 		Skills:          loaded,
 		SkillsDirs:      skillDirs,

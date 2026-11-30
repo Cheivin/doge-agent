@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/skills"
 )
 
@@ -72,7 +72,7 @@ func TestSkillSetEnabled(t *testing.T) {
 	if resp["ok"] != true || resp["reloaded"] != true || !reloaded {
 		t.Fatalf("resp = %v reloaded = %v", resp, reloaded)
 	}
-	if set := harness.DisabledSkillSet(dogepaths.Layout(), cwd); !set["user-skill"] {
+	if set := settings.DisabledSkillSet(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd)); !set["user-skill"] {
 		t.Fatal("disabledSkills not written")
 	}
 	list, _ := SkillsList(cwd)

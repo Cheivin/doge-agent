@@ -43,15 +43,10 @@ func TestReloadSkillsConcurrentAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
-		Settings:       settings,
 		ModelRuntime:   runtime,
 		SkillsDirs:     []string{skillsDir},
 	})

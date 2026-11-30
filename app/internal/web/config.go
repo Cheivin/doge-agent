@@ -9,6 +9,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/skills"
 )
@@ -26,7 +27,7 @@ const (
 // wiping the config or moving machines naturally re-triggers the wizard.
 func (s *Server) handleConfigOverview(w http.ResponseWriter, r *http.Request) {
 	cwd := s.defaultBackend.Status().Cwd
-	settings, err := harness.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
+	settings, err := settings.LoadSettings(dogepaths.SettingsFile(), dogepaths.ProjectSettingsFile(cwd))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -60,7 +61,7 @@ func (s *Server) handleConfigOverview(w http.ResponseWriter, r *http.Request) {
 // SetupOverview 组装就绪判定：有可用模型（密钥或本地端点任一）且已设默认模型。
 // 环境变量里的密钥同样计入可用（ResolveAPIKey 全链），不打扰环境变量用户。
 // Web 与桌面共用（桌面 Overview 同步该节）。
-func SetupOverview(b Backend, s harness.Settings) map[string]any {
+func SetupOverview(b Backend, s settings.Settings) map[string]any {
 	hasUsable := b.HasUsableModel()
 	hasDefault := s.DefaultProvider != "" && s.DefaultModel != ""
 	return map[string]any{
@@ -124,7 +125,7 @@ func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 // settings are left alone. Every settings field applies at startup, so the
 // response flags a restart.
 func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
-	var cfg harness.Settings
+	var cfg settings.Settings
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return

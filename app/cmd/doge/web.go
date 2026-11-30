@@ -16,12 +16,12 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/app"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/harness"
 )
 
 // runWebMode 启动 Web 控制台，决定 TUI 是否同时运行
-func runWebMode(a *app.App, opts cliOptions, cfg *harness.WebSettings) {
+func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
 	web.Version = versionString()
 
 	// 解析 Web 设置：CLI 参数 > 配置文件 > 默认值

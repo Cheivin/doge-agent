@@ -55,16 +55,11 @@ func TestForkWhileStreaming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {

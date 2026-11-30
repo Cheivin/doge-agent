@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
+	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/session"
@@ -29,16 +30,11 @@ func newReloadTestSession(t *testing.T, dir string) *harness.AgentSession {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := harness.LoadSettings(filepath.Join(dir, "settings.json"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := harness.NewAgentSession(harness.AgentSessionOptions{
 		Paths:          dogepaths.Layout(),
 		Cwd:            dir,
 		Model:          model,
 		SessionManager: manager,
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {
@@ -194,7 +190,7 @@ func TestConfigModelsRenameFollowsDefaultInProjectSettings(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(projSettings), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := harness.SaveSettings(projSettings, harness.Settings{
+	if err := settings.SaveSettings(projSettings, settings.Settings{
 		DefaultProvider: "gw", DefaultModel: "old",
 	}); err != nil {
 		t.Fatal(err)
@@ -215,7 +211,7 @@ func TestConfigModelsRenameFollowsDefaultInProjectSettings(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("rename upsert status=%d body=%v", code, m)
 	}
-	proj, err := harness.LoadSettings(filepath.Join(dir, "settings.json"), projSettings)
+	proj, err := settings.LoadSettings(filepath.Join(dir, "settings.json"), projSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +229,7 @@ func TestConfigModelsDeleteFollowsDefaultInProjectSettings(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(projSettings), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := harness.SaveSettings(projSettings, harness.Settings{
+	if err := settings.SaveSettings(projSettings, settings.Settings{
 		DefaultProvider: "gw", DefaultModel: "old",
 	}); err != nil {
 		t.Fatal(err)
@@ -252,7 +248,7 @@ func TestConfigModelsDeleteFollowsDefaultInProjectSettings(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("delete status=%d", code)
 	}
-	proj, err := harness.LoadSettings(filepath.Join(dir, "settings.json"), projSettings)
+	proj, err := settings.LoadSettings(filepath.Join(dir, "settings.json"), projSettings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +302,7 @@ func TestSettingsPutClearsStaleProjectDefault(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(projSettings), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := harness.SaveSettings(projSettings, harness.Settings{
+	if err := settings.SaveSettings(projSettings, settings.Settings{
 		DefaultProvider: "gw", DefaultModel: "old",
 	}); err != nil {
 		t.Fatal(err)
@@ -322,7 +318,7 @@ func TestSettingsPutClearsStaleProjectDefault(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("settings put status=%d body=%v", code, m)
 	}
-	proj, err := harness.ReadSettingsFile(projSettings)
+	proj, err := settings.ReadSettingsFile(projSettings)
 	if err != nil {
 		t.Fatal(err)
 	}

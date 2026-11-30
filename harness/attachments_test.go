@@ -31,16 +31,11 @@ func newAttachmentSession(t *testing.T, imageInput bool) *AgentSession {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, err := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
 		Paths:          Paths{AgentDir: dir, ProjectDir: ".doge"},
 		Model:          model,
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
-		Settings:       settings,
 		ModelRuntime:   runtime,
 	})
 	if err != nil {
