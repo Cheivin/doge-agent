@@ -639,7 +639,7 @@ func (b *Bridge) broadcastProgress(peer, taskID string, pp mesh.ProgressPayload)
 	if b.sess == nil {
 		return
 	}
-	b.sess.EmitMeshProgress(agent.MeshProgress{TaskID: taskID, Peer: peer, Status: pp.Status, Message: pp.Message})
+	b.sess.Notify("mesh_progress", mesh.Progress{TaskID: taskID, Peer: peer, Status: pp.Status, Message: pp.Message})
 }
 
 // ListInflight returns the async task registry (pruned of stale entries),

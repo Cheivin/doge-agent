@@ -113,8 +113,8 @@ type AgentEvent struct {
 	// question
 	Question *Question
 
-	// mesh_progress
-	MeshProgress *MeshProgress
+	// notice carries an out-of-band notification (host-defined Kind/Payload).
+	Notice *Notice
 }
 
 // Agent event types.
@@ -139,10 +139,10 @@ const (
 	// loop, which would deadlock a blocking questioner.
 	EventQuestion = "question"
 
-	// EventMeshProgress carries a remote task's status update to UI consumers
-	// (TUI/Web). Like EventQuestion it is out-of-band: it never enters the
-	// agent conversation, only the pub-sub stream.
-	EventMeshProgress = "mesh_progress"
+	// EventNotice carries an out-of-band notification to UI consumers (TUI/Web).
+	// Like EventQuestion it never enters the conversation transcript; Kind
+	// classifies the payload (the host decides the kinds, e.g. "mesh_progress").
+	EventNotice = "notice"
 )
 
 // Question is a decision request surfaced to a human consumer (TUI/Web)
@@ -162,13 +162,12 @@ type Question struct {
 	Task string `json:"task,omitempty"`
 }
 
-// MeshProgress is a remote task's status update broadcast to UI consumers
-// through the session pub-sub. It never enters the conversation transcript.
-type MeshProgress struct {
-	TaskID  string `json:"taskId"`
-	Peer    string `json:"peer,omitempty"`
-	Status  string `json:"status,omitempty"`
-	Message string `json:"message,omitempty"`
+// Notice is an out-of-band notification broadcast to UI consumers without
+// entering the conversation transcript. Kind classifies it and Payload is
+// host-defined (the kernel never interprets either).
+type Notice struct {
+	Kind    string `json:"kind"`
+	Payload any    `json:"payload,omitempty"`
 }
 
 // BeforeToolCallContext is passed to the beforeToolCall hook.

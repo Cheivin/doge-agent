@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/Cheivin/doge-agent/ai"
+	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"net/http"
 	"sort"
 	"strconv"
@@ -461,13 +462,24 @@ type AgentEvent struct {
 
 	// question (mesh remote-task decision request)
 	Question *agent.Question `json:"question,omitempty"`
-	// mesh_progress
-	MeshProgress *agent.MeshProgress `json:"meshProgress,omitempty"`
+	// notice: host-defined out-of-band payload (generic)
+	Notice *agent.Notice `json:"notice,omitempty"`
+	// mesh_progress（wire 兼容：kind="mesh_progress" 时提升为顶层字段）
+	MeshProgress *mesh.Progress `json:"meshProgress,omitempty"`
 }
 
 // AgentEventFrom maps an agent.AgentEvent to its wire representation.
 func AgentEventFrom(ev agent.AgentEvent) AgentEvent {
-	out := AgentEvent{Type: ev.Type, Question: ev.Question, MeshProgress: ev.MeshProgress}
+	out := AgentEvent{Type: ev.Type, Question: ev.Question}
+	if ev.Notice != nil {
+		if p, ok := ev.Notice.Payload.(mesh.Progress); ok && ev.Notice.Kind == "mesh_progress" {
+			// 保持既有前端契约：type=mesh_progress + meshProgress 字段
+			out.Type = ev.Notice.Kind
+			out.MeshProgress = &p
+		} else {
+			out.Notice = ev.Notice
+		}
+	}
 	switch {
 	case ev.Message != nil:
 		out.Message = ev.Message

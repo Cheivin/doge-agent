@@ -620,10 +620,10 @@ func (s *AgentSession) emitQuestion(q agent.Question) {
 	s.fanOut(agent.AgentEvent{Type: agent.EventQuestion, Question: &q})
 }
 
-// EmitMeshProgress broadcasts a remote task's status update to the session's
-// UI consumers (TUI/Web) without entering the conversation transcript.
-func (s *AgentSession) EmitMeshProgress(p agent.MeshProgress) {
-	s.fanOut(agent.AgentEvent{Type: agent.EventMeshProgress, MeshProgress: &p})
+// Notify broadcasts an out-of-band notification (host-defined kind/payload) to
+// the session's UI consumers without entering the conversation transcript.
+func (s *AgentSession) Notify(kind string, payload any) {
+	s.fanOut(agent.AgentEvent{Type: agent.EventNotice, Notice: &agent.Notice{Kind: kind, Payload: payload}})
 }
 
 // newQuestionID 返回短随机 id（问题路由用）
@@ -1114,72 +1114,107 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 	return fork, nil
 }
 
-// RemoteToolLevel is the permission tier for a remote (mesh) task fork:
-// which built-in tools the unattended worker may call.
-type RemoteToolLevel string
+// ToolLevel is the built-in tool tier for an unattended fork (remote task,
+// scheduled automation): which tools the worker may call.
+type ToolLevel string
 
 const (
-	// RemoteReadOnly mounts only read/grep/find/ls (no writes, no bash).
-	RemoteReadOnly RemoteToolLevel = "readonly"
-	// RemoteWrite adds write/edit/code (still no bash).
-	RemoteWrite RemoteToolLevel = "write"
-	// RemoteFull mounts every built-in tool (including bash); the local
-	// permission.json remains the final boundary (unattended ask defaults to
-	// deny).
-	RemoteFull RemoteToolLevel = "full"
+	// ToolLevelReadOnly mounts only read/grep/find/ls (no writes, no bash).
+	ToolLevelReadOnly ToolLevel = "readonly"
+	// ToolLevelWrite adds write/edit (still no bash, no code): code runs
+	// node/python3 with the user's full privileges and would bypass the tier.
+	ToolLevelWrite ToolLevel = "write"
+	// ToolLevelFull mounts every built-in tool (including bash); the local
+	// permissions remain the final boundary (unattended ask defaults to deny).
+	ToolLevelFull ToolLevel = "full"
 )
 
-// ForkRemote creates an INDEPENDENT AgentSession for a remote task: a fresh
-// session bound to cwd (marked session.SessionKindRemote so the UIs can filter it out
-// of the user's own session list), using the tool set of the given permission
-// level plus any extra tools (e.g. the slave's contact_supervisor). The
-// receiver is untouched and may be mid-run. The fork shares this session's
-// configuration (settings, skills, prompts, API key, model runtime) but never
-// its transcript, so concurrent remote tasks are fully isolated (P3).
-func (s *AgentSession) ForkRemote(cwd string, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
-	sess, err := s.SessionManager.CreateSession(cwd)
-	if err != nil {
-		return nil, err
-	}
-	sess.Header.Kind = session.SessionKindRemote
-	return s.ForkRemoteTo(sess, level, model, extra)
+// RemoteToolLevel is the legacy name of ToolLevel (kept as an alias for
+// callers that still speak in terms of remote tasks).
+type RemoteToolLevel = ToolLevel
+
+// Legacy aliases.
+const (
+	RemoteReadOnly = ToolLevelReadOnly
+	RemoteWrite    = ToolLevelWrite
+	RemoteFull     = ToolLevelFull
+)
+
+// ForkOptions describes an independent session fork: a second window, a remote
+// task, or an unattended automation run. Zero values inherit the receiver's
+// configuration.
+type ForkOptions struct {
+	// Cwd 新建会话的工作目录（Session 为空时使用；空 = 当前会话目录）。
+	Cwd string
+	// Session 复用既有会话；nil = 新建。
+	Session *session.Session
+	// Kind 会话分类（"" = 普通会话；如 remote / automation），写入 Header.Kind。
+	Kind string
+	// Model 空 = 继承当前模型。
+	Model *ai.Model
+	// ToolLevel 非空时按档位构建内置工具集（无人值守任务用）。
+	ToolLevel ToolLevel
+	// Extra 追加工具（如 slave 的 contact_supervisor）。
+	Extra []*agent.AgentTool
+	// Unattended 无人值守：收紧权限策略，外部目录默认拒绝。
+	Unattended bool
+	// AllowExternalDirs 无人值守时仍允许访问的外部目录（如上传暂存区）。
+	AllowExternalDirs []string
 }
 
-// ForkRemoteTo builds an INDEPENDENT AgentSession bound to an EXISTING
-// session — a prior remote task's session, resumed for task continuity (the
-// transcript is restored and the new task is appended to it). Tool set,
-// model and isolation semantics are identical to ForkRemote. The receiver is
-// untouched. The caller must ensure the target session is a remote-task
-// session (Header.Kind == session.SessionKindRemote) before continuing it.
-func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
+// Fork creates an INDEPENDENT AgentSession: a fresh session (or an existing
+// one resumed for continuity) bound to its own cwd and tool set. The receiver
+// is untouched and may be mid-run; the fork shares static configuration
+// (settings, skills, prompts, API key, model runtime) but never the
+// transcript. Unattended forks reject ask handlers and tighten the permission
+// policy to deny outside directories by default.
+func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
+	sess := opts.Session
+	if sess == nil {
+		cwd := opts.Cwd
+		if cwd == "" {
+			cwd = s.Cwd
+		}
+		var err error
+		sess, err = s.SessionManager.CreateSession(cwd)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if opts.Kind != "" {
+		sess.Header.Kind = opts.Kind
+	}
 	state := s.Agent.State()
+	model := opts.Model
 	if model == nil {
 		model = state.Model
 	}
 	cwd := sess.Header.Cwd
 
-	// Tool operations are bound to the session's cwd and carry the session
-	// identity (never the receiver's), so concurrent remote tasks in different
-	// directories never interfere.
-	ops := tools.WithCwd(tools.LocalOperations(), tools.NewCwdCell(cwd))
-	ops.EnvPrefix = s.identity.EnvPrefix
-	ops.SessionID = sess.Header.ID
-	ops.SessionFile = sess.FilePath
+	var ops *tools.Operations
+	if opts.ToolLevel != "" {
+		// Tool operations are bound to the session's cwd and carry the session
+		// identity (never the receiver's), so concurrent forks in different
+		// directories never interfere.
+		ops = tools.WithCwd(tools.LocalOperations(), tools.NewCwdCell(cwd))
+		ops.EnvPrefix = s.identity.EnvPrefix
+		ops.SessionID = sess.Header.ID
+		ops.SessionFile = sess.FilePath
+	}
 
 	// The code tool's script-side calls route through the fork's own
 	// permission policy and tools; resolved after construction below.
 	var fork *AgentSession
-	ops.CodeCaller = func(name string, args map[string]any) (string, bool, error) {
-		if fork == nil {
-			return "agent not initialized", true, nil
+	if ops != nil {
+		ops.CodeCaller = func(name string, args map[string]any) (string, bool, error) {
+			if fork == nil {
+				return "agent not initialized", true, nil
+			}
+			return fork.codeToolCaller(name, args)
 		}
-		return fork.codeToolCaller(name, args)
 	}
 
-	built := remoteToolSet(ops, level)
-	built = append(built, extra...)
-
-	fork, err := NewAgentSession(AgentSessionOptions{
+	agentOpts := AgentSessionOptions{
 		Cwd:             cwd,
 		Model:           model,
 		ThinkingLevel:   state.ThinkingLevel,
@@ -1194,59 +1229,90 @@ func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel
 		Skills:          s.loadedSkills(),
 		SkillsDirs:      s.skillsDirs,
 		PromptTemplates: s.promptTemplates,
-		Tools:           built,
-	})
+	}
+	if opts.ToolLevel != "" {
+		built := toolSetForLevel(ops, opts.ToolLevel)
+		agentOpts.Tools = append(built, opts.Extra...)
+	} else {
+		agentOpts.ExtraTools = opts.Extra
+	}
+
+	var err error
+	fork, err = NewAgentSession(agentOpts)
 	if err != nil {
 		return nil, err
 	}
-	// 无人值守会话收紧：外部目录默认拒绝（仅上传暂存区例外——远端任务
-	// 下发的文件落在这里），堵住 readonly 借 read 读 auth.json/mesh-key、
-	// write 借路径改写 permissions.json/automations.json 提权
-	if base, err := permissions.LoadPolicy(permissions.DefaultPaths(s.paths.AgentDir, s.paths.projectDir(cwd))...); err == nil {
-		fork.permissions.SetPolicy(permissions.UnattendedPolicy(base, s.paths.uploadsDir()))
+	if opts.Unattended {
+		// 无人值守会话收紧：外部目录默认拒绝（仅显式允许的目录例外），
+		// 堵住只读档借 read 读凭据、写档借路径改写授权配置提权
+		if base, perr := permissions.LoadPolicy(permissions.DefaultPaths(s.paths.AgentDir, s.paths.projectDir(cwd))...); perr == nil {
+			fork.permissions.SetPolicy(permissions.UnattendedPolicy(base, opts.AllowExternalDirs...))
+		}
 	}
 	return fork, nil
 }
 
-// ForkAutomation creates an INDEPENDENT AgentSession for a scheduled
-// automation run: a fresh session bound to cwd, marked session.SessionKindAutomation
-// (the UIs group these under 定时任务会话). The tool set follows the same
-// level tiers as remote tasks; the automation tool itself is NEVER included
-// (it is not part of the built-ins nor passed here), which is the physical
-// recursion guard — an unattended run cannot create more automations. Ask
-// handlers are refused (see SetPermissionAskHandler), so asks fall through to
-// the unattended autoDecide policy. The receiver is untouched and may be
-// mid-run.
+// ForkRemote creates an independent unattended session for a remote task.
+func (s *AgentSession) ForkRemote(cwd string, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
+	return s.Fork(ForkOptions{
+		Cwd:               cwd,
+		Kind:              session.SessionKindRemote,
+		Model:             model,
+		ToolLevel:         level,
+		Extra:             extra,
+		Unattended:        true,
+		AllowExternalDirs: []string{s.paths.uploadsDir()},
+	})
+}
+
+// ForkRemoteTo resumes an EXISTING session for a remote task (continuity):
+// the transcript is restored and the new task is appended to it.
+func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
+	return s.Fork(ForkOptions{
+		Session:           sess,
+		Model:             model,
+		ToolLevel:         level,
+		Extra:             extra,
+		Unattended:        true,
+		AllowExternalDirs: []string{s.paths.uploadsDir()},
+	})
+}
+
+// ForkAutomation creates an independent session for a scheduled automation
+// run. The automation tool itself is never part of the built-ins, which is
+// the physical recursion guard: an unattended run cannot create automations.
 func (s *AgentSession) ForkAutomation(cwd string, model *ai.Model, level RemoteToolLevel) (*AgentSession, error) {
-	sess, err := s.SessionManager.CreateSession(cwd)
-	if err != nil {
-		return nil, err
-	}
-	sess.Header.Kind = session.SessionKindAutomation
-	return s.ForkRemoteTo(sess, level, model, nil)
+	return s.Fork(ForkOptions{
+		Cwd:               cwd,
+		Kind:              session.SessionKindAutomation,
+		Model:             model,
+		ToolLevel:         level,
+		Unattended:        true,
+		AllowExternalDirs: []string{s.paths.uploadsDir()},
+	})
 }
 
-// ResolveSession loads a persisted session by id, file path, or basename
-// (used by the mesh slave to continue a previous remote-task session).
-func (s *AgentSession) ResolveSession(idOrPath string) (*session.Session, error) {
-	return s.resolveSession(idOrPath)
-}
-
-// remoteToolSet builds the built-in tool set for a remote task permission
-// level, bound to ops. code 不向无人值守任务挂载：它以用户全权限跑
-// node/python3，绕过权限层，write 级借它等同 full
-func remoteToolSet(ops *tools.Operations, level RemoteToolLevel) []*agent.AgentTool {
+// toolSetForLevel builds the built-in tool set for a tool tier, bound to ops.
+// code 不向无人值守任务挂载：它以用户全权限跑 node/python3，绕过权限层，
+// write 级借它等同 full。
+func toolSetForLevel(ops *tools.Operations, level ToolLevel) []*agent.AgentTool {
 	switch level {
-	case RemoteWrite:
+	case ToolLevelWrite:
 		return []*agent.AgentTool{
 			tools.ReadTool(ops), tools.GrepTool(ops), tools.FindTool(ops), tools.LSTool(ops),
 			tools.WriteTool(ops), tools.EditTool(ops),
 		}
-	case RemoteFull:
+	case ToolLevelFull:
 		return tools.AllTools(ops)
 	default:
 		return tools.ReadOnlyTools(ops)
 	}
+}
+
+// ResolveSession loads a persisted session by id, file path, or basename
+// (the mesh slave uses it to continue a previous remote-task session).
+func (s *AgentSession) ResolveSession(idOrPath string) (*session.Session, error) {
+	return s.resolveSession(idOrPath)
 }
 
 // SummarizeContext produces a context summary of the current session without
