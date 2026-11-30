@@ -42,6 +42,18 @@ func TestBuildSystemPrompt(t *testing.T) {
 	}
 }
 
+// TestProductName 产品名进默认模板；缺省为中性文案。
+func TestProductName(t *testing.T) {
+	with := BuildSystemPrompt(SystemPromptOptions{Product: "doge", Cwd: "/tmp"})
+	if !strings.Contains(with, "operating inside doge") {
+		t.Fatalf("product name missing: %q", with[:200])
+	}
+	neutral := BuildSystemPrompt(SystemPromptOptions{Cwd: "/tmp"})
+	if strings.Contains(neutral, "doge") {
+		t.Fatalf("neutral prompt should not name a product: %q", neutral[:200])
+	}
+}
+
 func TestCustomSystemPrompt(t *testing.T) {
 	prompt := BuildSystemPrompt(SystemPromptOptions{
 		CustomPrompt: "You are my private assistant.",

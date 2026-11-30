@@ -231,7 +231,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	agentOpts := agent.AgentOptions{
 		BeforeToolCall:  s.checkToolPermission,
 		PrepareNextTurn: s.prepareNextTurn,
-		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded, opts.Paths),
+		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded, opts.Paths, opts.Identity),
 		Model:           opts.Model,
 		ThinkingLevel:   opts.ThinkingLevel,
 		Tools:           toolSet,
@@ -332,10 +332,11 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 // buildSystemPromptWithTools assembles the prompt without needing the agent.
 // 全局（~/.doge/agent/AGENTS.md）与项目（cwd 的 AGENTS.md/CLAUDE.md）上下文
 // 都在组装时现读，重载提示词即重读文件。
-func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill, paths Paths) string {
+func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill, paths Paths, identity Identity) string {
 	return prompts.BuildSystemPrompt(prompts.SystemPromptOptions{
 		CustomPrompt:   customPrompt,
 		Tools:          toolSet,
+		Product:        identity.Name,
 		GlobalContext:  prompts.LoadGlobalContext(paths.globalContextFile()),
 		ProjectContext: prompts.LoadProjectContext(cwd),
 		Skills:         skills,
@@ -347,7 +348,7 @@ func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool,
 // after tool changes).
 func (s *AgentSession) buildSystemPrompt(customPrompt string) string {
 	state := s.Agent.State()
-	return buildSystemPromptWithTools(customPrompt, state.Tools, s.Cwd, s.loadedSkills(), s.paths)
+	return buildSystemPromptWithTools(customPrompt, state.Tools, s.Cwd, s.loadedSkills(), s.paths, s.identity)
 }
 
 // loadedSkills 返回当前技能集快照（reloadSkills 可从 HTTP goroutine 写入，
@@ -1026,7 +1027,7 @@ func (s *AgentSession) activateSession(sess *session.Session) error {
 	}
 	s.Agent.Reset()
 	s.Agent.SetMessages(msgs)
-	s.Agent.SetSystemPrompt(buildSystemPromptWithTools(s.customPrompt, s.Agent.State().Tools, s.Cwd, s.loadedSkills(), s.paths))
+	s.Agent.SetSystemPrompt(buildSystemPromptWithTools(s.customPrompt, s.Agent.State().Tools, s.Cwd, s.loadedSkills(), s.paths, s.identity))
 
 	s.mu.Lock()
 	s.Session = sess

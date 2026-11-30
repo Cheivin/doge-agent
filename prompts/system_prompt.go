@@ -20,11 +20,14 @@ type SystemPromptOptions struct {
 	Append string
 	// Tools are the active tools; their snippets are listed.
 	Tools []*agent.AgentTool
-	// GlobalContext is the ~/.doge/agent/AGENTS.md content, if any — the
-	// user-level instructions layer (persona, environment, preferences).
+	// GlobalContext is the host's global instructions file content, if any —
+	// the user-level instructions layer (persona, environment, preferences).
 	GlobalContext string
 	// ProjectContext is the AGENTS.md/CLAUDE.md content from the cwd, if any.
 	ProjectContext string
+	// Product is the host product name shown in the default template (e.g.
+	// "doge"); empty renders a neutral "a command-line agent harness".
+	Product string
 	// Skills are injected as an XML block.
 	Skills []skills.Skill
 	// Cwd is the current working directory.
@@ -47,7 +50,7 @@ func BuildSystemPrompt(opts SystemPromptOptions) string {
 		out.WriteString(strings.TrimSpace(opts.CustomPrompt))
 		out.WriteString("\n\n")
 	} else {
-		out.WriteString(defaultSystemPrompt(opts.Tools))
+		out.WriteString(defaultSystemPrompt(opts.Product, opts.Tools))
 		out.WriteString("\n\n")
 	}
 
@@ -97,11 +100,16 @@ func platform() string {
 	return sb.String()
 }
 
-// defaultSystemPrompt builds the default prompt with the tool list.
-func defaultSystemPrompt(tools []*agent.AgentTool) string {
+// defaultSystemPrompt builds the default prompt with the tool list. product is
+// the host identity (empty renders a neutral phrasing).
+func defaultSystemPrompt(product string, tools []*agent.AgentTool) string {
 	var out strings.Builder
-	out.WriteString(`You are an AI assistant operating inside doge, a command-line agent harness.
-You complete user requests by using the available tools and reporting back. Your
+	if product != "" {
+		out.WriteString("You are an AI assistant operating inside " + product + ", a command-line agent harness.\n")
+	} else {
+		out.WriteString("You are an AI assistant operating inside a command-line agent harness.\n")
+	}
+	out.WriteString(`You complete user requests by using the available tools and reporting back. Your
 replies are rendered as GitHub-flavored Markdown.
 
 ## Operating rules
@@ -152,33 +160,15 @@ replies are rendered as GitHub-flavored Markdown.
 		out.WriteString("\n")
 	}
 
-	if hasTool(tools, "remote_agent") {
-		out.WriteString(`## Mesh collaboration (other doge nodes)
-- To run a task on another doge node — inspecting its system, listing or reading
-  its files, running commands there — use the ` + "`remote_agent`" + ` tool. There is
-  NO shell or CLI command for dispatching remote tasks; do not try ` + "`which doge`" + `,
-  ` + "`doge mesh ...`" + `, or reading this repo's source to find one.
-- Use ` + "`remote_agent`" + ` with ` + "`async: true`" + ` for remote work, then END your turn and
-  WAIT: the completion result arrives as a follow-up notification which starts
-  the next turn. Do NOT poll — never run ` + "`bash sleep`" + ` + ` + "`remote_agent_status`" + `
-  loops to wait for a task; the notification is the event you wait for. Use
-  ` + "`remote_agent_status`" + ` only to inspect a task's progress on request, not in a loop.
-- Use ` + "`mesh_peers`" + ` to discover nodes (peer ids / roles / accepting / load). Remote
-  tasks default to reusing the same remote session for continuity; pass
-  session="new" for independent tasks.
-`)
+	// 工具自带提示词片段：组件/宿主把专属协作说明挂在工具上，由这里统一渲染。
+	for _, t := range tools {
+		if t.PromptSnippet == "" {
+			continue
+		}
+		out.WriteString(t.PromptSnippet)
+		out.WriteString("\n")
 	}
 	return out.String()
-}
-
-// hasTool reports whether the tool set contains a tool with the given name.
-func hasTool(tools []*agent.AgentTool, name string) bool {
-	for _, t := range tools {
-		if t.Name == name {
-			return true
-		}
-	}
-	return false
 }
 
 func firstLine(s string) string {

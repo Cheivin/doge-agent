@@ -172,17 +172,16 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 	}
 }
 
-// TestSystemPromptMeshGuidance: when the mesh remote_agent tool is mounted, the
-// system prompt carries explicit guidance to use it (and not to hunt for a CLI),
-// so the model dispatches remote tasks via the tool instead of going to bash.
-func TestSystemPromptMeshGuidance(t *testing.T) {
-	with := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "remote_agent"}}, t.TempDir(), nil, Paths{})
-	for _, want := range []string{"Mesh collaboration", "remote_agent", "shell or CLI command for dispatching remote tasks"} {
+// TestToolPromptSnippet: a tool's PromptSnippet is rendered into the system
+// prompt (the host attaches feature guidance to the tool that needs it).
+func TestToolPromptSnippet(t *testing.T) {
+	with := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "remote_agent", PromptSnippet: "## Mesh collaboration\nuse it"}}, t.TempDir(), nil, Paths{}, Identity{})
+	for _, want := range []string{"Mesh collaboration", "remote_agent"} {
 		if !strings.Contains(with, want) {
-			t.Fatalf("mesh guidance missing %q:\n%s", want, with)
+			t.Fatalf("snippet missing %q:\n%s", want, with)
 		}
 	}
-	without := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "read"}}, t.TempDir(), nil, Paths{})
+	without := buildSystemPromptWithTools("", []*agent.AgentTool{{Name: "read"}}, t.TempDir(), nil, Paths{}, Identity{})
 	if strings.Contains(without, "Mesh collaboration") {
 		t.Fatal("mesh guidance must not appear without remote_agent")
 	}

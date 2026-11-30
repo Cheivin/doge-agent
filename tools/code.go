@@ -25,7 +25,7 @@ type CodeCaller func(name string, args map[string]any) (output string, isError b
 
 // CodeTool returns the PTC-style code execution tool: the model writes a
 // script (JS or Python) that orchestrates tool calls through a generated
-// tools module (named after the host's EnvPrefix, e.g. DOGE → doge_tools). Each script-side call is routed back to the host over
+// tools module (named after the host's EnvPrefix, e.g. APP → app_tools). Each script-side call is routed back to the host over
 // fd3 (JSON-RPC), where it goes through the permission policy and the real
 // tool implementation. The caller is taken from ops.CodeCaller (per-session).
 func CodeTool(ops *Operations) *agent.AgentTool {

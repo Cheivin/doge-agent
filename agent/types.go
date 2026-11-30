@@ -66,6 +66,10 @@ type AgentTool struct {
 	Label       string
 	Description string
 
+	// PromptSnippet 是追加到系统提示词的工具专属说明（协作方式、使用约束等）。
+	// 为空则不出现在提示词中；由宿主组装提示词时读取。
+	PromptSnippet string
+
 	// Parameters is a JSON Schema document (draft 2020-12).
 	Parameters map[string]any
 

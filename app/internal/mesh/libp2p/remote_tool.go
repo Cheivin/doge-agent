@@ -21,11 +21,27 @@ import (
 // injected as a follow-up message). sess is the master's current session:
 // the context snapshot is prepared from it out-of-band, never exposed to the
 // model.
+// remoteAgentGuidance 是 remote_agent 工具的系统提示词片段（协作方式与等待协议）。
+const remoteAgentGuidance = `## Mesh collaboration (other doge nodes)
+- To run a task on another doge node — inspecting its system, listing or reading
+  its files, running commands there — use the ` + "`remote_agent`" + ` tool. There is
+  NO shell or CLI command for dispatching remote tasks; do not try ` + "`which doge`" + `,
+  ` + "`doge mesh ...`" + `, or reading this repo's source to find one.
+- Use ` + "`remote_agent`" + ` with ` + "`async: true`" + ` for remote work, then END your turn and
+  WAIT: the completion result arrives as a follow-up notification which starts
+  the next turn. Do NOT poll — never run ` + "`bash sleep`" + ` + ` + "`remote_agent_status`" + `
+  loops to wait for a task; the notification is the event you wait for. Use
+  ` + "`remote_agent_status`" + ` only to inspect a task's progress on request, not in a loop.
+- Use ` + "`mesh_peers`" + ` to discover nodes (peer ids / roles / accepting / load). Remote
+  tasks default to reusing the same remote session for continuity; pass
+  session="new" for independent tasks.`
+
 func RemoteAgentTool(m mesh.Mesh, b *Bridge, sess *harness.AgentSession) *agent.AgentTool {
 	return &agent.AgentTool{
-		Name:        "remote_agent",
-		Label:       "Run a task on a remote mesh node",
-		Description: "Run a task ON another doge node (the mesh slave) and get its result — inspecting that node's system, listing/reading files, running commands there. This is the ONLY way to act on a remote node; there is no shell or CLI for it. Use mesh_peers first to discover nodes and their peer ids / roles / accepting status. PREFER async=true: dispatch, END your turn, and wait for the completion notification (a follow-up message starts the next turn) — never poll with bash sleep + remote_agent_status. Use async=false only when you must inline-wait for the result (the tool blocks until it returns). By default it REUSES the most recent remote session on the target (continuity); pass session=\"new\" for independent tasks, or session=<id> to continue a specific one. context prepares the master's context for a NEW remote session (summary default / fresh / fork); ignored when continuing. A remote task may ask you questions (contact_supervisor); answer them when prompted.",
+		Name:          "remote_agent",
+		Label:         "Run a task on a remote mesh node",
+		PromptSnippet: remoteAgentGuidance,
+		Description:   "Run a task ON another doge node (the mesh slave) and get its result — inspecting that node's system, listing/reading files, running commands there. This is the ONLY way to act on a remote node; there is no shell or CLI for it. Use mesh_peers first to discover nodes and their peer ids / roles / accepting status. PREFER async=true: dispatch, END your turn, and wait for the completion notification (a follow-up message starts the next turn) — never poll with bash sleep + remote_agent_status. Use async=false only when you must inline-wait for the result (the tool blocks until it returns). By default it REUSES the most recent remote session on the target (continuity); pass session=\"new\" for independent tasks, or session=<id> to continue a specific one. context prepares the master's context for a NEW remote session (summary default / fresh / fork); ignored when continuing. A remote task may ask you questions (contact_supervisor); answer them when prompted.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
