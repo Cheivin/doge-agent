@@ -8,15 +8,15 @@ doge：交互式编码 agent CLI（Go 1.26+，macOS/Linux，单二进制零依�
 ```bash
 make build            # 默认构建 → dist/doge（不含 mesh，不引入 libp2p）
 make build-mesh       # mesh 构建 → dist/doge-mesh
-make test             # 逐模块 + app 的测试
-make vet              # 逐模块 + app 的 go vet
-make test-race        # 合并前完整回归（逐模块 + app，-race）
-make tidy             # 逐模块 + app + desktop + examples 的 go mod tidy
+make test             # 根库 + app 的测试
+make vet              # 根库 + app 的 go vet
+make test-race        # 合并前完整回归（根库 + app，-race）
+make tidy             # 根库 + app + desktop + examples 的 go mod tidy
 make examples         # 运行组合示例（外部消费者冒烟，离线）
 
 # mesh 回归（默认 + mesh 双配置都要过；mesh 只在 app 模块内）
-go vet -tags mesh ./...
-go test -tags mesh -race ./app/internal/mesh/...
+cd app && go vet -tags mesh ./...
+cd app && go test -tags mesh -race ./internal/mesh/...
 
 # 桌面客户端（app/desktop/ 是独立 Go module，macOS 需 CGO）
 make desktop
@@ -25,8 +25,8 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 目录地图
 
-仓库分两层：根目录的组件是**本地二方库**（每个顶层目录一个独立 Go module，供其他项目
-通过 replace 或发布版本消费），`app/` 是 **doge 应用层**（根 module）。
+仓库分两层：根 module 是**库**（`agent` / `ai` / `harness` / `mcp` … 作为包，供其他项目
+import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh）。
 组件只允许向下依赖，且不得 import `app/`；doge 专属的功能放 `app/`，不要加进库。
 
 库（`github.com/Cheivin/doge-agent/…`）：
@@ -64,8 +64,8 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 硬性约定
 
-- **组件依赖**：每个组件目录是独立 module（`go.mod` 里 require v0.0.0 + replace ../x）；
-  新增/调整组件依赖后跑 `make tidy`。组件只允许向下依赖（见设计文档的 DAG）。
+- **组件依赖**：根 module 内组件只允许向下依赖（见设计文档的 DAG）；`app/` 是嵌套
+  module，通过 `replace` 消费根库；desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
 - **两层结构**：库里的包（`agent` / `ai` / `logx` / `harness` / `session` / `skills` / `compaction` / `prompts` / `models` /
   `tools` / `permissions` / `catalog` / `mcp` / `uploads` /
   `automation`）不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。

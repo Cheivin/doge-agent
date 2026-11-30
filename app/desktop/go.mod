@@ -3,25 +3,8 @@ module github.com/Cheivin/doge-agent/app/desktop
 go 1.26.1
 
 require (
-	github.com/Cheivin/doge-agent/agent v0.0.0
-	github.com/Cheivin/doge-agent/ai v0.0.0
-	github.com/Cheivin/doge-agent/automation v0.0.0
-	github.com/Cheivin/doge-agent/catalog v0.0.0 // indirect
-	github.com/Cheivin/doge-agent/compaction v0.0.0 // indirect
-	github.com/Cheivin/doge-agent/harness v0.0.0
-	github.com/Cheivin/doge-agent/logx v0.0.0
-	github.com/Cheivin/doge-agent/mcp v0.0.0
-	github.com/Cheivin/doge-agent/models v0.0.0 // indirect
-	github.com/Cheivin/doge-agent/permissions v0.0.0
-	github.com/Cheivin/doge-agent/prompts v0.0.0 // indirect
-	github.com/Cheivin/doge-agent/session v0.0.0
-	github.com/Cheivin/doge-agent/skills v0.0.0
-	github.com/Cheivin/doge-agent/tools v0.0.0 // indirect
-	github.com/Cheivin/doge-agent/uploads v0.0.0
-)
-
-require (
 	github.com/Cheivin/doge-agent v0.0.0
+	github.com/Cheivin/doge-agent/app v0.0.0
 	github.com/wailsapp/wails/v3 v3.0.0-beta.24
 )
 
@@ -153,32 +136,4 @@ require (
 
 replace github.com/Cheivin/doge-agent => ../..
 
-replace github.com/Cheivin/doge-agent/agent => ../../agent
-
-replace github.com/Cheivin/doge-agent/ai => ../../ai
-
-replace github.com/Cheivin/doge-agent/logx => ../../logx
-
-replace github.com/Cheivin/doge-agent/catalog => ../../catalog
-
-replace github.com/Cheivin/doge-agent/permissions => ../../permissions
-
-replace github.com/Cheivin/doge-agent/tools => ../../tools
-
-replace github.com/Cheivin/doge-agent/mcp => ../../mcp
-
-replace github.com/Cheivin/doge-agent/skills => ../../skills
-
-replace github.com/Cheivin/doge-agent/prompts => ../../prompts
-
-replace github.com/Cheivin/doge-agent/session => ../../session
-
-replace github.com/Cheivin/doge-agent/compaction => ../../compaction
-
-replace github.com/Cheivin/doge-agent/models => ../../models
-
-replace github.com/Cheivin/doge-agent/uploads => ../../uploads
-
-replace github.com/Cheivin/doge-agent/harness => ../../harness
-
-replace github.com/Cheivin/doge-agent/automation => ../../automation
+replace github.com/Cheivin/doge-agent/app => ../
