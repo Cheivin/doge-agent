@@ -3,14 +3,30 @@ module github.com/Cheivin/doge-agent
 go 1.26.1
 
 require (
+	github.com/Cheivin/doge-agent/agent v0.0.0
+	github.com/Cheivin/doge-agent/ai v0.0.0
+	github.com/Cheivin/doge-agent/automation v0.0.0
+	github.com/Cheivin/doge-agent/catalog v0.0.0
+	github.com/Cheivin/doge-agent/compaction v0.0.0
+	github.com/Cheivin/doge-agent/harness v0.0.0
+	github.com/Cheivin/doge-agent/logx v0.0.0
+	github.com/Cheivin/doge-agent/mcp v0.0.0
+	github.com/Cheivin/doge-agent/models v0.0.0
+	github.com/Cheivin/doge-agent/permissions v0.0.0
+	github.com/Cheivin/doge-agent/prompts v0.0.0
+	github.com/Cheivin/doge-agent/session v0.0.0
+	github.com/Cheivin/doge-agent/skills v0.0.0
+	github.com/Cheivin/doge-agent/tools v0.0.0
+	github.com/Cheivin/doge-agent/uploads v0.0.0
+)
+
+require (
 	charm.land/bubbletea/v2 v2.0.8
 	charm.land/glamour/v2 v2.0.1
 	github.com/coder/websocket v1.8.15
 	github.com/libp2p/go-libp2p v0.45.0
 	github.com/libp2p/go-libp2p-kad-dht v0.36.0
-	github.com/modelcontextprotocol/go-sdk v1.7.0
 	github.com/multiformats/go-multiaddr v0.16.1
-	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/text v0.40.0
 	modernc.org/sqlite v1.59.0
 )
@@ -78,6 +94,7 @@ require (
 	github.com/mikioh/tcpinfo v0.0.0-20190314235526-30a79bb1804b // indirect
 	github.com/mikioh/tcpopt v0.0.0-20190314235656-172688c1accc // indirect
 	github.com/minio/sha256-simd v1.0.1 // indirect
+	github.com/modelcontextprotocol/go-sdk v1.8.0 // indirect
 	github.com/mr-tron/base58 v1.2.0 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/multiformats/go-base32 v0.1.0 // indirect
@@ -121,6 +138,7 @@ require (
 	github.com/quic-go/webtransport-go v0.9.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/spaolacci/murmur3 v1.1.0 // indirect
@@ -157,3 +175,33 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/Cheivin/doge-agent/agent => ./agent
+
+replace github.com/Cheivin/doge-agent/ai => ./ai
+
+replace github.com/Cheivin/doge-agent/logx => ./logx
+
+replace github.com/Cheivin/doge-agent/catalog => ./catalog
+
+replace github.com/Cheivin/doge-agent/permissions => ./permissions
+
+replace github.com/Cheivin/doge-agent/tools => ./tools
+
+replace github.com/Cheivin/doge-agent/mcp => ./mcp
+
+replace github.com/Cheivin/doge-agent/skills => ./skills
+
+replace github.com/Cheivin/doge-agent/prompts => ./prompts
+
+replace github.com/Cheivin/doge-agent/session => ./session
+
+replace github.com/Cheivin/doge-agent/compaction => ./compaction
+
+replace github.com/Cheivin/doge-agent/models => ./models
+
+replace github.com/Cheivin/doge-agent/uploads => ./uploads
+
+replace github.com/Cheivin/doge-agent/harness => ./harness
+
+replace github.com/Cheivin/doge-agent/automation => ./automation

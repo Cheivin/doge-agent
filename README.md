@@ -684,7 +684,7 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 
 ## 开发
 
-仓库分两层：根目录的包是 **agent 内核库**（`agent` / `ai` / `harness` / `mcp` …，供其他项目 import），`app/` 是 **doge 应用层**（CLI、TUI、Web 控制台、桌面客户端、mesh）。库不依赖 `app/`。
+仓库分两层：根目录的组件是**本地二方库**（`agent` / `ai` / `harness` / `mcp` … 每个顶层目录一个独立 Go module，供其他项目通过 `replace` 或发布版本消费），`app/` 是 **doge 应用层**（根 module：CLI、TUI、Web 控制台、桌面客户端、mesh）。组件只向下依赖，且不依赖 `app/`。
 
 ```bash
 # 本地构建：`make build` 会把当前 git commit 写入二进制（产物在 dist/），
@@ -692,9 +692,10 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 make build && ./dist/doge --version
 # 或直接构建（不带 git hash）：
 # go build -o doge ./app/cmd/doge
-go vet ./...
-go test ./...
-go test -race ./...
+make vet                     # 逐模块 + app 的 go vet
+make test                    # 逐模块 + app 的测试
+make test-race               # 合并前完整回归（逐模块 + app，-race）
+make tidy                    # 逐模块 + app + desktop 的 go mod tidy
 
 # Mesh 相关（-tags mesh 编译开关，默认构建不引入 libp2p）
 make build-mesh              # 构建带 mesh 的二进制 ./dist/doge-mesh

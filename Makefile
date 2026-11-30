@@ -9,7 +9,10 @@ GIT_HASH  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | grep -q . && echo -dirty || echo "")
 LDFLAGS   := -s -w -X 'main.version=$(VERSION)' -X 'main.gitCommit=$(GIT_HASH)$(GIT_DIRTY)'
 
-.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-mesh clean
+# 组件均为独立 Go module（本地二方库），app 通过 require+replace 消费。
+MODULES := agent ai logx catalog permissions tools mcp skills prompts session compaction models uploads harness automation
+
+.PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet tidy clean
 
 build: ## build for the current platform
 	go build -trimpath -o dist/doge -ldflags "$(LDFLAGS)" ./app/cmd/doge
@@ -41,11 +44,25 @@ desktop-app: ## package dist/doge-desktop as a macOS .app (requires the wails3 C
 		exit 1; }
 	cd app/desktop && wails3 package -b ../../dist/doge-desktop
 
-test: ## run the default (non-mesh) test suite
+test: ## run tests for every module and the app
+	@for m in $(MODULES); do echo "== $$m"; (cd $$m && go test ./...) || exit 1; done
 	go test ./...
+
+test-race: ## full regression with -race (modules + app)
+	@for m in $(MODULES); do (cd $$m && go test -race ./...) || exit 1; done
+	go test -race ./...
+
+vet: ## go vet for every module and the app
+	@for m in $(MODULES); do (cd $$m && go vet ./...) || exit 1; done
+	go vet ./...
 
 test-mesh: ## run the mesh test suite (-tags mesh)
 	go test -tags mesh ./app/internal/mesh/...
+
+tidy: ## go mod tidy for every module and the app
+	@for m in $(MODULES); do (cd $$m && go mod tidy) || exit 1; done
+	go mod tidy
+	cd app/desktop && go mod tidy
 
 clean:
 	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64
