@@ -21,6 +21,7 @@ import (
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
@@ -178,7 +179,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	if opts.Skills != "" {
 		skillDirs = []string{opts.Skills}
 	}
-	skills := harness.LoadSkills(skillDirs...)
+	loaded := skills.LoadSkills(skillDirs...)
 	templates := harness.LoadPromptTemplates(harness.PromptTemplateDirs(e.Cwd)...)
 	if opts.Prompts != "" {
 		templates = harness.LoadPromptTemplates(opts.Prompts)
@@ -195,7 +196,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	var meshCancel context.CancelFunc
 	var meshTools []*agent.AgentTool
 	if opts.Mesh || opts.MeshToken != "" {
-		meshNode, meshCancel, meshTools = startMesh(opts, skills, model, uploadStore)
+		meshNode, meshCancel, meshTools = startMesh(opts, loaded, model, uploadStore)
 	}
 
 	// Automation：定时任务存储 + automation 工具（无任务文件时工具仍注册——
@@ -217,7 +218,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		Session:         session,
 		Settings:        e.Settings,
 		ModelRuntime:    runtime,
-		Skills:          skills,
+		Skills:          loaded,
 		SkillsDirs:      skillDirs,
 		PromptTemplates: templates,
 		// 内置 guide 工具：用法/配置/功能问题按模块查询内置指南（恒可用，

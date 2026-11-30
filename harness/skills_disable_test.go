@@ -2,6 +2,7 @@ package harness
 
 import (
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,7 +65,7 @@ func TestDisabledSkillsFiltered(t *testing.T) {
 	}
 	sess, err := NewAgentSession(AgentSessionOptions{
 		Cwd:            dir,
-		Skills:         LoadSkills(skillsDir),
+		Skills:         skills.LoadSkills(skillsDir),
 		SkillsDirs:     []string{skillsDir},
 		SessionManager: session.NewSessionManager(filepath.Join(dir, "sessions")),
 		Settings:       settings,
@@ -106,7 +107,7 @@ func TestSkillsInfoDisabled(t *testing.T) {
 	}
 	sess := &AgentSession{
 		Cwd:    dir,
-		skills: []Skill{{Name: "demo", Description: "demo skill"}, {Name: "live", Description: "live skill"}},
+		skills: []skills.Skill{{Name: "demo", Description: "demo skill"}, {Name: "live", Description: "live skill"}},
 	}
 	infos := sess.SkillsInfo()
 	if len(infos) != 2 {

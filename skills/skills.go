@@ -1,4 +1,6 @@
-package harness
+// Package skills 加载 SKILL.md 技能（agentskills.io 格式）：目录发现、提示词块、
+// 技能调用块解析与 `skill` 工具。
+package skills
 
 import (
 	"io/fs"
@@ -32,8 +34,8 @@ func LoadSkills(dirs ...string) []Skill {
 	return skills
 }
 
-// filterDisabledSkills 剔除全局 settings（disabledSkills）禁用的技能
-func filterDisabledSkills(skills []Skill, disabled map[string]bool) []Skill {
+// FilterDisabled 剔除全局设置（disabledSkills）禁用的技能
+func FilterDisabled(skills []Skill, disabled map[string]bool) []Skill {
 	if len(disabled) == 0 {
 		return skills
 	}
@@ -233,26 +235,6 @@ type SkillInfo struct {
 	DisableModelInvocation bool   `json:"disableModelInvocation"`
 	ContentLength          int    `json:"contentLength"`
 	Disabled               bool   `json:"disabled"` // 是否被全局停用（settings.disabledSkills）
-}
-
-// SkillsInfo returns the session's loaded skills — the set behind its skill
-// tool and <available_skills> block (mirrors the session-level MCP view).
-func (s *AgentSession) SkillsInfo() []SkillInfo {
-	disabled := DisabledSkillSet(s.Cwd)
-	// reloadSkills 从 HTTP goroutine 持锁写 s.skills，读取必须走快照
-	skills := s.loadedSkills()
-	out := make([]SkillInfo, 0, len(skills))
-	for _, sk := range skills {
-		out = append(out, SkillInfo{
-			Name:                   sk.Name,
-			Description:            sk.Description,
-			Location:               sk.FilePath,
-			DisableModelInvocation: sk.DisableModelInvocation,
-			ContentLength:          len(sk.Content),
-			Disabled:               disabled[sk.Name],
-		})
-	}
-	return out
 }
 
 // SkillFile is one file inside a skill bundle (the UI lists references,

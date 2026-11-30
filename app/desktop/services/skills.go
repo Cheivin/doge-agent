@@ -2,7 +2,7 @@ package services
 
 import (
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 type (
@@ -22,10 +22,10 @@ func (s *SkillsService) List() (map[string]any, error) {
 }
 
 // Detail 单个技能全文与文件树
-func (s *SkillsService) Detail(name string) (harness.SkillDetail, error) {
+func (s *SkillsService) Detail(name string) (skills.SkillDetail, error) {
 	view, e := console.SkillDetail(s.d.Backend.Status().Cwd, name)
 	if e != nil {
-		return harness.SkillDetail{}, consoleErr(e)
+		return skills.SkillDetail{}, consoleErr(e)
 	}
 	return view, nil
 }

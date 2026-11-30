@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/agent"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 // SystemPromptOptions configure the system prompt assembly.
@@ -23,7 +24,7 @@ type SystemPromptOptions struct {
 	// ProjectContext is the AGENTS.md/CLAUDE.md content from the cwd, if any.
 	ProjectContext string
 	// Skills are injected as an XML block.
-	Skills []Skill
+	Skills []skills.Skill
 	// Cwd is the current working directory.
 	Cwd string
 }
@@ -68,7 +69,7 @@ func BuildSystemPrompt(opts SystemPromptOptions) string {
 	}
 
 	if len(opts.Skills) > 0 {
-		out.WriteString(FormatSkillsForPrompt(opts.Skills))
+		out.WriteString(skills.FormatSkillsForPrompt(opts.Skills))
 		out.WriteString("\n")
 	}
 

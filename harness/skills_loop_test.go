@@ -8,9 +8,10 @@ import (
 
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
-func testSkillDir(t *testing.T) (string, []Skill) {
+func testSkillDir(t *testing.T) (string, []skills.Skill) {
 	t.Helper()
 	dir := t.TempDir()
 	root := filepath.Join(dir, ".doge", "skills")
@@ -20,19 +21,19 @@ func testSkillDir(t *testing.T) (string, []Skill) {
 	os.MkdirAll(filepath.Join(root, "secret"), 0o755)
 	os.WriteFile(filepath.Join(root, "secret", "SKILL.md"),
 		[]byte("---\nname: secret\ndescription: User-only skill\ndisable-model-invocation: true\n---\n# Secret\nUser only.\n"), 0o644)
-	return dir, LoadSkills(root)
+	return dir, skills.LoadSkills(root)
 }
 
 func TestResolveSkillBlocks(t *testing.T) {
-	_, skills := testSkillDir(t)
-	byName := map[string]Skill{}
-	for _, s := range skills {
+	_, loaded := testSkillDir(t)
+	byName := map[string]skills.Skill{}
+	for _, s := range loaded {
 		byName[s.Name] = s
 	}
 	demo := byName["demo"]
 
 	text := `I'll use the skill now: <skill name="demo" location="/whatever"/> ok?`
-	got := ResolveSkillBlocks(text, skills)
+	got := skills.ResolveSkillBlocks(text, loaded)
 	if len(got) != 1 {
 		t.Fatalf("resolved = %d blocks, want 1", len(got))
 	}
@@ -45,13 +46,13 @@ func TestResolveSkillBlocks(t *testing.T) {
 
 	// Duplicate blocks resolve once.
 	dup := `<skill name="demo" location="a"/> then <skill name="demo" location="b"/>`
-	if got := ResolveSkillBlocks(dup, skills); len(got) != 1 {
+	if got := skills.ResolveSkillBlocks(dup, loaded); len(got) != 1 {
 		t.Errorf("dup blocks = %d, want 1", len(got))
 	}
 
 	// Unknown and disabled skills are skipped.
 	mixed := `<skill name="nope" location="x"/> <skill name="secret" location="y"/>`
-	if got := ResolveSkillBlocks(mixed, skills); len(got) != 0 {
+	if got := skills.ResolveSkillBlocks(mixed, loaded); len(got) != 0 {
 		t.Errorf("skipped blocks should resolve to none, got %d", len(got))
 	}
 
@@ -59,8 +60,8 @@ func TestResolveSkillBlocks(t *testing.T) {
 }
 
 func TestSkillTool(t *testing.T) {
-	_, skills := testSkillDir(t)
-	tool := SkillTool(skills)
+	_, loaded := testSkillDir(t)
+	tool := skills.Tool(loaded)
 
 	res, err := tool.Execute("id", map[string]any{"name": "demo"}, nil, nil)
 	if err != nil {
@@ -85,8 +86,8 @@ func TestSkillTool(t *testing.T) {
 }
 
 func TestFormatSkillsForPromptInstructions(t *testing.T) {
-	_, skills := testSkillDir(t)
-	formatted := FormatSkillsForPrompt(skills)
+	_, loaded := testSkillDir(t)
+	formatted := skills.FormatSkillsForPrompt(loaded)
 	if !strings.Contains(formatted, `call the "skill" tool`) {
 		t.Errorf("prompt missing invocation instruction: %q", formatted)
 	}
@@ -96,8 +97,8 @@ func TestFormatSkillsForPromptInstructions(t *testing.T) {
 }
 
 func TestExpandSkillCommandEmbedsContent(t *testing.T) {
-	_, skills := testSkillDir(t)
-	expanded := ExpandSkillCommand(skills, "/skill:demo make it pop")
+	_, loaded := testSkillDir(t)
+	expanded := skills.ExpandSkillCommand(loaded, "/skill:demo make it pop")
 	if !strings.Contains(expanded, `<skill name="demo"`) {
 		t.Errorf("marker missing: %q", expanded)
 	}
@@ -113,7 +114,7 @@ func TestExpandSkillCommandEmbedsContent(t *testing.T) {
 // emits a <skill name location/> block; the harness must load the skill and
 // deliver the content as a follow-up user message for the next turn.
 func TestAgentSessionSkillBlockInjection(t *testing.T) {
-	dir, skills := testSkillDir(t)
+	dir, loaded := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")
 	manager := session.NewSessionManager(sessionDir)
 
@@ -159,7 +160,7 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 		SessionManager: manager,
 		Settings:       settings,
 		ModelRuntime:   runtime,
-		Skills:         skills,
+		Skills:         loaded,
 	})
 	if err != nil {
 		t.Fatalf("new session: %v", err)
@@ -186,7 +187,7 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 // TestSkillToolRegistered verifies the skill tool lands in the session toolset
 // when skills are configured, and is absent otherwise.
 func TestSkillToolRegistered(t *testing.T) {
-	dir, skills := testSkillDir(t)
+	dir, loaded := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")
 	manager := session.NewSessionManager(sessionDir)
 
@@ -210,7 +211,7 @@ func TestSkillToolRegistered(t *testing.T) {
 	settings, _ := LoadSettings(filepath.Join(dir, "settings.json"), filepath.Join(dir, "proj", ".doge", "settings.json"))
 
 	sess, err := NewAgentSession(AgentSessionOptions{
-		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime, Skills: skills,
+		Cwd: dir, Model: model, SessionManager: manager, Settings: settings, ModelRuntime: runtime, Skills: loaded,
 	})
 	if err != nil {
 		t.Fatalf("new session: %v", err)

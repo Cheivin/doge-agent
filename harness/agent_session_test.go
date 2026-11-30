@@ -15,6 +15,7 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -150,8 +151,8 @@ func TestAgentSessionSkillExpansion(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".doge", "skills", "demo", "SKILL.md"),
 		[]byte("---\nname: demo\ndescription: A demo skill\n---\n# Demo\nDo things.\n"), 0o644)
 
-	skills := LoadSkills(filepath.Join(dir, ".doge", "skills"))
-	sess := &AgentSession{skills: skills}
+	loaded := skills.LoadSkills(filepath.Join(dir, ".doge", "skills"))
+	sess := &AgentSession{skills: loaded}
 	got := sess.expandCommands("/skill:demo hello world")
 	if !strings.Contains(got, `<skill name="demo"`) || !strings.Contains(got, "hello world") {
 		t.Errorf("expanded = %q", got)

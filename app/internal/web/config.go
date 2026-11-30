@@ -9,6 +9,7 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 const (
@@ -84,14 +85,14 @@ func (s *Server) handleConfigProviders(w http.ResponseWriter, r *http.Request) {
 // 一屏概览，正文不在此列）。
 func (s *Server) skillsOverview() map[string]any {
 	cwd := s.defaultBackend.Status().Cwd
-	skills := harness.LoadSkills(harness.SkillsDirs(cwd)...)
-	names := make([]string, 0, len(skills))
-	for _, sk := range skills {
+	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
+	names := make([]string, 0, len(loaded))
+	for _, sk := range loaded {
 		names = append(names, sk.Name)
 	}
 	return map[string]any{
 		"dirs":  harness.SkillsDirs(cwd),
-		"count": len(skills),
+		"count": len(loaded),
 		"names": names,
 	}
 }

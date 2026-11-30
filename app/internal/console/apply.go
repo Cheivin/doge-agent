@@ -16,6 +16,7 @@ import (
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/mcp"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
@@ -235,24 +236,24 @@ func applySkillsZip(store *uploads.Store, meta *uploads.Meta, confirm bool, d Ap
 	if err != nil {
 		return nil, Invalid(err.Error())
 	}
-	skills := harness.LoadSkills(tmp)
-	if len(skills) == 0 {
+	loaded := skills.LoadSkills(tmp)
+	if len(loaded) == 0 {
 		return nil, Invalid(fmt.Sprintf("no SKILL.md found in zip (%d files)", len(files)))
 	}
 	if !confirm {
 		var b strings.Builder
-		fmt.Fprintf(&b, "将安装 %d 个技能：", len(skills))
-		for _, sk := range skills {
+		fmt.Fprintf(&b, "将安装 %d 个技能：", len(loaded))
+		for _, sk := range loaded {
 			fmt.Fprintf(&b, "\n- %s: %s", sk.Name, sk.Description)
 		}
 		return map[string]any{"ok": true, "dryRun": true, "diff": b.String(), "files": len(files)}, nil
 	}
 	// 安装目标固定为全局 skills 目录（与 --skill 自定义目录解耦）
 	dest := filepath.Join(harness.AgentDir(), "skills")
-	installed := make([]string, 0, len(skills))
+	installed := make([]string, 0, len(loaded))
 	var installErr error
 	LockApply(func() {
-		for _, sk := range skills {
+		for _, sk := range loaded {
 			srcDir := filepath.Dir(sk.FilePath)
 			target := filepath.Join(dest, sk.Name)
 			// 覆盖安装：先清掉同名旧技能，否则发现时旧版先到先得

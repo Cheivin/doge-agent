@@ -9,6 +9,7 @@ import (
 	"github.com/Cheivin/doge-agent/agent"
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 func TestBuildSystemPrompt(t *testing.T) {
@@ -82,12 +83,12 @@ func TestLoadSkills(t *testing.T) {
 	// Invalid skill (no description) is dropped.
 	os.WriteFile(filepath.Join(dir, "bad.md"), []byte("no frontmatter\n"), 0o644)
 
-	skills := LoadSkills(dir)
-	if len(skills) != 2 {
-		t.Fatalf("skills = %d, want 2", len(skills))
+	loaded := skills.LoadSkills(dir)
+	if len(loaded) != 2 {
+		t.Fatalf("skills = %d, want 2", len(loaded))
 	}
-	byName := map[string]Skill{}
-	for _, s := range skills {
+	byName := map[string]skills.Skill{}
+	for _, s := range loaded {
 		byName[s.Name] = s
 	}
 	if s, ok := byName["my-skill"]; !ok || !strings.Contains(s.Content, "Do X") || s.Description != "Does things" {
@@ -101,17 +102,17 @@ func TestLoadSkills(t *testing.T) {
 	}
 
 	// Model-visible formatting.
-	formatted := FormatSkillsForPrompt(skills)
+	formatted := skills.FormatSkillsForPrompt(loaded)
 	if !strings.Contains(formatted, "<available_skills>") || !strings.Contains(formatted, "<skill><name>my-skill</name>") {
 		t.Errorf("format = %q", formatted)
 	}
 
 	// Skill command expansion.
-	expanded := ExpandSkillCommand(skills, "/skill:my-skill do it now")
+	expanded := skills.ExpandSkillCommand(loaded, "/skill:my-skill do it now")
 	if !strings.Contains(expanded, `<skill name="my-skill"`) || !strings.Contains(expanded, "do it now") {
 		t.Errorf("expand = %q", expanded)
 	}
-	if got := ExpandSkillCommand(skills, "/skill:nope x"); got != "/skill:nope x" {
+	if got := skills.ExpandSkillCommand(loaded, "/skill:nope x"); got != "/skill:nope x" {
 		t.Errorf("unknown skill should pass through: %q", got)
 	}
 }

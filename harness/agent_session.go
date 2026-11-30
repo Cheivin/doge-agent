@@ -20,6 +20,7 @@ import (
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/tools"
 )
 
@@ -36,7 +37,7 @@ type AgentSessionOptions struct {
 	Settings       *SettingsManager
 	ModelRuntime   *ModelRuntime
 
-	Skills          []Skill
+	Skills          []skills.Skill
 	PromptTemplates []PromptTemplate
 
 	// SkillsDirs 是技能发现目录（--skill 自定义时非默认目录），ReloadConfig
@@ -68,7 +69,7 @@ type AgentSession struct {
 	ModelRuntime   *ModelRuntime
 	SessionManager *session.SessionManager
 
-	skills          []Skill
+	skills          []skills.Skill
 	skillsDirs      []string
 	promptTemplates []PromptTemplate
 	compaction      CompactionSettings
@@ -141,13 +142,13 @@ type consumerEntry struct {
 // storage.
 func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	// 全局禁用的技能（settings.disabledSkills）加载前剔除，模型不可见也不可调用
-	skills := filterDisabledSkills(opts.Skills, DisabledSkillSet(opts.Cwd))
+	loaded := skills.FilterDisabled(opts.Skills, DisabledSkillSet(opts.Cwd))
 	s := &AgentSession{
 		Cwd:             opts.Cwd,
 		Settings:        opts.Settings,
 		ModelRuntime:    opts.ModelRuntime,
 		SessionManager:  opts.SessionManager,
-		skills:          skills,
+		skills:          loaded,
 		skillsDirs:      opts.SkillsDirs,
 		promptTemplates: opts.PromptTemplates,
 		customPrompt:    opts.CustomPrompt,
@@ -190,7 +191,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	}
 	toolSet = append(toolSet, opts.ExtraTools...)
 	if len(s.skills) > 0 {
-		toolSet = append(toolSet, SkillTool(s.skills))
+		toolSet = append(toolSet, skills.Tool(s.skills))
 	}
 
 	// Restore messages from the session context (compaction-aware).
@@ -216,7 +217,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	agentOpts := agent.AgentOptions{
 		BeforeToolCall:  s.checkToolPermission,
 		PrepareNextTurn: s.prepareNextTurn,
-		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, skills),
+		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded),
 		Model:           opts.Model,
 		ThinkingLevel:   opts.ThinkingLevel,
 		Tools:           toolSet,
@@ -317,7 +318,7 @@ func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
 // buildSystemPromptWithTools assembles the prompt without needing the agent.
 // 全局（~/.doge/agent/AGENTS.md）与项目（cwd 的 AGENTS.md/CLAUDE.md）上下文
 // 都在组装时现读，重载提示词即重读文件。
-func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []Skill) string {
+func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool, cwd string, skills []skills.Skill) string {
 	return BuildSystemPrompt(SystemPromptOptions{
 		CustomPrompt:   customPrompt,
 		Tools:          toolSet,
@@ -337,7 +338,7 @@ func (s *AgentSession) buildSystemPrompt(customPrompt string) string {
 
 // loadedSkills 返回当前技能集快照（reloadSkills 可从 HTTP goroutine 写入，
 // 读方一律走这里）
-func (s *AgentSession) loadedSkills() []Skill {
+func (s *AgentSession) loadedSkills() []skills.Skill {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.skills
@@ -451,7 +452,7 @@ func (s *AgentSession) Prompt(text string) error {
 func (s *AgentSession) expandCommands(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if strings.HasPrefix(trimmed, "/skill:") {
-		return ExpandSkillCommand(s.loadedSkills(), trimmed)
+		return skills.ExpandSkillCommand(s.loadedSkills(), trimmed)
 	}
 	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") {
 		name := trimmed[1:]
@@ -484,8 +485,8 @@ func (s *AgentSession) AgentRuntime() *agent.Agent {
 // block. The other invocation paths (the "skill" tool, and /skill: inline
 // content) do not produce blocks, so they never land here.
 func (s *AgentSession) prepareNextTurn(ctx *agent.TurnContext) (*agent.TurnUpdate, error) {
-	skills := s.loadedSkills()
-	if len(skills) == 0 || ctx.Message == nil {
+	loadedSkills := s.loadedSkills()
+	if len(loadedSkills) == 0 || ctx.Message == nil {
 		return nil, nil
 	}
 	var loaded []string
@@ -493,7 +494,7 @@ func (s *AgentSession) prepareNextTurn(ctx *agent.TurnContext) (*agent.TurnUpdat
 		if b.Type != ai.ContentTypeText {
 			continue
 		}
-		loaded = append(loaded, ResolveSkillBlocks(b.Text, skills)...)
+		loaded = append(loaded, skills.ResolveSkillBlocks(b.Text, loadedSkills)...)
 	}
 	for _, c := range loaded {
 		s.Agent.FollowUp(ai.NewUserTextMessage(c))
@@ -672,8 +673,8 @@ func (s *AgentSession) reloadSkills() {
 	if len(dirs) == 0 {
 		dirs = SkillsDirs(s.Cwd)
 	}
-	fresh := LoadSkills(dirs...)
-	fresh = filterDisabledSkills(fresh, DisabledSkillSet(s.Cwd))
+	fresh := skills.LoadSkills(dirs...)
+	fresh = skills.FilterDisabled(fresh, DisabledSkillSet(s.Cwd))
 	// skills 与 agent loop（prepareNextTurn/expandCommands）并发读，写必须持锁
 	s.mu.Lock()
 	unchanged := slices.Equal(s.skills, fresh)
@@ -693,7 +694,7 @@ func (s *AgentSession) reloadSkills() {
 		}
 	}
 	if len(fresh) > 0 {
-		toolSet = append(toolSet, SkillTool(fresh))
+		toolSet = append(toolSet, skills.Tool(fresh))
 	}
 	s.Agent.SetTools(toolSet)
 	s.Agent.SetSystemPrompt(s.buildSystemPrompt(s.customPrompt))

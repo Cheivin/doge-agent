@@ -1,4 +1,4 @@
-package harness
+package skills
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 // instructions, which then guide the rest of the turn. Mirrors how other
 // harnesses (Claude Code's Skill meta-tool) do progressive disclosure: only
 // the metadata is always in context, the body loads on demand.
-func SkillTool(skills []Skill) *agent.AgentTool {
+func Tool(skills []Skill) *agent.AgentTool {
 	byName := make(map[string]Skill, len(skills))
 	for _, s := range skills {
 		byName[s.Name] = s

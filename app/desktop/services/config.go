@@ -11,6 +11,7 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 type (
@@ -31,9 +32,9 @@ func (s *ConfigService) Overview() (map[string]any, error) {
 	if s.d.Mcp != nil {
 		mcpOverview = map[string]any{"enabled": s.d.Mcp.Enabled(), "servers": s.d.Mcp.Servers()}
 	}
-	skills := harness.LoadSkills(harness.SkillsDirs(cwd)...)
-	names := make([]string, 0, len(skills))
-	for _, sk := range skills {
+	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
+	names := make([]string, 0, len(loaded))
+	for _, sk := range loaded {
 		names = append(names, sk.Name)
 	}
 	return map[string]any{
@@ -59,7 +60,7 @@ func (s *ConfigService) Overview() (map[string]any, error) {
 		"mcp":      mcpOverview,
 		"skills": map[string]any{
 			"dirs":  harness.SkillsDirs(cwd),
-			"count": len(skills),
+			"count": len(loaded),
 			"names": names,
 		},
 	}, nil

@@ -16,10 +16,11 @@ import (
 	"github.com/Cheivin/doge-agent/ai"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/skills"
 	"github.com/Cheivin/doge-agent/uploads"
 )
 
-func skillNames(skills []harness.Skill) []string {
+func skillNames(skills []skills.Skill) []string {
 	names := make([]string, 0, len(skills))
 	for _, s := range skills {
 		names = append(names, s.Name)
@@ -80,7 +81,7 @@ func startMeshNode(opts Options, skillList []string, model *ai.Model, uploadStor
 }
 
 // startMesh Assemble 装配期入口：失败只告警不中断（沿用原行为）
-func startMesh(opts Options, skills []harness.Skill, model *ai.Model, uploadStore *uploads.Store) (mesh.Mesh, context.CancelFunc, []*agent.AgentTool) {
+func startMesh(opts Options, skills []skills.Skill, model *ai.Model, uploadStore *uploads.Store) (mesh.Mesh, context.CancelFunc, []*agent.AgentTool) {
 	m, cancel, tools, err := startMeshNode(opts, skillNames(skills), model, uploadStore)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)

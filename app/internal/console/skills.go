@@ -7,16 +7,17 @@ import (
 
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/logx"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 // SkillsList 已安装技能清单（发现目录重扫，元数据不含正文）。会话级视图
 // （agent 实际加载的集合）由各传输的会话接口提供。
 func SkillsList(cwd string) (map[string]any, *Error) {
-	skills := harness.LoadSkills(harness.SkillsDirs(cwd)...)
+	loaded := skills.LoadSkills(harness.SkillsDirs(cwd)...)
 	disabled := harness.DisabledSkillSet(cwd)
-	infos := make([]harness.SkillInfo, 0, len(skills))
-	for _, sk := range skills {
-		infos = append(infos, harness.SkillInfo{
+	infos := make([]skills.SkillInfo, 0, len(loaded))
+	for _, sk := range loaded {
+		infos = append(infos, skills.SkillInfo{
 			Name:                   sk.Name,
 			Description:            sk.Description,
 			Location:               sk.FilePath,
@@ -29,16 +30,16 @@ func SkillsList(cwd string) (map[string]any, *Error) {
 }
 
 // SkillDetail 单个技能全文与文件树（元数据 + SKILL.md 正文 + 包内文件树）
-func SkillDetail(cwd, name string) (harness.SkillDetail, *Error) {
+func SkillDetail(cwd, name string) (skills.SkillDetail, *Error) {
 	disabled := harness.DisabledSkillSet(cwd)
-	for _, sk := range harness.LoadSkills(harness.SkillsDirs(cwd)...) {
+	for _, sk := range skills.LoadSkills(harness.SkillsDirs(cwd)...) {
 		if sk.Name == name {
-			view := harness.SkillDetailView(sk)
+			view := skills.SkillDetailView(sk)
 			view.Disabled = disabled[sk.Name]
 			return view, nil
 		}
 	}
-	return harness.SkillDetail{}, NotFound("skill not found: " + name)
+	return skills.SkillDetail{}, NotFound("skill not found: " + name)
 }
 
 // SkillSetEnabled 全局启停技能：写入全局 settings.json 的 disabledSkills 后
@@ -59,7 +60,7 @@ func SkillDelete(name, cwd string, d ConfigDeps) (map[string]any, *Error) {
 	}
 	userDir := filepath.Join(harness.AgentDir(), "skills")
 	target := ""
-	for _, sk := range harness.LoadSkills(harness.SkillsDirs(cwd)...) {
+	for _, sk := range skills.LoadSkills(harness.SkillsDirs(cwd)...) {
 		if sk.Name != name {
 			continue
 		}

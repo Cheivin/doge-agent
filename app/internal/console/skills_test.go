@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Cheivin/doge-agent/harness"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 // skillEnv 建临时 agentDir + 项目 cwd，各放一个技能
@@ -38,7 +39,7 @@ func TestSkillsListDetail(t *testing.T) {
 	if e != nil {
 		t.Fatalf("SkillsList: %v", e)
 	}
-	infos := result["skills"].([]harness.SkillInfo)
+	infos := result["skills"].([]skills.SkillInfo)
 	if len(infos) != 2 {
 		t.Fatalf("skills = %v", infos)
 	}
@@ -74,7 +75,7 @@ func TestSkillSetEnabled(t *testing.T) {
 		t.Fatal("disabledSkills not written")
 	}
 	list, _ := SkillsList(cwd)
-	for _, info := range list["skills"].([]harness.SkillInfo) {
+	for _, info := range list["skills"].([]skills.SkillInfo) {
 		if info.Name == "user-skill" && !info.Disabled {
 			t.Fatalf("list disabled flag = %v", info)
 		}

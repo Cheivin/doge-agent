@@ -16,6 +16,7 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/permissions"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 // fakeMeshView is a scripted mesh view for the /api/mesh endpoint test.
@@ -228,8 +229,8 @@ func (f *fakeBackend) SetMcpEnabled(on bool) error {
 	f.mcpDesired = &on
 	return nil
 }
-func (f *fakeBackend) SkillsInfo() []harness.SkillInfo {
-	return []harness.SkillInfo{{Name: "demo", Description: "A demo skill", Location: "/tmp/demo/SKILL.md", ContentLength: 10}}
+func (f *fakeBackend) SkillsInfo() []skills.SkillInfo {
+	return []skills.SkillInfo{{Name: "demo", Description: "A demo skill", Location: "/tmp/demo/SKILL.md", ContentLength: 10}}
 }
 
 // newTestServer builds a server over a backend with a fixed token.

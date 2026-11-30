@@ -14,6 +14,7 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/permissions"
 	"github.com/Cheivin/doge-agent/session"
+	"github.com/Cheivin/doge-agent/skills"
 )
 
 // errSessionReadOnly is returned by write operations on a session the window
@@ -95,7 +96,7 @@ type Backend interface {
 
 	// SkillsInfo reports the current session's loaded skills (the set behind
 	// its skill tool and <available_skills> block).
-	SkillsInfo() []harness.SkillInfo
+	SkillsInfo() []skills.SkillInfo
 }
 
 // McpSessionState is the per-session MCP view (GET/POST /api/session/mcp):
@@ -639,7 +640,7 @@ func (b *sessionBackend) McpInfo() McpSessionState {
 }
 
 // SkillsInfo reports the active session's loaded skills.
-func (b *sessionBackend) SkillsInfo() []harness.SkillInfo {
+func (b *sessionBackend) SkillsInfo() []skills.SkillInfo {
 	return b.current().SkillsInfo()
 }
 
