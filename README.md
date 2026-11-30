@@ -110,7 +110,7 @@ doge --mesh                      # 让 mesh 与 agent 会话共存（TUI/print/W
 ## 配置
 
 配置文件都在 `~/.doge/agent/`（可用 `DOGE_CODING_AGENT_DIR` 覆盖路径）。首次运行只创建目录结构，配置文件需要手工编辑；以下格式与代码实际读取/写入完全一致。完整版（目录结构、环境变量表、全部字段与示例）**内置于二进制**：直接问 doge 任何用法/配置问题（agent 经内嵌 `guide` 工具按模块查询），仓库内源文件见
-[docs/usage.md](docs/usage.md)（指向说明）与 `internal/guide/guide.md`。
+[docs/usage.md](docs/usage.md)（指向说明）与 `app/internal/guide/guide.md`。
 
 ### AGENTS.md —— 全局指令与项目上下文
 
@@ -371,15 +371,15 @@ skills/mesh/日志/关停），规范见 `docs/web-api.md`。
 
 ## 桌面客户端
 
-`make desktop` 构建原生桌面客户端（`dist/doge-desktop`，wails v3 + WKWebView）。桌面端是**独立于 Web 控制台的 wails 原生应用**：前端自有（`desktop/frontend/`，视觉沿用中性灰控制台设计）、数据面走 typed Service 绑定 + wails Events 事件桥，**不监听任何端口、无 token、无登录**，与 Web 控制台（`internal/web` + webui）互不影响。
+`make desktop` 构建原生桌面客户端（`dist/doge-desktop`，wails v3 + WKWebView）。桌面端是**独立于 Web 控制台的 wails 原生应用**：前端自有（`app/desktop/frontend/`，视觉沿用中性灰控制台设计）、数据面走 typed Service 绑定 + wails Events 事件桥，**不监听任何端口、无 token、无登录**，与 Web 控制台（`app/internal/web` + webui）互不影响。
 
-- **Service 层**（`desktop/services/`）：会话/对话、模型、配置、MCP、技能、Mesh、上传按域拆分，前端 `Call.ByName` 直调；响应结构与 `docs/web-api.md` 一致，错误按类别（busy/notfound/unavailable…）分支
+- **Service 层**（`app/desktop/services/`）：会话/对话、模型、配置、MCP、技能、Mesh、上传按域拆分，前端 `Call.ByName` 直调；响应结构与 `docs/web-api.md` 一致，错误按类别（busy/notfound/unavailable…）分支
 - **事件桥**：agent 事件序列化为 `console` 帧（结构 1:1 对齐 Web 控制台的 WS 事件流）经 wails Events 推送；权限询问走「发帧 + 等待应答」，5 分钟超时
 - **原生集成**：菜单栏（⌘N 新建会话、⌘. 中断、⌘, 偏好设置、⌘R 重载配置）、**系统托盘**（关窗驻留，点击/菜单唤回，⌘Q 才彻底退出）、新建会话用**原生目录选择对话框**
 - 初始工作目录取最近一个会话的 cwd（目录已删除则回退 `$HOME`），与 CLI 共享 `~/.doge/agent/` 全套配置与数据
 - CLI 参数：`--mesh` / `--mesh-token`（需 `-tags mesh` 构建，即 `make desktop-mesh`）、`--version`
 - 打包 macOS .app：`make desktop-app`（需要 wails3 CLI：`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`）
-- 平台要求：macOS 11+（arm64/amd64），构建需 CGO（Xcode Command Line Tools）；窗口层用 [wails v3](https://v3.wails.io/)（`desktop/` 独立 module，CLI 构建不引入 wails 依赖）
+- 平台要求：macOS 11+（arm64/amd64），构建需 CGO（Xcode Command Line Tools）；窗口层用 [wails v3](https://v3.wails.io/)（`app/desktop/` 独立 module，CLI 构建不引入 wails 依赖）
 
 ## Skills 与模板
 
@@ -684,12 +684,14 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 
 ## 开发
 
+仓库分两层：根目录的包是 **agent 内核库**（`agent` / `ai` / `harness` / `mcp` …，供其他项目 import），`app/` 是 **doge 应用层**（CLI、TUI、Web 控制台、桌面客户端、mesh）。库不依赖 `app/`。
+
 ```bash
 # 本地构建：`make build` 会把当前 git commit 写入二进制（产物在 dist/），
 # `./dist/doge --version` 显示如 "0.9.0 (10f8bca)"（工作区有未提交改动时为 -dirty）
 make build && ./dist/doge --version
 # 或直接构建（不带 git hash）：
-# go build -o doge ./cmd/doge
+# go build -o doge ./app/cmd/doge
 go vet ./...
 go test ./...
 go test -race ./...
@@ -697,15 +699,15 @@ go test -race ./...
 # Mesh 相关（-tags mesh 编译开关，默认构建不引入 libp2p）
 make build-mesh              # 构建带 mesh 的二进制 ./dist/doge-mesh
 make build-mesh-linux        # 交叉编译 linux/amd64
-make test-mesh               # 运行 mesh 测试（go test -tags mesh ./internal/mesh/...）
+make test-mesh               # 运行 mesh 测试（go test -tags mesh ./app/internal/mesh/...）
 go vet -tags mesh ./...
-go test -tags mesh -race ./internal/mesh/...   # 完整回归（默认 + mesh 双配置）
+go test -tags mesh -race ./app/internal/mesh/...   # 完整回归（默认 + mesh 双配置）
 
-# 桌面客户端（desktop/ 独立 Go module，replace 指回仓库根；macOS 需 CGO）
+# 桌面客户端（app/desktop/ 独立 Go module，replace 指回仓库根；macOS 需 CGO）
 make desktop                 # 构建 ./dist/doge-desktop
 make desktop-mesh            # 带 mesh 的桌面客户端
 make desktop-app             # wails3 打包 .app（需先安装 wails3 CLI）
-cd desktop && go vet ./... && go test ./...   # 桌面端单独回归
+cd app/desktop && go vet ./... && go test ./...   # 桌面端单独回归
 ```
 
 ## License

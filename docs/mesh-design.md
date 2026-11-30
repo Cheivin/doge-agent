@@ -58,11 +58,11 @@ pi-subagents（单机）的核心原语：
 
 ```
 ┌───────────────────────────────────────────────────────┐
-│  cmd/doge  (main.go, flag 解析, 运行模式)              │
+│  app/cmd/doge  (main.go, flag 解析, 运行模式)          │
 │    + mesh_stub.go  (!mesh)  : 空实现                   │
 │    + mesh_mesh.go  (mesh)   : 构造 mesh + remote 工具  │
 ├───────────────────────────────────────────────────────┤
-│  internal/mesh                                          │
+│  app/internal/mesh                                      │
 │    mesh.go       (无 tag)  : Mesh 接口 + 类型           │
 │    envelope.go   (无 tag)  : 消息信封 + 协议类型        │
 │    stub.go       (!mesh)   : Mesh stub                 │
@@ -77,15 +77,15 @@ pi-subagents（单机）的核心原语：
 │      handler.go             : 从侧（接受任务/执行）     │
 │      session.go             : 会话共享/订阅            │
 ├───────────────────────────────────────────────────────┤
-│  internal/coding  (core，无 P2P 依赖)                   │
+│  harness  (core，无 P2P 依赖)                           │
 │    AgentSession.ForkNew/ForkSession ← 已有，复用        │
 │    AgentSessionOptions.Tools    ← 注入 remote_agent     │
-│  internal/agent  (AgentEvent ← 复用做事件流)            │
-│  internal/web    (Backend 模式 ← 会话共享参考)          │
+│  agent  (AgentEvent ← 复用做事件流)                     │
+│  app/internal/web    (Backend 模式 ← 会话共享参考)      │
 └───────────────────────────────────────────────────────┘
 ```
 
-**核心原则**：`internal/coding` 和 `internal/agent` 永不 import libp2p。
+**核心原则**：`harness` 和 `agent` 永不 import libp2p。
 mesh 层通过接口注入 core；core 只认接口和协议类型（envelope.go 无 tag）。
 
 ## 4. Mesh 层设计
@@ -93,7 +93,7 @@ mesh 层通过接口注入 core；core 只认接口和协议类型（envelope.go
 ### 4.1 接口（无 build tag，core 可见）
 
 ```go
-// internal/mesh/mesh.go
+// app/internal/mesh/mesh.go
 type Mesh interface {
     Start(ctx context.Context) error
     Close() error
@@ -159,7 +159,7 @@ type ForwardRule struct {
 动态、网络范围的）。主侧派任务前查 profile 选择目标；从侧据 profile 判断能否承接。
 
 ```go
-// internal/mesh/envelope.go（无 tag，协议类型）
+// app/internal/mesh/envelope.go（无 tag，协议类型）
 type AgentProfile struct {
     PeerID      string            `json:"peerId"`
     Name        string            `json:"name"`       // 人类可读名（可选）
@@ -274,7 +274,7 @@ peer=X, remote=docker, bind=127.0.0.1, port=2375）→ `reload` → 验证 →
 ### 5.1 消息信封（无 tag，协议定义）
 
 ```go
-// internal/mesh/envelope.go
+// app/internal/mesh/envelope.go
 type Envelope struct {
     ID       string          `json:"id"`        // UUID
     Type     MsgType         `json:"type"`      // 见下
@@ -357,7 +357,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
 主 agent 通过 `remote_agent` 工具派任务给远端节点：
 
 ```go
-// internal/mesh/collab/remote_tool.go  (+build mesh)
+// app/internal/mesh/collab/remote_tool.go  (+build mesh)
 // 工具名：remote_agent
 // 参数（全是小数据，LLM 直接填；不暴露 Snapshot）：
 //   peer     string   // 目标 PeerID；空则按 roles 路由
@@ -373,7 +373,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
 //       （结果异步回调，见 §5.6）。LLM 不接触快照字节。
 ```
 
-- 工具构造时注入 `Mesh` 句柄；由 `cmd/doge/mesh_mesh.go` 在 mesh 构建时追加到
+- 工具构造时注入 `Mesh` 句柄；由 `app/cmd/doge/mesh_mesh.go` 在 mesh 构建时追加到
   `AgentSessionOptions.Tools`（core 已支持 Tools override）。
 - 派发前先查目标 `AgentProfile`：按 peer ID 直连，或按 role 选 `Accepting && Load<上限`
   的节点（决策2：peer ID 唯一寻址 + role 能力路由，两者都支持）。
@@ -402,7 +402,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
 ### 5.3 从侧（接受任务）
 
 ```go
-// internal/mesh/collab/handler.go  (+build mesh)
+// app/internal/mesh/collab/handler.go  (+build mesh)
 // 注册 /doge/agent/0.1 stream handler：
 //   1. 解析 Envelope，Type=task
 //   2. 校验发送方在白名单内
@@ -445,7 +445,7 @@ frame 分块读写，避免一次性驻留大 buffer。若未来快照超大（M
    - 基于 §8.5.2 的 session pub-sub：A 侧只需 `sess.Subscribe(meshForwarder)`，
      forwarder 把 `agent.AgentEvent` 序列化成 `MsgEvent` 发给远端——
      和 TUI/Web 走同一条订阅路径，零特殊代码。
-   - 事件序列化复用 `internal/web/hub.go` 已有逻辑（Web 控制台已做同样的事，
+   - 事件序列化复用 `app/internal/web/hub.go` 已有逻辑（Web 控制台已做同样的事，
      只是走 WebSocket；这里换成 P2P stream）。
    - B 侧可渲染为只读视图，或 fork 成自己的会话介入。
 
@@ -536,12 +536,12 @@ remote_agent 默认同步（阻塞等 MsgResult），但远端任务可能跑很
 ## 6. 模块结构（build tags 文件树）
 
 ```
-cmd/doge/
+app/cmd/doge/
   main.go            # 无 tag：解析 flag，调用 mesh 构造函数
   mesh_stub.go       # +build !mesh：newMesh()=nil, remoteTools=nil
   mesh_mesh.go       # +build mesh：构造 libp2p Mesh，返回 remoteTools
 
-internal/mesh/
+app/internal/mesh/
   mesh.go            # 无 tag：Mesh 接口、PeerInfo、Capability 类型
   envelope.go        # 无 tag：Envelope、MsgType、payload 结构体
   errors.go          # 无 tag：ErrMeshDisabled 等
@@ -552,7 +552,7 @@ internal/mesh/
     stream.go        # /doge/agent/0.1、/doge/forward/0.1 frame 读写
     forward.go       # 端口转发
     crypto.go        # PSK 认证/加密（libp2p 已有 TLS，PSK 做准入）
-  collab/           # +build mesh（不叫 agent/，避免与 core internal/agent 撞名）
+  collab/           # +build mesh（不叫 agent/，避免与 core agent 撞名）
     bridge.go        # RemoteBridge：主侧状态机（task↔result，question 旁路）
     remote_tool.go   # remote_agent AgentTool 定义
     status_tool.go   # remote_agent_status：查 in-flight 异步任务状态
@@ -675,7 +675,7 @@ doge mesh config ack                     # 查看待确认的下发
 m, remoteTools := newMesh(opts)   // mesh_mesh.go / mesh_stub.go 提供
 tools := tools.AllTools(ops)
 if remoteTools != nil { tools = append(tools, remoteTools...) }
-sess, _ := coding.NewAgentSession(...{Tools: tools}...)
+sess, _ := harness.NewAgentSession(...{Tools: tools}...)
 ```
 mesh 启动后把从侧 handler 注册到 mesh 的 stream（`m.RegisterAgentHandler(...)`）。
 
@@ -874,11 +874,11 @@ go get github.com/libp2p/go-libp2p-kad-dht@v0.36.0
 ### 11.2 文件结构（build tags 双包）
 
 ```
-cmd/doge/
+app/cmd/doge/
   main.go            # 无 tag：调用 newMesh(opts)（见 11.8）
   mesh_stub.go       # +build !mesh：newMesh()=nil, remoteTools=nil
   mesh_mesh.go       # +build mesh：构造 libp2p Mesh，返回 remoteTools
-internal/mesh/
+app/internal/mesh/
   mesh.go            # 无 tag：Mesh 接口、PeerInfo、Envelope、MsgType、错误类型
   errors.go          # 无 tag：ErrMeshDisabled 等
   stub.go            # +build !mesh：New() 返回 disabled Mesh（所有方法报错）
@@ -978,9 +978,9 @@ h, err := libp2p.New(
 - `Broadcast(env)`：对已连接 peer 逐个 Send（仅小消息，如 advertise）。
 - `Subscribe(h)`：host.SetStreamHandler(proto, ...) 解析 Envelope → fan-out 给注册的 handler（多消费者，仿 `agent.Agent.Subscribe` 的 entry 指针模式）。
 - **握手**：`host.Network().Notify(Connected)` 或在 Connect 成功后，双方互发 `MsgAdvertise`（profile）；定期（30s）+ profile 变更时重推。`Peers()` 读缓存的 profile。
-- profile 构建：从 core 读 `version`/`skills`（`coding.LoadSkills` 的结果可传进来）/roles（mesh.json）/`Accepting`/`Load`；MCP 字段留空（§4.3 依赖注意）。
+- profile 构建：从 core 读 `version`/`skills`（`harness.LoadSkills` 的结果可传进来）/roles（mesh.json）/`Accepting`/`Load`；MCP 字段留空（§4.3 依赖注意）。
 
-### 11.8 CLI 接入（cmd/doge）
+### 11.8 CLI 接入（app/cmd/doge）
 
 - `--mesh` flag + `--mesh-token <tok>`：启动 mesh（token 来自参数或 `~/.doge/agent/mesh.json`）。
 - `mesh new`：生成 token（写 mesh.json）。
@@ -1016,9 +1016,9 @@ h, err := libp2p.New(
 ### 依赖与文件
 
 - 依赖 P1 的 stream 层（`host.NewStream` / `host.SetStreamHandler` / Envelope frame）。
-- `internal/mesh/libp2p/forward.go`（+build mesh）：Forward API 实现。
-- `internal/mesh/libp2p/forward_tool.go`（+build mesh）：`mesh_forward` 工具。
-- `internal/mesh/mesh.go`（无 tag）：`ForwardRule` 类型 + Mesh 接口中的 Forward 方法
+- `app/internal/mesh/libp2p/forward.go`（+build mesh）：Forward API 实现。
+- `app/internal/mesh/libp2p/forward_tool.go`（+build mesh）：`mesh_forward` 工具。
+- `app/internal/mesh/mesh.go`（无 tag）：`ForwardRule` 类型 + Mesh 接口中的 Forward 方法
   （已在 §4.1 定义；P1 stub 返回 `ErrNotImplemented`，P2 实现）。
 
 ### 协议与地址（对照 §4.5）
@@ -1063,14 +1063,14 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
   - `Name: "mesh_forward"`；参数 `{action: list|add|remove|enable|disable|reload,
     name, mode, local, bind, port, peer, remote, enabled}`；
   - Execute 调 `Mesh.Forward*` 方法，返回可读结果（list 打印规则表）。
-- 注入：`cmd/doge/mesh_mesh.go` 的 `remoteTools` 追加
+- 注入：`app/cmd/doge/mesh_mesh.go` 的 `remoteTools` 追加
   `mesh.ForwardTool(mesh)`（P1 时 remoteTools 为空，P2 加入）。
 - 工具与 core 解耦：forward_tool.go 只依赖 `Mesh` 接口 + `agent.AgentTool`，不碰 core 会话。
 
 ### CLI 子命令（P2）
 
 `doge mesh forward add/list/enable/disable/remove`（`--mode expose|listen`、`--local`、
-`--bind`/`--port`、`--peer`/`--remote`、`--name`）。在 `cmd/doge/mesh_mesh.go` 处理
+`--bind`/`--port`、`--peer`/`--remote`、`--name`）。在 `app/cmd/doge/mesh_mesh.go` 处理
 `mesh` 子命令分发（首参为 `mesh` 时走子命令路由；标准库 flag 解析公共选项后 switch）。
 
 ### P2 测试
@@ -1100,11 +1100,11 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 
 ### 结构（与 §11.2 一致）
 
-- `internal/mesh/` 无 tag：`mesh.go`（接口+类型）、`envelope.go`（协议类型）、
+- `app/internal/mesh/` 无 tag：`mesh.go`（接口+类型）、`envelope.go`（协议类型）、
   `token.go`、`config.go`、`errors.go`、`stub.go`(!mesh)。
-- `internal/mesh/libp2p/`（+build mesh）：`node.go`、`identity.go`、`discovery.go`、
+- `app/internal/mesh/libp2p/`（+build mesh）：`node.go`、`identity.go`、`discovery.go`、
   `stream.go`、`crypto.go`、`forward.go`、`forward_tool.go`、`log.go`。
-- `cmd/doge/mesh.go`（无 tag 子命令分发）、`mesh_mesh.go`(+mesh)、`mesh_stub.go`(!mesh)。
+- `app/cmd/doge/mesh.go`（无 tag 子命令分发）、`mesh_mesh.go`(+mesh)、`mesh_stub.go`(!mesh)。
 - `Mesh` 接口与设计**完全一致**（含 5 个 `Forward*` 方法）；`Envelope` 14 个 MsgType
   （P1+P2 仅用到 `MsgAdvertise`，其余为 P3+ 预留）。
 
@@ -1146,7 +1146,7 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 - `privnet_test.go`、`discovery_test.go`（仅 HandlePeerFound 握手，macOS 组播套接字竞态故不做进程内 zeroconf）、
   `crypto_test.go`、`identity_test.go`、`token_test.go`（无 tag）。
 - 双构建：`go build ./...`（无 mesh）与 `go build -tags mesh ./...` 均通过；
-  `go test ./...`（无 mesh）与 `go test -tags mesh ./internal/mesh/...` 全绿。
+  `go test ./...`（无 mesh）与 `go test -tags mesh ./app/internal/mesh/...` 全绿。
 
 ### 版本线
 
@@ -1161,20 +1161,20 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 
 ### 结构（与 §6 一致，落在 libp2p 包内）
 
-- `internal/mesh/libp2p/collab.go`：`Collab`/`NewCollab`——把从侧 handler 与主侧
+- `app/internal/mesh/libp2p/collab.go`：`Collab`/`NewCollab`——把从侧 handler 与主侧
   bridge 合并为单条 Envelope 订阅（MsgTask/Interrupt/Answer→handler；
   Result/Progress/Question/Error→bridge）。
-- `internal/mesh/libp2p/agent_handler.go`：从侧 `agentHandler`（fork 执行、
+- `app/internal/mesh/libp2p/agent_handler.go`：从侧 `agentHandler`（fork 执行、
   校验、question/progress/result、中断/超时、并发上限）。
-- `internal/mesh/libp2p/bridge.go`：主侧 `Bridge`（sync waiter / async in-flight
+- `app/internal/mesh/libp2p/bridge.go`：主侧 `Bridge`（sync waiter / async in-flight
   注册表 + followUp 注入、question 旁路、inflight JSONL 持久化+恢复）。
-- `internal/mesh/libp2p/remote_tool.go`、`status_tool.go`：`remote_agent` 与
+- `app/internal/mesh/libp2p/remote_tool.go`、`status_tool.go`：`remote_agent` 与
   `remote_agent_status` 工具。
 - gzip 快照 helper（原 snapshot.go，已并入 agent_handler.go）。
-- 无 tag 侧：`internal/agent` 增 `EventQuestion`/`Question`/`EventMeshProgress`/
-  `MeshProgress`；`internal/coding` 增 `AgentSession.AskQuestion/AnswerQuestion/
+- 无 tag 侧：`agent` 增 `EventQuestion`/`Question`/`EventMeshProgress`/
+  `MeshProgress`；`harness` 增 `AgentSession.AskQuestion/AnswerQuestion/
   EmitMeshProgress/ForkRemote/SummarizeContext/RecentMessages/AppendExtraTools`
-  与 `RemoteToolLevel`；`internal/mesh/envelope.go` 增 Result/Question/Answer/
+  与 `RemoteToolLevel`；`app/internal/mesh/envelope.go` 增 Result/Question/Answer/
   Progress payload。
 
 ### 实现要点与差异
@@ -1187,7 +1187,7 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
 - **从侧提问**：不是靠事件而是靠注入 fork 会话的 `contact_supervisor` 工具——
   远端 agent 调用它即发 `MsgQuestion` 并阻塞等 `MsgAnswer`（按 taskID 路由）。
 - **fork 会话（§5.3）**：`AgentSession.ForkRemote(cwd, level, model, extra)`
-  在 coding 层按 `remoteTaskLevel` 构建工具集（readonly=read/grep/find/ls；
+  在 harness 层按 `remoteTaskLevel` 构建工具集（readonly=read/grep/find/ls；
   write=+write/edit/code；full=全部）并绑定 fork 自身 cwd/会话身份的 ops；
   主侧 `AppendExtraTools` 让 current+forks 都拿到 remote 工具。
 - **context 快照（§5.1）**：summary=fork 会话 LLM 摘要（复用 `summarize`，不
@@ -1219,7 +1219,7 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
   `TestQuestionHumanAnswer`（answer channel 用户回答）、
   `TestRemoteAgentSummarySnapshot` / `TestRemoteAgentForkSnapshot`、
   `TestRemoteAgentRoleRouting`（roles 路由）。
-- `internal/coding/agent_session_remote_test.go`（无 tag）：`ForkRemote` 三级工具集
+- `harness/agent_session_remote_test.go`（无 tag）：`ForkRemote` 三级工具集
   （readonly 无 bash）、`AskQuestion/AnswerQuestion` 旁路。
 - 双构建：`go build ./...` 与 `go build -tags mesh ./...` 通过；
   `go test ./...` 与 `go test -tags mesh ./...` 全绿；`go test -race ./...` 与
@@ -1280,7 +1280,7 @@ func (m *meshNode) ForwardList() []ForwardRule            // 返回 m.forwards
   无人值守的远端任务，bash 命中 Ask 不再卡 5 分钟等浏览器答复（真实事故根因）。
 - runTask 不再吞 Prompt 错误：运行中途失败上报 `error`，不再用半截文本拼假
   completed；agent 运行 panic 保留非 error 值信息。
-- **logx 诊断日志**：`pkg/logx`，debug/info/warn/error + off，
+- **logx 诊断日志**：`logx`，debug/info/warn/error + off，
   `~/.doge/agent/logs/doge.log`（0.7.1 起按天滚动），`--log-level` flag /
   settings `logLevel`；埋点覆盖 agent（run/tool/流错误）、ai（请求/停摆）、
   perm（ask 判定全程）、mesh（任务生命周期）、session（持久化失败）、

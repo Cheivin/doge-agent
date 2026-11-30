@@ -28,12 +28,12 @@ doge 既能把它当对话素材解析，也能确定性地放置/应用，还�
 已就绪、可直接复用：
 
 - **多模态消息管道全线贯通**：`ai.ContentBlock` 有 `image` 类型（`ImageBlock(data,
-  mimeType)`，`internal/ai/types.go`）；`agent.Agent.Prompt(input any)` 接受
+  mimeType)`，`ai/types.go`）；`agent.Agent.Prompt(input any)` 接受
   `*ai.Message`/`[]*ai.Message`；`read` 工具读图片已返回 image 块
-  （`internal/coding/tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
+  （`harness/tools/read.go` 的 `imageMime`）；Web 前端已能渲染 image 块。
   **缺的只是 Web API 入口**。
 - **鉴权零成本复用**：`requireAuth` 的 Bearer/`?token=`/cookie 三通道对任何新
-  `/api/*` 路由同样适用（`internal/web/auth.go`）。
+  `/api/*` 路由同样适用（`app/internal/web/auth.go`）。
 - **配置"写盘 → reload → 分发"先例**：MCP 的 `UpsertServers` → `/api/mcp/reload`
   → `redistributeMcp()` 分发到所有活跃会话，是 S3 的完整参照。
 - **mesh 侧**：`/doge/forward/<name>/0.1` 已证明"独立 stream 承载无 framing 字节流"
@@ -72,7 +72,7 @@ mesh /doge/file 收包   ──┼──→ ~/.doge/agent/uploads/<uploadID>/<na
                                   └─ S4/S5: mesh_file 工具转发到对端暂存区
 ```
 
-`internal/coding/uploads/`（新包，无 build tag，与 mesh 构建正交）：
+`uploads/`（新包，无 build tag，与 mesh 构建正交）：
 
 ```go
 type Meta struct {
@@ -229,7 +229,7 @@ POST /api/uploads/{id}/apply
 ### 5.2 签名扩展（不破坏现有调用方）
 
 ```go
-// coding.AgentSession（agent_session.go）
+// harness.AgentSession（agent_session.go）
 type Attachment struct { Path, Name, MIME string; Size int64; SHA256 string }
 func (s *AgentSession) PromptWithAttachments(text string, atts []Attachment) error
 
@@ -280,7 +280,7 @@ PromptWithAttachments(text string, ids []string) error // 新增：查 Store →
 
 ### 7.2 agent 工具：`mesh_file`
 
-master 侧注入（`cmd/doge/mesh_mesh.go`，与 `mesh_peers` 等同级）：
+master 侧注入（`app/cmd/doge/mesh_mesh.go`，与 `mesh_peers` 等同级）：
 
 ```
 mesh_file(action=send, peer=<id>, upload=<uploadID|本地路径>, purpose=task-file|place, cwd=<别名>)
@@ -334,7 +334,7 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ## 9. 配置与设置项
 
-`settings.json` 新增 `uploads` 节（全局，`internal/coding/settings.go`）：
+`settings.json` 新增 `uploads` 节（全局，`harness/settings.go`）：
 
 ```json
 {
@@ -371,7 +371,7 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ### P1：Web 上传 + 对话附件（S1 完整闭环）
 
-- 新增 `internal/coding/uploads/`（Store + Sweep + 测试）。
+- 新增 `uploads/`（Store + Sweep + 测试）。
 - Web：`POST/GET/DELETE /api/uploads*`、`POST /api/prompt` 扩展 attachments、
   `http.MaxBytesReader`；settings `uploads` 节。
 - 会话：`PromptWithAttachments` 两层签名 + §5.1 分派逻辑。
@@ -392,7 +392,7 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ### P3：mesh 文件传输（S4/S5）
 
-- `internal/mesh/libp2p/file.go`：`/doge/file/0.1` handler + 发送端；envelope 无
+- `app/internal/mesh/libp2p/file.go`：`/doge/file/0.1` handler + 发送端；envelope 无
   新消息类型（ack 走 file stream 自身帧）。
 - `mesh_file` 工具（send/list/pull）；`remote_agent` 的 `files` 参数与
   `TaskPayload.Files`、`ResultPayload.Files`；从侧注入 fork 会话。
@@ -408,16 +408,16 @@ mesh_file(action=pull, peer=<id>, upload=<对端 uploadID>)   # S5 产物回传�
 
 ## 12. 实施记录
 
-### P1（已完成）- `internal/coding/uploads/`：Store（Save/Get/Meta/List/Delete/Sweep，流式落盘
+### P1（已完成）- `uploads/`：Store（Save/Get/Meta/List/Delete/Sweep，流式落盘
   + sha256、文件名清洗、hex ID 防穿越、Statfs 磁盘余量检查）+ 单测。
-- `internal/coding/settings.go`：`UploadSettings` 节（零值默认）；
+- `harness/settings.go`：`UploadSettings` 节（零值默认）；
   `UploadsDir()` 进 `EnsureAgentDir`。
-- `internal/coding/attachments.go`：`Attachment`/`AttachmentFromMeta` +
+- `harness/attachments.go`：`Attachment`/`AttachmentFromMeta` +
   `AgentSession.PromptWithAttachments`（steering 语义与 Prompt 一致）；
   分派：图片多模态（模型支持且 ≤5MiB）→ `ImageBlock`，文本 ≤64KiB →
   全文注入，其余 → 引用行（含 path/size/mime/sha256/read 提示）。
   `AgentSession` 不持有 Store——附件自带路径，web/mesh 来源解耦。
-- `internal/web/`：`POST/GET /api/uploads`、`GET /api/uploads/{id}`、
+- `app/internal/web/`：`POST/GET /api/uploads`、`GET /api/uploads/{id}`、
   `GET .../content`（inline 下载）、`DELETE`；multipart 逐文件独立成败；
   `http.MaxBytesReader`（超限 413）；`POST /api/prompt` 增加 `attachments`
   （未知 ID 同步 400）；`Backend.PromptWithAttachments` 接口方法；

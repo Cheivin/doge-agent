@@ -1,4 +1,4 @@
-module doge
+module github.com/Cheivin/doge-agent
 
 go 1.26.1
 

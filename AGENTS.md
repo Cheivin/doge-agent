@@ -14,37 +14,52 @@ go test -race ./...   # 合并前完整回归
 
 # mesh 回归（默认 + mesh 双配置都要过）
 go vet -tags mesh ./...
-go test -tags mesh -race ./internal/mesh/...
+go test -tags mesh -race ./app/internal/mesh/...
 
-# 桌面客户端（desktop/ 是独立 Go module，macOS 需 CGO）
+# 桌面客户端（app/desktop/ 是独立 Go module，macOS 需 CGO）
 make desktop
-cd desktop && go vet ./... && go test ./...
+cd app/desktop && go vet ./... && go test ./...
 ```
 
 ## 目录地图
 
-- `cmd/doge/` — 入口
-- `internal/agent/` — agent 循环内核：流式 turn、steering/follow-up 双队列、工具编排、并发控制
-- `internal/ai/` — 多模型网关：OpenAI Responses / OpenAI Chat Completions 兼容 / Anthropic Messages
-- `internal/coding/` — coding agent 层：会话（append-only JSONL）、compaction、附件、配置
-  - `coding/tools/` — 内置工具（read / write / edit / bash / grep / code PTC）
-  - `coding/permissions/` — 权限层（策略、风险分级、通配匹配）
-  - `coding/uploads/` — 上传暂存区
-- `internal/mcp/` — MCP 接入：mcp 代理工具、directTools 提升、磁盘缓存
-- `internal/mesh/` — P2P 层，仅在 `-tags mesh` 下参与编译（`mesh/libp2p/`）
-- `internal/app/` — 装配层；mesh 边界用 `mesh_stub.go` / `mesh_mesh.go` 按 build tag 拆分
-- `internal/ui/` — bubbletea TUI
-- `internal/web/` — Web 控制台（API + WebSocket）；`web/frontend/` 是原生 HTML/JS/CSS 三件套，go:embed 内嵌，无构建步骤
-- `internal/guide/` — 使用指南 `guide.md` 随二进制分发（go:embed），以 `guide` 工具暴露
-- `pkg/logx/` — 日志
-- `desktop/` — wails v3 桌面客户端，独立 Go module（replace 指回仓库根）
-- `docs/` — 设计文档；`docs/internal/` 内部设计稿；`research/` 是参考资料，不属于 doge 代码
+仓库分两层：根目录的包是**库**（agent 内核，供其他项目 import），`app/` 是 **doge 应用层**。
+库不得依赖 `app/`，doge 专属的功能放 `app/`，不要加进库。
+
+库（`github.com/Cheivin/doge-agent/…`）：
+
+- `agent/` — agent 循环内核：流式 turn、steering/follow-up 双队列、工具编排、并发控制
+- `ai/` — 多模型网关：OpenAI Responses / OpenAI Chat Completions 兼容 / Anthropic Messages
+- `logx/` — 日志
+- `harness/` — 会话层：AgentSession、会话（append-only JSONL）、compaction、技能、提示词、配置
+  - `harness/tools/` — 内置工具（read / write / edit / bash / grep / code PTC）
+  - `harness/permissions/` — 权限层（策略、风险分级、通配匹配）
+- `catalog/` — 内置厂商与模型目录（纯数据）
+- `mcp/` — MCP 接入：mcp 代理工具、directTools 提升、磁盘缓存
+- `uploads/` — 上传暂存区
+- `automation/` — 定时任务
+
+应用（`app/`，将来切成嵌套 module）：
+
+- `app/cmd/doge/` — CLI 入口与 CLI 专属功能（print 模式、HTML 导出、ZCode 会话迁移）
+- `app/internal/app/` — 装配层；mesh 边界用 `mesh_stub.go` / `mesh_mesh.go` 按 build tag 拆分
+- `app/internal/ui/` — bubbletea TUI
+- `app/internal/web/` — Web 控制台（API + WebSocket）；`app/internal/webui/static/` 是原生
+  HTML/JS/CSS，go:embed 内嵌，无构建步骤
+- `app/internal/console/` — 控制台的传输无关操作层（Web 与桌面共用）
+- `app/internal/guide/` — 使用指南 `guide.md` 随二进制分发（go:embed），以 `guide` 工具暴露
+- `app/internal/mesh/` — P2P 层：接口、协议、token 与配置无 tag（默认构建也编译），`libp2p/` 实现在 `-tags mesh` 下编译
+- `app/desktop/` — wails v3 桌面客户端，独立 Go module（replace 指回仓库根）
+
+其他：`docs/` — 设计文档；`docs/internal/` 内部设计稿；`research/` 是参考资料，不属于 doge 代码
 
 ## 硬性约定
 
+- **两层结构**：库里的包（`agent` / `ai` / `logx` / `harness/…` / `catalog` / `mcp` / `uploads` /
+  `automation`）不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走
-  stub/real 文件对（参考 `internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。
-- **改用法/配置必须同步 `internal/guide/guide.md`**：它 go:embed 进二进制，是 agent 回答
+  stub/real 文件对（参考 `app/internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。
+- **改用法/配置必须同步 `app/internal/guide/guide.md`**：它 go:embed 进二进制，是 agent 回答
   用法问题的唯一来源；`docs/usage.md` 只是指向说明。
 - **会话惰性创建**：启动不得产生任何磁盘痕迹（连会话目录都不建），首条消息落盘时才创建目录与文件。
 - **配置与数据都在 `~/.doge/agent/`**（`DOGE_CODING_AGENT_DIR` 可覆盖）。测试不要依赖真实

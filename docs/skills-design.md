@@ -48,7 +48,7 @@ doge 原实现（v0.1.0 起）只完成了发现 + 广告（`<available_skills>`
  返回正文         正文直注用户消息         prepareNextTurn 扫描 → FollowUp 注入
 ```
 
-- **① `skill` 工具**（新增 `internal/coding/skill_tool.go`）：`skill(name=...)` 返回该技能
+- **① `skill` 工具**（新增 `harness/skill_tool.go`）：`skill(name=...)` 返回该技能
   完整正文 + location + 资源提示；unknown 列出可用技能；`disable-model-invocation` 拒绝并
   提示用户用 `/skill:`。有技能时注册进会话工具集。
 - **② `/skill:` 直注**（`ExpandSkillCommand` 改造）：展开为用户消息，顶部保留
@@ -67,17 +67,17 @@ doge 原实现（v0.1.0 起）只完成了发现 + 广告（`<available_skills>`
 
 | 文件 | 改动 |
 |---|---|
-| `internal/coding/skill_tool.go` | 新增：`skill` 工具定义 |
-| `internal/coding/skills.go` | `FormatSkillsForPrompt` 加调用说明；`ExpandSkillCommand` 内嵌正文；新增 `ResolveSkillBlocks`/`renderSkillInvocation` |
-| `internal/coding/agent_session.go` | 有技能时注册 `skill` 工具；`prepareNextTurn` 扫描调用块并 FollowUp 注入 |
-| `internal/coding/skills_loop_test.go` | 新增：块解析/工具/提示词/命令/集成注入/工具注册 6 个测试 |
+| `harness/skill_tool.go` | 新增：`skill` 工具定义 |
+| `harness/skills.go` | `FormatSkillsForPrompt` 加调用说明；`ExpandSkillCommand` 内嵌正文；新增 `ResolveSkillBlocks`/`renderSkillInvocation` |
+| `harness/agent_session.go` | 有技能时注册 `skill` 工具；`prepareNextTurn` 扫描调用块并 FollowUp 注入 |
+| `harness/skills_loop_test.go` | 新增：块解析/工具/提示词/命令/集成注入/工具注册 6 个测试 |
 
-未改通用 agent 循环（`internal/agent`）：`prepareNextTurn` 钩子已存在，块解析全部收在
-coding 包内，零侵入。
+未改通用 agent 循环（`agent`）：`prepareNextTurn` 钩子已存在，块解析全部收在
+harness 包内，零侵入。
 
 ## 5. 测试
 
-`go test ./...` 全绿（含 coding / agent / ai / mesh / mcp / web）。新增：
+`go test ./...` 全绿（含 harness / agent / ai / mesh / mcp / web）。新增：
 
 - `ResolveSkillBlocks`：单块、去重、unknown/disabled 跳过、不带回读标记。
 - `SkillTool`：返回正文、unknown 报错列可用技能、disabled 拒绝。

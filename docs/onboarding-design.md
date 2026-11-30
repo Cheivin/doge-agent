@@ -30,16 +30,16 @@ key 的云同步；不做多套 profile 切换。
 
 ### 2.1 已有、可直接复用
 
-- **写 auth.json + 热重载**：`AuthStore.SetAPIKey/DeleteAPIKey`（`internal/coding/auth_store.go:80-93`，
+- **写 auth.json + 热重载**：`AuthStore.SetAPIKey/DeleteAPIKey`（`harness/auth_store.go:80-93`，
   0600、自动建目录）；Web `POST /api/config/auth` / `DELETE /api/config/auth/{provider}`
-  （`internal/web/config.go:152-195`，写完自动 `ReloadConfig` 立即生效）；
-  桌面 Go 侧 `ConfigService.AuthSet/AuthDelete`（`desktop/services/config.go:123-153`）同款。
+  （`app/internal/web/config.go:152-195`，写完自动 `ReloadConfig` 立即生效）；
+  桌面 Go 侧 `ConfigService.AuthSet/AuthDelete`（`app/desktop/services/config.go:123-153`）同款。
 - **读打码密钥**：`GET /api/config/auth`（maskKey 末 4 位，永不回明文）+ 桌面 `AuthGet`。
 - **写默认模型**：`PUT /api/config/settings` 与桌面 `SettingsPut` 可写
   `defaultProvider/defaultModel`（启动时生效，响应 `restartRequired:true`）。
 - **切当前会话模型**：`POST /api/model`（`api.go:165-187`）/ 桌面 `SessionService.SetModel`
   ——补上"引导完立即用"的最后一环，无需重启。
-- **目录数据**：内置 9 provider + 20 模型（`models_catalog.go:14-136`）；
+- **目录数据**：内置 9 provider + 20 模型（`catalog/catalog.go`）；
   `GET /api/models?all=1` / `SessionService.Models(true)` 列全目录；
   `AvailableModels()`（`ai/models.go:146`，能解析到 key 或本地端点）即"配完立即可用"判定。
 - **自定义模型**：`POST /api/config/models` 单模型 upsert + 热重载（config.go:259-292）。
@@ -48,10 +48,10 @@ key 的云同步；不做多套 profile 切换。
 
 1. **两个前端都没有任何配 key 的 UI**：Web 前端从未调用 `/api/config/auth` 与
    `/api/config/settings`（grep 无匹配）；模型表单（web/desktop 的 `openModelForm`）
-   没有 key 字段。桌面前端 shim（`desktop/frontend/app.js:51-159`）连
+   没有 key 字段。桌面前端 shim（`app/desktop/frontend/app.js:51-159`）连
    `/api/config`、`/api/config/auth`、`/api/config/settings` 都未接线——Go 侧
    方法齐备但前端调不到（落到"未接线的 API 调用"分支）。
-2. **无首次运行检测**：`app.Prepare`/`desktop/main.go` 没有"配置不存在→引导"逻辑；
+2. **无首次运行检测**：`app.Prepare`/`app/desktop/main.go` 没有"配置不存在→引导"逻辑；
    README 明文"首次运行只创建目录结构，配置文件需要手工编辑"——本设计推翻这条。
 3. **设置面板只管自定义模型**：`loadSettingsModels` 只展示 models.json 里配过的
    provider（内置未配置的不出现），无密钥区、无默认模型设置。
@@ -147,20 +147,20 @@ auth.json）：
 
 | 文件 | 改动 |
 |---|---|
-| `internal/web/backend.go` | `configOverview` 组装处加 `setup` 节（`hasUsableModel`/`hasDefaultModel`/`ready`） |
-| `internal/web/config.go` | `handleConfigOverview` 响应加 `setup`；（可选）加 `GET /api/config/providers`：内置 provider 列表 + baseUrl + 是否需要 key + 环境变量名 |
-| `internal/ai/models.go` 或 `models_catalog.go` | `RegisterBuiltinProviders` 填 `Provider.EnvKeys`（`defaultEnvKeys` 表搬运），供上项导出 |
-| `desktop/services/config.go` | `Overview` 响应同步 `setup` 节 |
-| `desktop/frontend/app.js` | shim 接线 `/api/config`、`/api/config/auth`、`/api/config/settings` |
-| `internal/ai/auth.go` | `MissingAPIKeyError` 文案改写（§3.4） |
-| `cmd/doge/main.go` | `--list-models` 改用 `AvailableModels`（标注不可用项或只列可用，名实相符） |
+| `app/internal/web/backend.go` | `configOverview` 组装处加 `setup` 节（`hasUsableModel`/`hasDefaultModel`/`ready`） |
+| `app/internal/web/config.go` | `handleConfigOverview` 响应加 `setup`；（可选）加 `GET /api/config/providers`：内置 provider 列表 + baseUrl + 是否需要 key + 环境变量名 |
+| `ai/models.go` 或 `catalog/catalog.go` | `RegisterBuiltinProviders` 填 `Provider.EnvKeys`（`defaultEnvKeys` 表搬运），供上项导出 |
+| `app/desktop/services/config.go` | `Overview` 响应同步 `setup` 节 |
+| `app/desktop/frontend/app.js` | shim 接线 `/api/config`、`/api/config/auth`、`/api/config/settings` |
+| `ai/auth.go` | `MissingAPIKeyError` 文案改写（§3.4） |
+| `app/cmd/doge/main.go` | `--list-models` 改用 `AvailableModels`（标注不可用项或只列可用，名实相符） |
 
 ## 5. 前端改动清单
 
 | 端 | 改动 | 参照 |
 |---|---|---|
-| Web `internal/web/frontend/` | 向导组件（全屏遮罩 + 四步卡，`setup.ready` 判定入口）；设置 tab「密钥」；模型 tab 默认模型下拉；模型下拉"未配置密钥"徽标 | 设置 tab 容器（index.html:88-91）、`openMcp` 面板四件套、`openModelMenu` |
-| 桌面 `desktop/frontend/` | 同上四项（两份前端代码相似，逐项对齐）+ shim 接线 | 同上 |
+| Web `app/internal/web/frontend/` | 向导组件（全屏遮罩 + 四步卡，`setup.ready` 判定入口）；设置 tab「密钥」；模型 tab 默认模型下拉；模型下拉"未配置密钥"徽标 | 设置 tab 容器（index.html:88-91）、`openMcp` 面板四件套、`openModelMenu` |
+| 桌面 `app/desktop/frontend/` | 同上四项（两份前端代码相似，逐项对齐）+ shim 接线 | 同上 |
 
 向导组件保持原生 JS 零构建风格（一个 overlay div + 步骤状态机 + 三四个 API 调用），
 不引框架。

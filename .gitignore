@@ -19,7 +19,7 @@ research/
 /test/
 
 # local-only e2e harness for the desktop frontend (dev scaffold, not shipped)
-/desktop/e2e/
+/app/desktop/e2e/
 
 # internal notes & third-party extracted assets (not part of the open-source tree)
 /docs/internal/

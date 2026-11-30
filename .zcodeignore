@@ -18,6 +18,9 @@ research/
 # local two-node mesh test env (credentials/tokens — never commit)
 /test/
 
+# local-only e2e harness for the desktop frontend (dev scaffold, not shipped)
+/app/desktop/e2e/
+
 # ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
 .git/
 .hg/

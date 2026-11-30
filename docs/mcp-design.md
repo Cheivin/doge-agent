@@ -105,12 +105,12 @@ tools.describe / tools.call` 多调用编排，worker thread 30s 截止。
 doge 的工具链路（实现已核实）：
 
 - 工具是 `*agent.AgentTool{Name, Label, Description, Parameters(JSON Schema draft
-  2020-12), PrepareArguments, Execute(...)}`（`internal/agent/types.go`）。
+  2020-12), PrepareArguments, Execute(...)}`（`agent/types.go`）。
 - `NewAgentSession` 组装 toolset：默认 `tools.AllTools(ops)` + `opts.ExtraTools`
-  （`internal/coding/agent_session.go:160`）；`AppendExtraTools` / `SetExtraToolsBuilder`
+  （`harness/agent_session.go:160`）；`AppendExtraTools` / `SetExtraToolsBuilder`
   可在运行时加工具并重建 system prompt（mesh 工具即由此注入）。
 - `AgentTool` → provider 侧 `ai.Tool{Name, Description, Parameters}` 的转换在
-  `internal/agent/loop.go:859 toolsToLlm`；OpenAI Responses / Chat Completions /
+  `agent/loop.go:859 toolsToLlm`；OpenAI Responses / Chat Completions /
   Anthropic 三家 provider 都直接吃同一份 JSON Schema parameters
   （`openai_responses.go:118`、`openai_completions.go:96`、`anthropic_messages.go:100`）。
 - 参数校验 `ai.ValidateToolArguments`（`loop.go:618`），执行前过权限门
@@ -122,16 +122,16 @@ doge 的工具链路（实现已核实）：
 - 输出截断已有 `tools.MaxOutputBytes = 256 KiB`、`MaxOutputLines = 10000`
   （`tools.go:23`）。
 - 配置都在 `~/.doge/agent/`（`DOGE_CODING_AGENT_DIR` 覆盖），项目级 `.doge/` 合并
-  （`internal/coding/config.go`）。
+  （`harness/config.go`）。
 - 无现成 MCP 代码；社区里有「隐藏工具 + tool_search 检索才进上下文」的 schema
   延迟加载先例，与本设计的代理模式目标一致。
 
 ## 4. 总体架构
 
-新增 `internal/mcp/` 包，默认构建内置：
+新增 `mcp/` 包，默认构建内置：
 
 ```
-internal/mcp/
+mcp/
   config.go    mcp.json/.mcp.json/.doge/mcp.json 发现与合并（mcpServers + settings）
   manager.go   MCPManager：server 注册表、懒连接、空闲回收、进程级共享
   transport.go 基于 go-sdk 的 stdio / StreamableHTTP 客户端封装（Connect/ListTools/CallTool）
@@ -143,9 +143,9 @@ internal/mcp/
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ cmd/doge (main.go)                                        │
+│ app/cmd/doge (main.go)                                    │
 │   └── NewAgentSession ── ExtraToolsBuilder / AppendExtra   │
-│         └── internal/mcp.MCPManager（进程级单例，引用计数） │
+│         └── mcp.MCPManager（进程级单例，引用计数）          │
 │               ├─ config: 全局+项目 mcpServers 合并          │
 │               ├─ server registry: lazy spawn / idle 回收    │
 │               ├─ cache: 工具元数据磁盘缓存                   │
@@ -285,7 +285,7 @@ doge 无保留 `/mcp`）：
 
 ## 8. 实现记录
 
-已实现（`internal/mcp/`，默认构建内置，官方 go-sdk v1.7.0）：
+已实现（`mcp/`，默认构建内置，官方 go-sdk v1.7.0）：
 
 - **M1**：配置发现合并（agentDir/mcp.json → .doge/mcp.json → .mcp.json，字段级合并）、
   stdio 客户端（CommandTransport）、`mcp` 代理工具（search/describe/call/status/
@@ -299,7 +299,7 @@ doge 无保留 `/mcp`）：
 - **M3 子集**：`/mcp` TUI 命令（status/tools/reconnect/enable/disable/setup）、
   `--mcp-config/--no-mcp/--mcp-trace` CLI 参数、web API（GET /api/mcp +
   POST reconnect/enable/disable + /api/config 的 mcp 段）。
-- **自测**：`internal/mcp/mcp_test.go` — 配置合并、检索加权（hyphen/underscore
+- **自测**：`mcp/mcp_test.go` — 配置合并、检索加权（hyphen/underscore
   等价）、审批 glob、输出保护、fake stdio MCP server 端到端（真实子进程 +
   SDK 客户端打通 search/status/describe/call/direct/落盘）。
 

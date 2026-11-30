@@ -2,7 +2,7 @@
 
 
 用法、功能与配置的完整指南不再放这里，而是**随二进制内置**（源文件
-`internal/guide/guide.md`，`go:embed` 编译进产物），以**内嵌 `guide` 工具**暴露给
+`app/internal/guide/guide.md`，`go:embed` 编译进产物），以**内嵌 `guide` 工具**暴露给
 agent：不带参数返回模块列表（构建/启动命令/各配置文件/TUI/mesh/环境变量…），
 `module=<key>` 取该模块正文——渐进式披露，不占常驻 context。独立部署、无仓库
 文档的机器上同样可用，内容与本二进制版本一致。

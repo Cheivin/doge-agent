@@ -1,7 +1,7 @@
 # doge Web 控制台 HTTP / WebSocket API 规范
 
 版本：v5（文件上传与对话附件，见 §4.13）。用途：供外部团队据此设计自己的 Web UI 或客户端。所有字段、状态码、事件名均与代码
-（`internal/web/`、`internal/agent/`、`internal/ai/`）逐一核对。
+（`app/internal/web/`、`agent/`、`ai/`）逐一核对。
 
 ## 1. 总览
 

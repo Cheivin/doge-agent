@@ -28,7 +28,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 
 - 不做服务端闲时队列（doge 无后端，无对应物）；
 - 不安装系统 crontab / launchd（方向相反——crontab 在权限层属 `RiskSystem` 级，见
-  `internal/coding/permissions/risk.go`，无人值守默认拒绝）；
+  `harness/permissions/risk.go`，无人值守默认拒绝）；
 - 不做"进程退出后仍能触发"的守护（doge 无通用 daemon；边界见 §3.1"已知边界"）。
 
 ## 2. 现状盘点（调查结论）
@@ -64,7 +64,7 @@ agent 会话执行任务 prompt，结果留存可查、可回注当前会话。*
 ### 2.2 doge 侧可复用件
 
 - **headless 执行链（最佳同构）**：mesh 远端任务 `runTask`
-  （`internal/mesh/libp2p/agent_handler.go:213-338`）——fork 独立会话 →
+  （`app/internal/mesh/libp2p/agent_handler.go:213-338`）——fork 独立会话 →
   `RegisterActive` → `Subscribe(…, ConsumerHeadless)` → `go sess.Prompt(...)` +
   超时/中断 select → `resultFromSession` 提取结果。定时任务到点执行几乎照抄。
 - **fork 家族**：`ForkRemote` / `ForkRemoteTo`（`agent_session.go:1116-1177`）按
@@ -226,7 +226,7 @@ runs.jsonl 只存台账与摘要——不复制会话内容（对齐 mesh"结果
 
 ### 5.1 形态
 
-`internal/coding/automation/scheduler.go`：`Start(ctx)` 仿 `StartSweep`——先跑
+`automation/scheduler.go`：`Start(ctx)` 仿 `StartSweep`——先跑
 一轮、`time.Ticker` 20s、`ctx.Done` 退出；挂载在 `app.Assemble`，cancel 存入
 `App`（照 `sweepCancel` 模式）。文件不存在或无 active 任务时 tick 只做一次
 `os.Stat`（近乎零成本，惰性哲学）。外部变更（CLI/手工编辑/另一进程写入）靠
@@ -296,7 +296,7 @@ run := Run{ID: runID, Outcome: "running", …}          // 先写台账（fork �
 appendRuns(run)
 fork := sess.ForkAutomation(task.Cwd, task.Model, task.Level)
 fork.SessionManager().RegisterActive(fork)            // web 可实时观察
-unsub, _ := fork.Subscribe(noopOrProgress, coding.ConsumerHeadless)
+unsub, _ := fork.Subscribe(noopOrProgress, harness.ConsumerHeadless)
 done := make(chan error, 1)
 go func() { done <- fork.Prompt(task.Prompt) }()
 select {
@@ -322,7 +322,7 @@ unregister + unsub + runs.jsonl 回写终态
 ### 7.1 形态：单工具 action 多态
 
 不拆成 create/list/update/delete 四个独立工具，照 doge 自己的
-`mesh_forward` 惯例——一个 `automation` 工具（`internal/coding/automation/tool.go`，
+`mesh_forward` 惯例——一个 `automation` 工具（`automation/tool.go`，
 schema/Execute 仿 `forward_tool.go`）：
 
 ```
@@ -427,17 +427,17 @@ automation 轮照常保留 `mesh_forward` 等其它工具（只禁自我复制�
 
 | 文件 | 改动 |
 |---|---|
-| `internal/coding/automation/store.go` | 新增：Automation/Schedule/Run 类型、flock 读-改-写、双重校验、hash 感知 reload |
-| `internal/coding/automation/schedule.go` | 新增：computeNextRun（interval 锚点引擎 + cron 解析器）、一次性终态判定 |
-| `internal/coding/automation/scheduler.go` | 新增：Start(ctx) 20s tick（reload→终态推进→僵尸回收→认领）、misfire、退避 |
-| `internal/coding/automation/runner.go` | 新增：fork 执行链 + runs 台账 + reconcile + 会话回注 |
-| `internal/coding/automation/tool.go` | 新增：`automation` 工具（action 多态，仿 forward_tool） |
-| `internal/coding/session.go` | `SessionKindAutomation` 常量 |
-| `internal/coding/agent_session.go` | `ForkAutomation`；`SetPermissionAskHandler` 拒装 automation kind |
-| `internal/coding/config.go` | `AutomationsFile()`/`AutomationsDir()`；`EnsureAgentDir` 补目录 |
-| `internal/coding/settings.go` | `Automation` 节字段 + 默认值 |
-| `internal/app/app.go` | Assemble 挂 scheduler.Start（cancel 字段收口）、ExtraTools 注入工具 |
-| `internal/web/`（会话列表） | automation 会话归组显示（照远端任务会话） |
+| `automation/store.go` | 新增：Automation/Schedule/Run 类型、flock 读-改-写、双重校验、hash 感知 reload |
+| `automation/schedule.go` | 新增：computeNextRun（interval 锚点引擎 + cron 解析器）、一次性终态判定 |
+| `automation/scheduler.go` | 新增：Start(ctx) 20s tick（reload→终态推进→僵尸回收→认领）、misfire、退避 |
+| `automation/runner.go` | 新增：fork 执行链 + runs 台账 + reconcile + 会话回注 |
+| `automation/tool.go` | 新增：`automation` 工具（action 多态，仿 forward_tool） |
+| `harness/session.go` | `SessionKindAutomation` 常量 |
+| `harness/agent_session.go` | `ForkAutomation`；`SetPermissionAskHandler` 拒装 automation kind |
+| `harness/config.go` | `AutomationsFile()`/`AutomationsDir()`；`EnsureAgentDir` 补目录 |
+| `harness/settings.go` | `Automation` 节字段 + 默认值 |
+| `app/internal/app/app.go` | Assemble 挂 scheduler.Start（cancel 字段收口）、ExtraTools 注入工具 |
+| `app/internal/web/`（会话列表） | automation 会话归组显示（照远端任务会话） |
 
 P1 验收：单进程内 create→tick 认领→fork 执行→台账+回注闭环；双进程并存单飞；
 进程重启 reconcile；一次性错过终态；`-race` 全绿。
@@ -452,7 +452,7 @@ P1 验收：单进程内 create→tick 认领→fork 执行→台账+回注闭�
 | README（P2） | 新章节「定时任务」（Mesh 后） | — |
 | TUI（P3） | `/automations` overlay：列表 + 启停/删除 | `/mesh` overlay + cmdMenuItems |
 | CLI（P3） | `doge automation list/add/rm/enable/run`（跨进程写文件，调度器 tick 热生效） | mesh 子命令模式（自建 FlagSet） |
-| 桌面（P3） | `desktop/services/automations.go` + 前端 tab | skills.go 同构 |
+| 桌面（P3） | `app/desktop/services/automations.go` + 前端 tab | skills.go 同构 |
 
 ## 13. 分期实施
 
