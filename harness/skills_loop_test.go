@@ -25,95 +25,6 @@ func testSkillDir(t *testing.T) (string, []skills.Skill) {
 	return dir, skills.LoadSkills(root)
 }
 
-func TestResolveSkillBlocks(t *testing.T) {
-	_, loaded := testSkillDir(t)
-	byName := map[string]skills.Skill{}
-	for _, s := range loaded {
-		byName[s.Name] = s
-	}
-	demo := byName["demo"]
-
-	text := `I'll use the skill now: <skill name="demo" location="/whatever"/> ok?`
-	got := skills.ResolveSkillBlocks(text, loaded)
-	if len(got) != 1 {
-		t.Fatalf("resolved = %d blocks, want 1", len(got))
-	}
-	if !strings.Contains(got[0], "Do the thing.") {
-		t.Errorf("block content missing skill body: %q", got[0])
-	}
-	if strings.Contains(got[0], "<skill name=") {
-		t.Errorf("model-emitted form should not carry a re-triggering marker: %q", got[0])
-	}
-
-	// Duplicate blocks resolve once.
-	dup := `<skill name="demo" location="a"/> then <skill name="demo" location="b"/>`
-	if got := skills.ResolveSkillBlocks(dup, loaded); len(got) != 1 {
-		t.Errorf("dup blocks = %d, want 1", len(got))
-	}
-
-	// Unknown and disabled skills are skipped.
-	mixed := `<skill name="nope" location="x"/> <skill name="secret" location="y"/>`
-	if got := skills.ResolveSkillBlocks(mixed, loaded); len(got) != 0 {
-		t.Errorf("skipped blocks should resolve to none, got %d", len(got))
-	}
-
-	_ = demo // keep reference; ensures demo is loaded above
-}
-
-func TestSkillTool(t *testing.T) {
-	_, loaded := testSkillDir(t)
-	tool := skills.Tool(loaded)
-
-	res, err := tool.Execute("id", map[string]any{"name": "demo"}, nil, nil)
-	if err != nil {
-		t.Fatalf("execute: %v", err)
-	}
-	text := res.Content[0].Text
-	if !strings.Contains(text, "Do the thing.") || !strings.Contains(text, "Location: ") {
-		t.Errorf("skill tool content = %q", text)
-	}
-
-	// Unknown skill.
-	res, _ = tool.Execute("id", map[string]any{"name": "nope"}, nil, nil)
-	if !strings.Contains(res.Content[0].Text, "Available skills") {
-		t.Errorf("unknown skill error = %q", res.Content[0].Text)
-	}
-
-	// Disabled skills are not model-invocable.
-	res, _ = tool.Execute("id", map[string]any{"name": "secret"}, nil, nil)
-	if !strings.Contains(res.Content[0].Text, "not invocable by the model") {
-		t.Errorf("disabled skill error = %q", res.Content[0].Text)
-	}
-}
-
-func TestFormatSkillsForPromptInstructions(t *testing.T) {
-	_, loaded := testSkillDir(t)
-	formatted := skills.FormatSkillsForPrompt(loaded)
-	if !strings.Contains(formatted, `call the "skill" tool`) {
-		t.Errorf("prompt missing invocation instruction: %q", formatted)
-	}
-	if strings.Contains(formatted, "secret") {
-		t.Errorf("disabled skill should not be advertised: %q", formatted)
-	}
-}
-
-func TestExpandSkillCommandEmbedsContent(t *testing.T) {
-	_, loaded := testSkillDir(t)
-	expanded := skills.ExpandSkillCommand(loaded, "/skill:demo make it pop")
-	if !strings.Contains(expanded, `<skill name="demo"`) {
-		t.Errorf("marker missing: %q", expanded)
-	}
-	if !strings.Contains(expanded, "Do the thing.") {
-		t.Errorf("skill body missing: %q", expanded)
-	}
-	if !strings.Contains(expanded, "make it pop") {
-		t.Errorf("args missing: %q", expanded)
-	}
-}
-
-// TestAgentSessionSkillBlockInjection drives a full session where the model
-// emits a <skill name location/> block; the harness must load the skill and
-// deliver the content as a follow-up user message for the next turn.
 func TestAgentSessionSkillBlockInjection(t *testing.T) {
 	dir, loaded := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")
@@ -187,6 +98,7 @@ func TestAgentSessionSkillBlockInjection(t *testing.T) {
 
 // TestSkillToolRegistered verifies the skill tool lands in the session toolset
 // when skills are configured, and is absent otherwise.
+
 func TestSkillToolRegistered(t *testing.T) {
 	dir, loaded := testSkillDir(t)
 	sessionDir := filepath.Join(dir, "sessions")

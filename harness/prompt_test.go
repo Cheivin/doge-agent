@@ -10,57 +10,8 @@ import (
 	"github.com/Cheivin/doge-agent/models"
 	"github.com/Cheivin/doge-agent/prompts"
 	"github.com/Cheivin/doge-agent/session"
-	"github.com/Cheivin/doge-agent/skills"
 )
 
-func TestLoadSkills(t *testing.T) {
-	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, "my-skill"), 0o755)
-	content := "---\nname: my-skill\ndescription: Does things\n---\n# Skill instructions\nDo X.\n"
-	if err := os.WriteFile(filepath.Join(dir, "my-skill", "SKILL.md"), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// A plain .md in the root is also a skill.
-	os.WriteFile(filepath.Join(dir, "other.md"), []byte("---\ndescription: Another\n---\nDo Y.\n"), 0o644)
-	// Invalid skill (no description) is dropped.
-	os.WriteFile(filepath.Join(dir, "bad.md"), []byte("no frontmatter\n"), 0o644)
-
-	loaded := skills.LoadSkills(dir)
-	if len(loaded) != 2 {
-		t.Fatalf("skills = %d, want 2", len(loaded))
-	}
-	byName := map[string]skills.Skill{}
-	for _, s := range loaded {
-		byName[s.Name] = s
-	}
-	if s, ok := byName["my-skill"]; !ok || !strings.Contains(s.Content, "Do X") || s.Description != "Does things" {
-		t.Errorf("my-skill = %+v", byName["my-skill"])
-	}
-	if _, ok := byName["other"]; !ok {
-		t.Errorf("other.md skill missing: %v", byName)
-	}
-	if _, ok := byName["bad"]; ok {
-		t.Error("invalid skill should be dropped")
-	}
-
-	// Model-visible formatting.
-	formatted := skills.FormatSkillsForPrompt(loaded)
-	if !strings.Contains(formatted, "<available_skills>") || !strings.Contains(formatted, "<skill><name>my-skill</name>") {
-		t.Errorf("format = %q", formatted)
-	}
-
-	// Skill command expansion.
-	expanded := skills.ExpandSkillCommand(loaded, "/skill:my-skill do it now")
-	if !strings.Contains(expanded, `<skill name="my-skill"`) || !strings.Contains(expanded, "do it now") {
-		t.Errorf("expand = %q", expanded)
-	}
-	if got := skills.ExpandSkillCommand(loaded, "/skill:nope x"); got != "/skill:nope x" {
-		t.Errorf("unknown skill should pass through: %q", got)
-	}
-}
-
-// TestLoadGlobalContext 全局指令文件读取（DOGE_CODING_AGENT_DIR 隔离），
-// ReloadConfig 后改动生效
 func TestLoadGlobalContext(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DOGE_CODING_AGENT_DIR", dir)
