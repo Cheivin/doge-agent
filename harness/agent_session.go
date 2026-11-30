@@ -98,11 +98,9 @@ type AgentSession struct {
 	// builds its own instance bound to itself, so async results route back to
 	// the session that dispatched instead of the shared one.
 	extraToolsBuilder func(*AgentSession) []*agent.AgentTool
-	// mcp 工具组（mcp 代理 + direct 提升），main 启动时注入一次。会话级启停
-	// 记录在 mcpDesired，由 ReloadConfig 落地（见 agent_session_mcp.go）。
-	mcpTools   []*agent.AgentTool
-	mcpMounted bool
-	mcpDesired *bool
+	// toolGroups 可整体挂载/卸载的工具组（如 mcp 代理 + direct 提升），
+	// 启动时注入一次。会话级启停记录 desired，由 ReloadConfig 落地。
+	toolGroups map[string]*toolGroup
 	// cwdCell binds the tool operations to this session's working directory
 	// (never the process cwd), so several agents can work side by side in
 	// different directories.
@@ -673,7 +671,7 @@ func (s *AgentSession) ReloadConfig() error {
 		s.refreshCurrentModel()
 	}
 	// 会话级 MCP 启停在这里落地（用户手动重载才生效）
-	s.applyMcp()
+	s.applyToolGroups()
 	// 技能目录热刷新（skills-zip apply / 手动装技能后生效入口）
 	s.reloadSkills()
 	// 上下文文件（全局/项目 AGENTS.md）热重读：改完 /reload 即生效
@@ -1103,12 +1101,16 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 		fork.extraToolsBuilder = s.extraToolsBuilder
 		fork.addSessionTools(s.extraToolsBuilder(fork))
 	}
-	// mcp 工具组与挂载状态随 fork 继承：extraTools 已按挂载态复制，这里补上
+	// 工具组引用与挂载状态随 fork 继承：extraTools 已按挂载态复制，这里补上
 	// 组引用与状态，fork 内的启停同样走 pending → Reload 生效。
 	s.mu.Lock()
 	fork.mu.Lock()
-	fork.mcpTools = s.mcpTools
-	fork.mcpMounted = s.mcpMounted
+	if fork.toolGroups == nil {
+		fork.toolGroups = map[string]*toolGroup{}
+	}
+	for name, g := range s.toolGroups {
+		fork.toolGroups[name] = &toolGroup{tools: g.tools, mounted: g.mounted}
+	}
 	fork.mu.Unlock()
 	s.mu.Unlock()
 	return fork, nil
