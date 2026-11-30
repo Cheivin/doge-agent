@@ -49,7 +49,11 @@ func (s *server) connect(ctx context.Context) error {
 	s.mu.Unlock()
 
 	s.mgr.logf("[mcp] %s connecting", s.name)
-	client := mcp.NewClient(&mcp.Implementation{Name: "doge", Version: s.mgr.version}, nil)
+	name := s.mgr.opts.ClientName
+	if name == "" {
+		name = "mcp-client"
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: name, Version: s.mgr.version}, nil)
 	transport, err := s.transport()
 	if err != nil {
 		return err

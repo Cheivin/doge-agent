@@ -48,5 +48,4 @@ var builtinRules = []struct {
 	{pattern: "printenv *KEY*", hard: false},
 	{pattern: "cat ~/.ssh/*", hard: false},
 	{pattern: "cat */auth.json", hard: false},
-	{pattern: "cat */.doge/agent/auth.json", hard: false},
 }

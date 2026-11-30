@@ -76,20 +76,21 @@ type Config struct {
 }
 
 // McpFilePaths 返回 MCP 配置发现路径（高优先级在后）：
-// 全局 agentDir/mcp.json → 项目 .doge/mcp.json → 项目共享 .mcp.json。
-// override 非空时替换全局路径（--mcp-config）。
-func McpFilePaths(agentDir, cwd, override string) []string {
+// 全局 agentDir/mcp.json → 项目 <projectDir>/mcp.json → 项目共享 .mcp.json。
+// projectDir 是项目配置目录名（如 ".agent"），空则跳过该层；override 非空时
+// 替换全局路径（--mcp-config）。
+func McpFilePaths(agentDir, cwd, projectDir, override string) []string {
 	paths := make([]string, 0, 3)
 	if override != "" {
 		paths = append(paths, override)
-	} else {
+	} else if agentDir != "" {
 		paths = append(paths, filepath.Join(agentDir, "mcp.json"))
 	}
 	if cwd != "" {
-		paths = append(paths,
-			filepath.Join(cwd, ".doge", "mcp.json"),
-			filepath.Join(cwd, ".mcp.json"),
-		)
+		if projectDir != "" {
+			paths = append(paths, filepath.Join(cwd, projectDir, "mcp.json"))
+		}
+		paths = append(paths, filepath.Join(cwd, ".mcp.json"))
 	}
 	return paths
 }

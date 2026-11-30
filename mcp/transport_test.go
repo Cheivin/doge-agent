@@ -23,7 +23,7 @@ func TestHTTPHeadersApplied(t *testing.T) {
 	defer ts.Close()
 
 	t.Setenv("DOGE_TEST_TOKEN", "tok-123")
-	s := &server{name: "h", mgr: New(Options{Version: "test"}), cfg: &Server{
+	s := &server{name: "h", mgr: New(Options{ProjectDir: ".doge", Version: "test"}), cfg: &Server{
 		URL: ts.URL,
 		Headers: map[string]string{
 			"Authorization": "Bearer ${DOGE_TEST_TOKEN}",
@@ -75,7 +75,7 @@ func TestTransportInference(t *testing.T) {
 		}
 	}
 	// 无 command/url 的构造报错
-	s := &server{name: "bad", cfg: &Server{Type: "stdio"}, mgr: New(Options{Version: "test"})}
+	s := &server{name: "bad", cfg: &Server{Type: "stdio"}, mgr: New(Options{ProjectDir: ".doge", Version: "test"})}
 	if _, err := s.transport(); err == nil {
 		t.Fatal("missing command/url must error")
 	}

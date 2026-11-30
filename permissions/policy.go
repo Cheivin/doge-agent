@@ -284,7 +284,7 @@ func levelRank(v string) int {
 }
 
 // DefaultPaths returns the global policy path and the project policy path.
-// projectDir is the project config directory (e.g. cwd/.doge); empty skips the
+// projectDir is the project config directory (e.g. cwd/.agent); empty skips the
 // project layer, so the library carries no fixed directory name.
 func DefaultPaths(agentDir, projectDir string) []string {
 	var paths []string
@@ -299,7 +299,7 @@ func DefaultPaths(agentDir, projectDir string) []string {
 
 // UnattendedPolicy derives the policy for unattended sessions (remote mesh
 // task forks, automation runs): the external-directory guard is forced to
-// deny so a task cannot read ~/.doge/agent (auth.json, mesh-key) or rewrite
+// deny so a task cannot read host credentials or rewrite
 // permissions.json/automations.json to escalate, with explicit exceptions for
 // the given absolute directory prefixes (the uploads staging dir — remote
 // tasks receive files there). The base policy is deep-copied; the caller's

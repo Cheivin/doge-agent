@@ -24,11 +24,12 @@ import (
 type CodeCaller func(name string, args map[string]any) (output string, isError bool, err error)
 
 // CodeTool returns the PTC-style code execution tool: the model writes a
-// script (JS or Python) that orchestrates tool calls through the generated
-// doge_tools module. Each script-side call is routed back to the host over
+// script (JS or Python) that orchestrates tool calls through a generated
+// tools module (named after the host's EnvPrefix, e.g. DOGE → doge_tools). Each script-side call is routed back to the host over
 // fd3 (JSON-RPC), where it goes through the permission policy and the real
 // tool implementation. The caller is taken from ops.CodeCaller (per-session).
 func CodeTool(ops *Operations) *agent.AgentTool {
+	module := codeModuleName(ops.EnvPrefix)
 	return &agent.AgentTool{
 		Name: "code",
 		Description: `Execute a script (JavaScript or Python) that orchestrates tool calls programmatically. ` +
@@ -36,8 +37,8 @@ func CodeTool(ops *Operations) *agent.AgentTool {
 			`(e.g. counting occurrences across files, summing values, processing many paths) — one script ` +
 			`replaces many individual read/bash calls and keeps the context small. ` +
 			`Use for batch operations, data aggregation, and multi-step sequences with dependencies. ` +
-			`In the script, import the generated doge_tools module: JavaScript: const tools = require('./doge_tools'); ` +
-			`Python: import doge_tools. Available async functions: read({path}), write({path, content}), ` +
+			`In the script, import the generated ` + module + ` module: JavaScript: const tools = require('./` + module + `'); ` +
+			`Python: import ` + module + `. Available async functions: read({path}), write({path, content}), ` +
 			`edit({path, edits}), bash({command, timeout}), grep({pattern, path}), find({path, pattern}), ls({path}). ` +
 			`Each returns {output, isError}. Process/filter/aggregate data in the script and print only the ` +
 			`conclusion with console.log/print — the script's stdout is what the model sees. ` +
@@ -52,7 +53,7 @@ func CodeTool(ops *Operations) *agent.AgentTool {
 				},
 				"script": map[string]any{
 					"type":        "string",
-					"description": "The script source. Use tools.read/bash/etc. from doge_tools and print the result.",
+					"description": "The script source. Use tools.read/bash/etc. from " + module + " and print the result.",
 				},
 				"timeout": map[string]any{
 					"type":        "number",
@@ -72,7 +73,7 @@ func CodeTool(ops *Operations) *agent.AgentTool {
 			if timeout <= 0 {
 				timeout = 120
 			}
-			out, err := runCodeScript(ctx, ops.CodeCaller, language, script, timeout)
+			out, err := runCodeScript(ctx, ops.CodeCaller, language, script, timeout, ops.EnvPrefix)
 			if err != nil {
 				return ToolError(err.Error()), nil
 			}
@@ -81,43 +82,66 @@ func CodeTool(ops *Operations) *agent.AgentTool {
 	}
 }
 
+// codeEnvName 返回带前缀的环境变量名（前缀为空 → 空名，表示不读覆盖）
+func codeEnvName(prefix, suffix string) string {
+	if prefix == "" {
+		return ""
+	}
+	return prefix + "_" + suffix
+}
+
+// codeModuleName 返回脚本侧工具模块名：<前缀小写>_tools（无前缀 → agent_tools）
+func codeModuleName(prefix string) string {
+	if prefix == "" {
+		return "agent_tools"
+	}
+	return strings.ToLower(prefix) + "_tools"
+}
+
 // probeRuntime resolves the interpreter for a language, honoring the
-// DOGE_CODE_RUNTIME override ("node" or "python3").
-func probeRuntime(language string) (string, error) {
+// <PREFIX>_CODE_RUNTIME override ("node" or "python3").
+func probeRuntime(language, prefix string) (string, error) {
 	want := "node"
 	if language == "python" {
 		want = "python3"
 	}
-	if forced := os.Getenv("DOGE_CODE_RUNTIME"); forced != "" {
-		switch forced {
-		case "node", "python3", "python":
-			if forced == "python" {
-				forced = "python3"
+	env := codeEnvName(prefix, "CODE_RUNTIME")
+	if env != "" {
+		if forced := os.Getenv(env); forced != "" {
+			switch forced {
+			case "node", "python3", "python":
+				if forced == "python" {
+					forced = "python3"
+				}
+				if _, err := exec.LookPath(forced); err != nil {
+					return "", fmt.Errorf("%s=%s 不可用: %v", env, forced, err)
+				}
+				return forced, nil
+			default:
+				return "", fmt.Errorf("%s 只支持 node 或 python3，收到 %q", env, forced)
 			}
-			if _, err := exec.LookPath(forced); err != nil {
-				return "", fmt.Errorf("DOGE_CODE_RUNTIME=%s 不可用: %v", forced, err)
-			}
-			return forced, nil
-		default:
-			return "", fmt.Errorf("DOGE_CODE_RUNTIME 只支持 node 或 python3，收到 %q", forced)
 		}
 	}
 	path, err := exec.LookPath(want)
 	if err != nil {
-		return "", fmt.Errorf("未找到 %s：code 工具需要安装 node 或 python3（可设 DOGE_CODE_RUNTIME 指定）", want)
+		hint := ""
+		if env != "" {
+			hint = "（可设 " + env + " 指定）"
+		}
+		return "", fmt.Errorf("未找到 %s：code 工具需要安装 node 或 python3%s", want, hint)
 	}
 	return path, nil
 }
 
-// runCodeScript executes a script with the doge_tools module on fd3 and
+// runCodeScript executes a script with the generated tools module on fd3 and
 // returns the captured stdout (truncated).
-func runCodeScript(ctx context.Context, caller CodeCaller, language, script string, timeout int) (string, error) {
-	runtime, err := probeRuntime(language)
+func runCodeScript(ctx context.Context, caller CodeCaller, language, script string, timeout int, prefix string) (string, error) {
+	runtime, err := probeRuntime(language, prefix)
 	if err != nil {
 		return "", err
 	}
 
-	dir, err := os.MkdirTemp("", "doge-code-*")
+	dir, err := os.MkdirTemp("", "agent-code-*")
 	if err != nil {
 		return "", err
 	}
@@ -125,7 +149,7 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 
 	var scriptPath, modulePath string
 	if language == "python" {
-		modulePath = filepath.Join(dir, "doge_tools.py")
+		modulePath = filepath.Join(dir, codeModuleName(prefix)+".py")
 		scriptPath = filepath.Join(dir, "main.py")
 		if err := os.WriteFile(modulePath, []byte(pythonToolsModule), 0o644); err != nil {
 			return "", err
@@ -134,7 +158,7 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 			return "", err
 		}
 	} else {
-		modulePath = filepath.Join(dir, "doge_tools.js")
+		modulePath = filepath.Join(dir, codeModuleName(prefix)+".js")
 		scriptPath = filepath.Join(dir, "main.js")
 		if err := os.WriteFile(modulePath, []byte(jsToolsModule), 0o644); err != nil {
 			return "", err
@@ -186,7 +210,7 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 		defer close(rpcDone)
 		scanner := bufio.NewScanner(hostEnd)
 		for scanner.Scan() {
-			if os.Getenv("DOGE_CODE_DEBUG") != "" {
+			if env := codeEnvName(prefix, "CODE_DEBUG"); env != "" && os.Getenv(env) != "" {
 				fmt.Fprintf(os.Stderr, "[code-rpc] recv: %s\n", scanner.Text())
 			}
 			var req struct {
@@ -212,7 +236,7 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 				}
 			}
 			data, _ := json.Marshal(resp)
-			if os.Getenv("DOGE_CODE_DEBUG") != "" {
+			if env := codeEnvName(prefix, "CODE_DEBUG"); env != "" && os.Getenv(env) != "" {
 				fmt.Fprintf(os.Stderr, "[code-rpc] send: %s\n", string(data))
 			}
 			if _, err := hostEnd.Write(append(data, '\n')); err != nil {
@@ -266,12 +290,12 @@ func (w *syncWriter) String() string {
 
 // jsToolsModule is injected into the script's directory; the model's script
 // requires it and calls the exported functions.
-const jsToolsModule = `// Generated by doge. Tool calls are routed to the host and checked by
-// doge's permission layer.
+const jsToolsModule = `// Generated by the agent harness. Tool calls are routed to the host and
+// checked by its permission layer.
 'use strict';
 const fs = require('fs');
 
-// fd 3 is a pipe to the doge host. net.Socket cannot wrap pipe fds, so we
+// fd 3 is a pipe to the agent host. net.Socket cannot wrap pipe fds, so we
 // use synchronous fd reads/writes with a line-buffered protocol.
 let rpcBuf = Buffer.alloc(0);
 function rpcRead() {
@@ -336,8 +360,8 @@ module.exports = tools;
 `
 
 // pythonToolsModule is the Python counterpart of jsToolsModule.
-const pythonToolsModule = `# Generated by doge. Tool calls are routed to the host and checked by
-# doge's permission layer.
+const pythonToolsModule = `# Generated by the agent harness. Tool calls are routed to the host and
+# checked by its permission layer.
 import json
 import os
 import threading

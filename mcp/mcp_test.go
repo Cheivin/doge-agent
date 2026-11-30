@@ -63,11 +63,11 @@ func TestConfigMerge(t *testing.T) {
 
 // TestConfigPaths 验证发现路径顺序与 override
 func TestConfigPaths(t *testing.T) {
-	paths := McpFilePaths("/ag", "/cwd", "")
+	paths := McpFilePaths("/ag", "/cwd", ".doge", "")
 	if len(paths) != 3 || paths[0] != "/ag/mcp.json" || paths[2] != "/cwd/.mcp.json" {
 		t.Fatalf("paths = %v", paths)
 	}
-	paths = McpFilePaths("/ag", "/cwd", "/tmp/custom.json")
+	paths = McpFilePaths("/ag", "/cwd", ".doge", "/tmp/custom.json")
 	if paths[0] != "/tmp/custom.json" {
 		t.Fatalf("override not honored: %v", paths)
 	}
@@ -77,7 +77,7 @@ func TestConfigPaths(t *testing.T) {
 
 // newTestManager 构造一个带内嵌工具元数据的 manager（不连接任何 server）
 func newTestManager(t *testing.T) *Manager {
-	m := New(Options{AgentDir: t.TempDir(), Cwd: t.TempDir(), Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: t.TempDir(), Cwd: t.TempDir(), Version: "test"})
 	m.cfg = &Config{McpServers: map[string]*Server{
 		"ctx": {Command: "npx"},
 		"web": {Command: "npx"},
@@ -159,7 +159,7 @@ func TestOutputProtection(t *testing.T) {
 		Data:     []byte("aGVsbG8="), // base64("hello")
 	}}}
 	out = formatResult(img)
-	if !strings.Contains(out, "已保存") || !strings.Contains(out, "doge-mcp-") {
+	if !strings.Contains(out, "已保存") || !strings.Contains(out, "mcp-") {
 		t.Fatalf("binary spill failed: %q", out)
 	}
 	// 错误结果前缀
@@ -278,7 +278,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := New(Options{AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestEndToEnd(t *testing.T) {
 // TestProxyNoServer 未配置任何 server：不建缓存目录、不初始化
 func TestProxyNoServer(t *testing.T) {
 	dir := t.TempDir()
-	m := New(Options{AgentDir: dir, Cwd: dir, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestConnectSingleFlight(t *testing.T) {
 	if err := os.WriteFile(cfgPath, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +465,7 @@ func TestReconnect(t *testing.T) {
 	if err := os.WriteFile(cfgPath, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}

@@ -65,7 +65,7 @@ func spillBinary(mimeType string, data []byte) string {
 
 // writeTemp 写临时文件（os.CreateTemp 自动建在系统临时目录）
 func writeTemp(data []byte) string {
-	f, err := os.CreateTemp("", "doge-mcp-*")
+	f, err := os.CreateTemp("", "mcp-*")
 	if err != nil {
 		return "<无法创建临时文件>"
 	}

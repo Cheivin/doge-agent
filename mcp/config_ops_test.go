@@ -23,7 +23,7 @@ func TestUpsertRemoveReload(t *testing.T) {
 	cfgPath := filepath.Join(dir, "mcp.json")
 	writeTestConfig(t, cfgPath, `{"mcpServers":{"fake":{"command":"/bin/true"}}}`)
 
-	m := New(Options{AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func waitCond(t *testing.T, d time.Duration, fn func() bool) {
 // reload（跨文件优先级）后仍然保持。
 func TestSetServerFlags(t *testing.T) {
 	dir := t.TempDir()
-	m := New(Options{AgentDir: dir, Cwd: dir, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, Version: "test"})
 	m.cfg = &Config{
 		McpServers: map[string]*Server{
 			"fake": {
@@ -227,7 +227,7 @@ func TestDisabledServerLifecycle(t *testing.T) {
 	data, _ := json.Marshal(cfg)
 	writeTestConfig(t, cfgPath, string(data))
 
-	m := New(Options{AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
+	m := New(Options{ProjectDir: ".doge", AgentDir: dir, Cwd: dir, ConfigPath: cfgPath, Version: "test"})
 	if err := m.Discover(); err != nil {
 		t.Fatal(err)
 	}

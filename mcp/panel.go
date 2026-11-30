@@ -106,7 +106,8 @@ func (m *Manager) tryRefresh(serverName string) bool {
 func (m *Manager) statusText() string {
 	infos := m.Servers()
 	if len(infos) == 0 {
-		return "未配置 MCP server（在 ~/.doge/agent/mcp.json、<cwd>/.doge/mcp.json 或 .mcp.json 里加 mcpServers）"
+		paths := McpFilePaths(m.opts.AgentDir, m.opts.Cwd, m.opts.ProjectDir, m.opts.ConfigPath)
+		return "未配置 MCP server（在 " + strings.Join(paths, "、") + " 里加 mcpServers）"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "MCP 服务器 (%d):\n", len(infos))

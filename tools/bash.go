@@ -58,11 +58,15 @@ func BashTool(ops *Operations) *agent.AgentTool {
 				}
 			}
 
+			var sessionEnv []string
+			if ops.EnvPrefix != "" {
+				sessionEnv = []string{
+					ops.EnvPrefix + "_SESSION_ID=" + ops.SessionID,
+					ops.EnvPrefix + "_SESSION_FILE=" + ops.SessionFile,
+				}
+			}
 			result, execErr := ops.Exec(execCtx, command, ExecOptions{
-				SessionEnv: []string{
-					"DOGE_SESSION_ID=" + ops.SessionID,
-					"DOGE_SESSION_FILE=" + ops.SessionFile,
-				},
+				SessionEnv: sessionEnv,
 				OnOutput: func(chunk []byte) {
 					acc.Write(chunk)
 					emitAccumulated(false)

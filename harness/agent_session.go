@@ -196,6 +196,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	toolSet := opts.Tools
 	if toolSet == nil {
 		ops := tools.WithCwd(tools.LocalOperations(), s.cwdCell)
+		ops.EnvPrefix = s.identity.EnvPrefix
 		ops.SessionID = s.Session.Header.ID
 		ops.SessionFile = s.Session.FilePath
 		ops.CodeCaller = s.codeToolCaller
@@ -1160,6 +1161,7 @@ func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel
 	// identity (never the receiver's), so concurrent remote tasks in different
 	// directories never interfere.
 	ops := tools.WithCwd(tools.LocalOperations(), tools.NewCwdCell(cwd))
+	ops.EnvPrefix = s.identity.EnvPrefix
 	ops.SessionID = sess.Header.ID
 	ops.SessionFile = sess.FilePath
 

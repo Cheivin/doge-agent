@@ -62,8 +62,7 @@ type sumCacheEntry struct {
 	sum     SessionSummary
 }
 
-// NewSessionManager creates a manager rooted at dir (e.g.
-// ~/.doge/agent/sessions).
+// NewSessionManager creates a manager rooted at dir (the host's session store).
 func NewSessionManager(dir string) *SessionManager {
 	return &SessionManager{dir: dir}
 }

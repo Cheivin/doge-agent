@@ -34,7 +34,7 @@ type ExecOptions struct {
 	CommandPrefix string
 	// OnOutput streams stdout+stderr chunks as they are produced.
 	OnOutput func(chunk []byte)
-	// SessionEnv are extra environment variables (DOGE_SESSION_ID etc).
+	// SessionEnv are extra environment variables (<EnvPrefix>_SESSION_ID etc).
 	SessionEnv []string
 }
 
@@ -60,10 +60,14 @@ type Operations struct {
 	// nil; cwd-bound operations override it).
 	Abs func(path string) (string, error)
 
+	// EnvPrefix 是注入子进程的环境变量前缀（如 "APP" → APP_SESSION_ID）；
+	// 空 = 不注入，code 工具也不读 <PREFIX>_CODE_RUNTIME 之类的覆盖。
+	EnvPrefix string
+
 	// SessionID and SessionFile identify the owning session; they are injected
-	// as DOGE_SESSION_* into child processes. These are per-session fields:
-	// concurrent sessions each carry their own Operations (and are idle when
-	// swapped), so no cross-session sharing happens here.
+	// as <EnvPrefix>_SESSION_* into child processes. These are per-session
+	// fields: concurrent sessions each carry their own Operations (and are
+	// idle when swapped), so no cross-session sharing happens here.
 	SessionID   string
 	SessionFile string
 
@@ -148,6 +152,7 @@ func WithCwd(ops *Operations, cell *CwdCell) *Operations {
 			return filepath.Join(cwd, path), nil
 		},
 		// Carry per-session state through the wrapper so bash/code tools see it.
+		EnvPrefix:   ops.EnvPrefix,
 		SessionID:   ops.SessionID,
 		SessionFile: ops.SessionFile,
 		CodeCaller:  ops.CodeCaller,

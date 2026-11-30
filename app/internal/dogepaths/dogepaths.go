@@ -12,6 +12,9 @@ import (
 
 const configDirName = ".doge"
 
+// ProjectDirName 返回 doge 的项目配置目录名（".doge"）。
+func ProjectDirName() string { return configDirName }
+
 // AgentDir returns ~/.doge/agent (or DOGE_CODING_AGENT_DIR).
 func AgentDir() string {
 	if v := os.Getenv("DOGE_CODING_AGENT_DIR"); v != "" {

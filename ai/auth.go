@@ -74,17 +74,14 @@ func ResolveAPIKey(model *Model, opts *StreamOptions, store CredentialStore) str
 	return ""
 }
 
-// MissingAPIKeyError builds the guidance message shown when no key is found.
-// The message is shared by all three UIs (TUI/Web/desktop): it points to the
-// settings → keys panel, the provider's env vars, and the auth.json path, so
-// a first-run user knows every way out without reading docs.
+// MissingAPIKeyError builds the library-neutral guidance message shown when no
+// key is found. Hosts append their own settings/credential guidance via
+// Options.AuthHint, so the library carries no product-specific paths.
 func MissingAPIKeyError(model *Model) error {
 	envs := envKeysFor(model.Provider)
 	if len(envs) == 0 {
-		return fmt.Errorf("no API key for provider %q. 在设置 → 密钥中添加，或将密钥写入 ~/.doge/agent/auth.json", model.Provider)
+		return fmt.Errorf("no API key for provider %q. Configure credentials first", model.Provider)
 	}
-	return fmt.Errorf(
-		"no API key for provider %q. 在设置 → 密钥中添加，或设置环境变量 %s，或将密钥写入 ~/.doge/agent/auth.json",
-		model.Provider, strings.Join(envs, " 或 "),
-	)
+	return fmt.Errorf("no API key for provider %q. Set %s or configure credentials",
+		model.Provider, strings.Join(envs, " or "))
 }

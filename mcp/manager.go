@@ -20,6 +20,10 @@ import (
 type Options struct {
 	AgentDir string
 	Cwd      string
+	// ProjectDir 项目配置目录名（如 ".agent"）；空 = 不读项目目录下的 mcp.json。
+	ProjectDir string
+	// ClientName MCP 客户端标识（空 = "mcp-client"）。
+	ClientName string
 	// ConfigPath 覆盖全局配置文件位置（--mcp-config）
 	ConfigPath string
 	// NoMcp 完全禁用 MCP（--no-mcp）
@@ -62,7 +66,7 @@ type Manager struct {
 	servers map[string]*server
 	ready   bool // Discover 已完成
 	trace   bool // 请求级调试日志
-	// writePath 是 API/面板写入配置的主文件（默认 <cwd>/.doge/mcp.json，
+	// writePath 是 API/面板写入配置的主文件（默认 <cwd>/<projectDir>/mcp.json，
 	// 无 cwd 回退 <agentDir>/mcp.json；--mcp-config 可覆盖）。所有
 	// enable/disable/direct/autostart/upsert 均落此处：开关类字段靠
 	// LoadConfigs 的「键存在即生效」叠加到全局/共享定义上，删除也只影响
@@ -80,9 +84,9 @@ type Manager struct {
 func New(opts Options) *Manager {
 	writePath := opts.ConfigPath
 	if writePath == "" {
-		if opts.Cwd != "" {
-			writePath = filepath.Join(opts.Cwd, ".doge", "mcp.json")
-		} else {
+		if opts.Cwd != "" && opts.ProjectDir != "" {
+			writePath = filepath.Join(opts.Cwd, opts.ProjectDir, "mcp.json")
+		} else if opts.AgentDir != "" {
 			writePath = filepath.Join(opts.AgentDir, "mcp.json")
 		}
 	}
@@ -103,7 +107,7 @@ func (m *Manager) Discover() error {
 	if m.opts.NoMcp {
 		return nil
 	}
-	paths := McpFilePaths(m.opts.AgentDir, m.opts.Cwd, m.opts.ConfigPath)
+	paths := McpFilePaths(m.opts.AgentDir, m.opts.Cwd, m.opts.ProjectDir, m.opts.ConfigPath)
 	cfg, err := LoadConfigs(paths)
 	if err != nil {
 		logx.Warnf("[mcp] config load: %v", err)
@@ -247,7 +251,7 @@ func (m *Manager) Reconnect(name string) error {
 }
 
 // SetEnabled 启用/禁用 server：更新内存状态，并写 disabled 字段到项目
-// .doge/mcp.json（不改源配置文件）。禁用的 server 留在注册表里（面板可见），
+// <projectDir>/mcp.json（不改源配置文件）。禁用的 server 留在注册表里（面板可见），
 // 只是不连接、不被调用、不参与检索。
 func (m *Manager) SetEnabled(name string, enabled bool) error {
 	name = strings.TrimSpace(name)
@@ -286,7 +290,7 @@ func (m *Manager) SetEnabled(name string, enabled bool) error {
 }
 
 // SetServerDirect 切换某 server 是否把工具提升为一等工具（directTools=true=
-// 全部提升）。同步内存状态并持久化到项目 .doge/mcp.json；关闭时写显式 false，
+// 全部提升）。同步内存状态并持久化到项目 <projectDir>/mcp.json；关闭时写显式 false，
 // 可覆盖全局/共享配置里的 true。工具组重建由调用方 redistribute。
 func (m *Manager) SetServerDirect(name string, on bool) error {
 	if err := m.setServerFlag(name, func(s *Server) {
@@ -375,7 +379,7 @@ func (m *Manager) WritePath() string {
 // 由 POST /api/mcp/reload 或 TUI 重新发现手动触发，不自动生效。
 func (m *Manager) Reload() error { return m.Discover() }
 
-// UpsertServers 把一批 server 定义写入项目 .doge/mcp.json（与社区工具的
+// UpsertServers 把一批 server 定义写入项目 <projectDir>/mcp.json（与社区工具的
 // mcpServers 粘贴格式一致：{"name": {"type":"stdio","command":...}}，可多项；
 // 已有项字段级合并）。不改动运行状态——需 POST /api/mcp/reload（或重启）
 // 重新发现才生效。任一项非法则整体不写入。
@@ -445,7 +449,7 @@ func (m *Manager) projectServerEntry(name string) *Server {
 	return cfg.McpServers[name]
 }
 
-// RemoveServer 从项目 .doge/mcp.json 删除一个 server 定义。定义在全局/共享
+// RemoveServer 从项目 <projectDir>/mcp.json 删除一个 server 定义。定义在全局/共享
 // 配置里的 server 无法从这里删除（返回错误，请改用 disable）。
 func (m *Manager) RemoveServer(name string) error {
 	name = strings.TrimSpace(name)
@@ -462,7 +466,7 @@ func (m *Manager) RemoveServer(name string) error {
 		return err
 	}
 	if !inProject {
-		return fmt.Errorf("server %q 不在项目 .doge/mcp.json 中（定义于全局/共享配置，请编辑源文件或使用禁用）", name)
+		return fmt.Errorf("server %q 不在项目 <projectDir>/mcp.json 中（定义于全局/共享配置，请编辑源文件或使用禁用）", name)
 	}
 	logx.Infof("[mcp] project config removed server %s (reload to apply)", name)
 	return nil
@@ -498,7 +502,7 @@ func (m *Manager) setDisabledOnFile(name string, enabled bool) error {
 	})
 }
 
-// Setup 向写入主文件（默认 <cwd>/.doge/mcp.json；--mcp-config 覆盖）
+// Setup 向写入主文件（默认 <cwd>/<projectDir>/mcp.json；--mcp-config 覆盖）
 // 写入一个 mcpServers 模板；若文件已存在则报错不覆盖。写完立即重新发现。
 func (m *Manager) Setup() error {
 	if _, err := os.Stat(m.writePath); err == nil {

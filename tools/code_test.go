@@ -25,7 +25,7 @@ func fakeCaller(name string, args map[string]any) (string, bool, error) {
 }
 
 func TestCodeToolJS(t *testing.T) {
-	ops := &Operations{CodeCaller: fakeCaller}
+	ops := &Operations{CodeCaller: fakeCaller, EnvPrefix: "DOGE"}
 	tool := CodeTool(ops)
 	result, err := tool.Execute("t1", map[string]any{
 		"language": "js",
@@ -49,7 +49,7 @@ const tools = require('./doge_tools');
 }
 
 func TestCodeToolPython(t *testing.T) {
-	ops := &Operations{CodeCaller: fakeCaller}
+	ops := &Operations{CodeCaller: fakeCaller, EnvPrefix: "DOGE"}
 	tool := CodeTool(ops)
 	result, err := tool.Execute("t2", map[string]any{
 		"language": "python",
@@ -71,7 +71,7 @@ print('RESULT:' + r1['output'] + '|' + r2['output'])
 }
 
 func TestCodeToolPermissionPassthrough(t *testing.T) {
-	ops := &Operations{CodeCaller: fakeCaller}
+	ops := &Operations{CodeCaller: fakeCaller, EnvPrefix: "DOGE"}
 	tool := CodeTool(ops)
 	result, err := tool.Execute("t3", map[string]any{
 		"language": "js",
@@ -94,7 +94,7 @@ const tools = require('./doge_tools');
 }
 
 func TestCodeToolTimeout(t *testing.T) {
-	ops := &Operations{CodeCaller: fakeCaller}
+	ops := &Operations{CodeCaller: fakeCaller, EnvPrefix: "DOGE"}
 
 	start := time.Now()
 	tool := CodeTool(ops)
@@ -117,7 +117,7 @@ func TestCodeToolTimeout(t *testing.T) {
 func TestCodeToolMissingRuntime(t *testing.T) {
 	// Force a bogus runtime to verify the probe error path.
 	t.Setenv("DOGE_CODE_RUNTIME", "definitely-not-a-runtime")
-	ops := &Operations{CodeCaller: fakeCaller}
+	ops := &Operations{CodeCaller: fakeCaller, EnvPrefix: "DOGE"}
 	tool := CodeTool(ops)
 	result, err := tool.Execute("t5", map[string]any{
 		"language": "js",

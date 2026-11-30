@@ -107,7 +107,10 @@ func SetupLog(e *Env, version, logLevel string, consoleLog bool) error {
 func Assemble(e *Env, opts Options) (*App, error) {
 	// 模型运行时（认证 + 目录）；传输选项随实例注入，不落进程全局
 	auth := models.LoadAuthStore(dogepaths.AuthFile())
-	aiOpts := ai.Options{UserAgent: dogeUserAgent(opts.Version)}
+	aiOpts := ai.Options{
+		UserAgent: dogeUserAgent(opts.Version),
+		AuthHint:  "可在设置 → 密钥中添加，或将密钥写入 " + dogepaths.AuthFile() + "。",
+	}
 	if secs := e.Settings.Settings.StreamIdleSeconds; secs > 0 {
 		d := time.Duration(secs) * time.Second
 		aiOpts.StreamIdleTimeout = &d
@@ -248,6 +251,8 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	mcpMgr := mcp.New(mcp.Options{
 		AgentDir:   dogepaths.AgentDir(),
 		Cwd:        e.Cwd,
+		ProjectDir: dogepaths.ProjectDirName(),
+		ClientName: "doge",
 		ConfigPath: opts.McpConfig,
 		NoMcp:      opts.NoMcp,
 		Trace:      opts.McpTrace,

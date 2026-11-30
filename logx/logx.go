@@ -50,7 +50,7 @@ func ParseLevel(s string) (Level, error) {
 type Options struct {
 	Path     string // 日志文件路径，父目录必须存在
 	Level    Level  // 初始日志级别
-	Stderr   bool   // 是否回显到 stderr（DOGE_DEBUG）
+	Stderr   bool   // 是否回显到 stderr（宿主调试开关）
 	Banner   string // 运行顶部的横幅（版本、pid 等）
 	MaxBytes int64  // 文件轮转阈值（0 = 10MB）
 }

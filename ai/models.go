@@ -20,6 +20,9 @@ type Options struct {
 
 	// StreamIdleTimeout 覆盖停滞预算（nil = 默认 2min；指向 0 = 禁用看门狗）。
 	StreamIdleTimeout *time.Duration
+
+	// AuthHint 追加到"缺少 API key"错误后的宿主指引（如设置入口与凭据文件位置）。
+	AuthHint string
 }
 
 // StreamOptions are the per-request options forwarded to API adapters,
@@ -242,7 +245,11 @@ func (m *Models) Stream(model *Model, ctx *Context, opts *StreamOptions) *EventS
 		o.APIKey = ResolveAPIKey(model, o, m.store)
 		p := m.provider(model.Provider)
 		if o.APIKey == "" && (p == nil || p.RequiresKey) && !isLocalBaseURL(model.BaseURL) {
-			return nil, MissingAPIKeyError(model)
+			err := MissingAPIKeyError(model)
+			if m.opts.AuthHint != "" {
+				err = fmt.Errorf("%w %s", err, m.opts.AuthHint)
+			}
+			return nil, err
 		}
 		return fn(model, ctx, o), nil
 	})

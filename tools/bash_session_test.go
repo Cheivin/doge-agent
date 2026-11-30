@@ -11,6 +11,7 @@ import (
 // (not a package-global value that concurrent sessions could clobber).
 func TestBashToolSessionEnv(t *testing.T) {
 	ops := LocalOperations()
+	ops.EnvPrefix = "DOGE"
 	ops.SessionID = "sess-abc"
 	ops.SessionFile = "/tmp/sess-abc.jsonl"
 
