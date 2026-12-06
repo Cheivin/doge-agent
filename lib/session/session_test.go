@@ -346,3 +346,43 @@ func TestFindSessionFile(t *testing.T) {
 		t.Fatalf("FindSessionFile(path) = %q, want empty", p)
 	}
 }
+
+// TestSessionHeaderLegacySourceCompat 会话头反序列化兼容老版 .jsonl：顶层
+// "sourceName"/"sourcePeerId" 自动映射进 Meta；显式 Meta 键优先于 legacy 值。
+func TestSessionHeaderLegacySourceCompat(t *testing.T) {
+	// 旧格式：独立顶层键，无 Meta。
+	var old SessionHeader
+	if err := json.Unmarshal([]byte(`{"type":"session","version":3,"id":"abc","sourceName":"node-a","sourcePeerId":"peer-1"}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.Meta["sourceName"] != "node-a" || old.Meta["sourcePeerId"] != "peer-1" {
+		t.Fatalf("legacy meta = %v", old.Meta)
+	}
+	// 新旧并存：显式 Meta 键不被 legacy 覆盖。
+	var mixed SessionHeader
+	if err := json.Unmarshal([]byte(`{"type":"session","sourceName":"legacy","meta":{"sourceName":"explicit"}}`), &mixed); err != nil {
+		t.Fatal(err)
+	}
+	if mixed.Meta["sourceName"] != "explicit" {
+		t.Fatalf("explicit meta overwritten: %v", mixed.Meta)
+	}
+	// 新格式：仅 Meta，序列化不回写 legacy 键。
+	out, err := json.Marshal(SessionHeader{Kind: "remote", Meta: map[string]string{"sourceName": "n1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "sourceName\":\"n1") && !strings.Contains(string(out), `"meta"`) {
+		t.Fatalf("marshal lost meta: %s", out)
+	}
+	if strings.Contains(string(out), `"sourcePeerId"`) {
+		t.Fatalf("marshal leaked legacy key: %s", out)
+	}
+	// 往返：Marshal → Unmarshal 保留 Meta。
+	var rt SessionHeader
+	if err := json.Unmarshal(out, &rt); err != nil {
+		t.Fatal(err)
+	}
+	if rt.Meta["sourceName"] != "n1" || rt.Kind != "remote" {
+		t.Fatalf("roundtrip = %+v", rt)
+	}
+}

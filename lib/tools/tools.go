@@ -75,20 +75,35 @@ type Operations struct {
 	// owning session's permission policy and tool implementations. Per-session
 	// like SessionID: each AgentSession installs its own.
 	CodeCaller CodeCaller
+
+	// mutationQueue 是实例持有的写锁表（LocalOperations 初始化、WithCwd 透传）；
+	// nil 时 withPathLock 回退包级 defaultMutationQueue。
+	mutationQueue *fileMutationQueue
 }
 
 // LocalOperations returns operations backed by the local filesystem and
 // shell.
 func LocalOperations() *Operations {
 	return &Operations{
-		ReadFile:  os.ReadFile,
-		WriteFile: func(path string, data []byte, perm uint32) error { return os.WriteFile(path, data, 0o644) },
-		MkdirAll:  func(path string, perm uint32) error { return os.MkdirAll(path, 0o755) },
-		Stat:      os.Stat,
-		ReadDir:   os.ReadDir,
-		WalkDir:   filepath.WalkDir,
-		Exec:      localExec,
-		Abs:       filepath.Abs,
+		ReadFile: os.ReadFile,
+		WriteFile: func(path string, data []byte, perm uint32) error {
+			if perm == 0 {
+				perm = 0o644
+			}
+			return os.WriteFile(path, data, os.FileMode(perm))
+		},
+		MkdirAll: func(path string, perm uint32) error {
+			if perm == 0 {
+				perm = 0o755
+			}
+			return os.MkdirAll(path, os.FileMode(perm))
+		},
+		Stat:          os.Stat,
+		ReadDir:       os.ReadDir,
+		WalkDir:       filepath.WalkDir,
+		Exec:          localExec,
+		Abs:           filepath.Abs,
+		mutationQueue: &fileMutationQueue{locks: map[string]*sync.Mutex{}},
 	}
 }
 
@@ -152,10 +167,11 @@ func WithCwd(ops *Operations, cell *CwdCell) *Operations {
 			return filepath.Join(cwd, path), nil
 		},
 		// Carry per-session state through the wrapper so bash/code tools see it.
-		EnvPrefix:   ops.EnvPrefix,
-		SessionID:   ops.SessionID,
-		SessionFile: ops.SessionFile,
-		CodeCaller:  ops.CodeCaller,
+		EnvPrefix:     ops.EnvPrefix,
+		SessionID:     ops.SessionID,
+		SessionFile:   ops.SessionFile,
+		CodeCaller:    ops.CodeCaller,
+		mutationQueue: ops.mutationQueue,
 	}
 }
 
@@ -286,9 +302,33 @@ type fileMutationQueue struct {
 
 var defaultMutationQueue = &fileMutationQueue{locks: map[string]*sync.Mutex{}}
 
-// WithPathLock runs fn with the per-path lock held.
+// WithPathLock runs fn with the per-path lock held (package-level fallback
+// queue; prefer ops.withPathLock so per-session Operations stay isolated).
 func WithPathLock(path string, fn func() error) error {
 	mu := defaultMutationQueue.lockFor(path)
+	mu.Lock()
+	defer mu.Unlock()
+	return fn()
+}
+
+// withPathLock runs fn with the per-path lock held, preferring the instance
+// queue so concurrent sessions do not share lock state; paths are normalized
+// through ops.Abs when available so relative and absolute spellings of the
+// same file serialize against each other.
+func (ops *Operations) withPathLock(path string, fn func() error) error {
+	if ops == nil {
+		return WithPathLock(path, fn)
+	}
+	queue := ops.mutationQueue
+	if queue == nil {
+		queue = defaultMutationQueue
+	}
+	if ops.Abs != nil {
+		if abs, err := ops.Abs(path); err == nil {
+			path = abs
+		}
+	}
+	mu := queue.lockFor(path)
 	mu.Lock()
 	defer mu.Unlock()
 	return fn()

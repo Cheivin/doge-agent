@@ -23,7 +23,7 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/mcp"
 )
 
 // Version Web 控制台报告的构建版本，main.go 注入
@@ -143,7 +143,7 @@ type Server struct {
 	// pendingQuestions 记录各窗口待应答的 question（question 事件即登记，
 	// 应答成功即摘除），供 WS 重连快照重放
 	questionsMu      sync.Mutex
-	pendingQuestions map[string]map[string]agent.Question // windowID → qID → question
+	pendingQuestions map[string]map[string]harness.Question // windowID → qID → question
 
 	listener net.Listener
 }
@@ -184,7 +184,7 @@ func NewServer(opts Options) (*Server, error) {
 		ctrl:             newControlTable(),
 		defaultBackend:   opts.Backend,
 		windows:          map[string]*window{},
-		pendingQuestions: map[string]map[string]agent.Question{},
+		pendingQuestions: map[string]map[string]harness.Question{},
 		addr:             addr,
 		meshView:         opts.Mesh,
 		meshRuntime:      opts.MeshRuntime,
@@ -224,8 +224,8 @@ func NewServer(opts Options) (*Server, error) {
 // newDefaultWindow 订阅共享后端事件，推送到默认窗口
 func (s *Server) newDefaultWindow() *window {
 	seed := s.defaultBackend
-	unsub, setKind := seed.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	unsub, setKind := seed.Subscribe(func(ev harness.SessionEvent) error {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			s.rememberQuestion(defaultWindowID, *ev.Question)
 		}
 		data, err := marshalAgentEvent(ev)
@@ -242,9 +242,9 @@ func (s *Server) newDefaultWindow() *window {
 func (s *Server) newWindow(id string) *window {
 	b := newWindowBackend(s.ctrl, s.shared, id, s.version, s.tuiActive)
 	b.ask = s.hub
-	unsub, setKind := b.Subscribe(func(ev agent.AgentEvent) error {
+	unsub, setKind := b.Subscribe(func(ev harness.SessionEvent) error {
 		// 待答 question 随事件登记：重连快照据此重放提问卡片
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			s.rememberQuestion(id, *ev.Question)
 		}
 		// Marshal a snapshot, never the live streaming partial: the adapter
@@ -323,11 +323,11 @@ func (s *Server) onControlTransfer(key, owner string) {
 }
 
 // rememberQuestion 登记 window 的待应答 question（重连快照重放用）
-func (s *Server) rememberQuestion(windowID string, q agent.Question) {
+func (s *Server) rememberQuestion(windowID string, q harness.Question) {
 	s.questionsMu.Lock()
 	m := s.pendingQuestions[windowID]
 	if m == nil {
-		m = map[string]agent.Question{}
+		m = map[string]harness.Question{}
 		s.pendingQuestions[windowID] = m
 	}
 	m[q.ID] = q
@@ -355,7 +355,7 @@ func (s *Server) pendingQuestionFrames(windowID string) []map[string]any {
 	sort.Strings(ids)
 	out := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, map[string]any{"type": string(agent.EventQuestion), "question": s.pendingQuestions[windowID][id]})
+		out = append(out, map[string]any{"type": string(harness.EventQuestion), "question": s.pendingQuestions[windowID][id]})
 	}
 	return out
 }

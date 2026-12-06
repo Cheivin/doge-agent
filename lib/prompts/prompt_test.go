@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
@@ -92,6 +93,27 @@ func TestExpandPromptTemplate(t *testing.T) {
 	}
 }
 
+// TestBuildSystemPromptConcurrentLabel 并发组装读取共享工具即可：不得原地
+// 改写传入的 AgentTool.Label（否则对宿主共享对象构成 data race）。
+func TestBuildSystemPromptConcurrentLabel(t *testing.T) {
+	tool := &agent.AgentTool{Name: "read", Description: "Read a file"}
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			BuildSystemPrompt(SystemPromptOptions{
+				Tools: []*agent.AgentTool{tool},
+				Cwd:   "/tmp",
+			})
+		}()
+	}
+	wg.Wait()
+	if tool.Label != "" {
+		t.Fatalf("BuildSystemPrompt mutated tool label: %q", tool.Label)
+	}
+}
+
 // TestGlobalContextLayering 全局指令块存在且排在项目上下文之前（全局管
 // "我是谁、在什么环境"，项目可覆盖细节约定）
 func TestGlobalContextLayering(t *testing.T) {
@@ -105,5 +127,27 @@ func TestGlobalContextLayering(t *testing.T) {
 	}
 	if strings.Index(prompt, "<user_instructions>") > strings.Index(prompt, "<project_context>") {
 		t.Errorf("global context must precede project context")
+	}
+}
+
+// TestBuildSystemPromptCodingToggles 验证文件工具提示只在挂了文件工具时
+// 注入，且 CodeDiscipline 默认关闭、显式开启才输出代码纪律段。
+func TestBuildSystemPromptCodingToggles(t *testing.T) {
+	customOnly := []*agent.AgentTool{{Name: "weather", Description: "Check weather"}}
+	p1 := BuildSystemPrompt(SystemPromptOptions{Tools: customOnly, Cwd: "/tmp"})
+	if strings.Contains(p1, "Prefer a dedicated tool") {
+		t.Fatalf("non-file tools should not inject file-tool rule: %q", p1)
+	}
+	if strings.Contains(p1, "## Code discipline") {
+		t.Fatalf("CodeDiscipline=false should omit code discipline section: %q", p1)
+	}
+
+	fileTools := []*agent.AgentTool{{Name: "read", Description: "Read a file"}}
+	p2 := BuildSystemPrompt(SystemPromptOptions{Tools: fileTools, Cwd: "/tmp", CodeDiscipline: true})
+	if !strings.Contains(p2, "Prefer a dedicated tool") {
+		t.Fatalf("file tools should inject file-tool rule: %q", p2)
+	}
+	if !strings.Contains(p2, "## Code discipline") {
+		t.Fatalf("CodeDiscipline=true should include code discipline section: %q", p2)
 	}
 }

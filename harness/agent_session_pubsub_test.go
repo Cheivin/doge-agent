@@ -18,11 +18,11 @@ func TestAgentSessionSubscribeFanout(t *testing.T) {
 	sess := &AgentSession{} // fanOut only needs the consumer list, no agent.
 
 	var got []string
-	unsub1, _ := sess.Subscribe(func(ev agent.AgentEvent) error {
+	unsub1, _ := sess.Subscribe(func(ev SessionEvent) error {
 		got = append(got, "c1:"+string(ev.Type))
 		return nil
 	}, ConsumerInteractive)
-	_, set2 := sess.Subscribe(func(ev agent.AgentEvent) error {
+	_, set2 := sess.Subscribe(func(ev SessionEvent) error {
 		got = append(got, "c2:"+string(ev.Type))
 		return nil
 	}, ConsumerHeadless)
@@ -35,7 +35,7 @@ func TestAgentSessionSubscribeFanout(t *testing.T) {
 	}
 
 	// Both consumers receive the event.
-	sess.fanOut(agent.AgentEvent{Type: agent.EventTurnStart})
+	sess.fanOut(SessionEvent{AgentEvent: agent.AgentEvent{Type: agent.EventTurnStart}})
 	if len(got) != 2 {
 		t.Fatalf("fanout delivered %d events, want 2 (%v)", len(got), got)
 	}
@@ -61,8 +61,8 @@ func TestAgentSessionSubscribeFanout(t *testing.T) {
 	}
 
 	// A failing consumer must not abort or panic the fan-out loop.
-	_, _ = sess.Subscribe(func(ev agent.AgentEvent) error { return errors.New("boom") }, ConsumerHeadless)
-	sess.fanOut(agent.AgentEvent{Type: agent.EventTurnStart})
+	_, _ = sess.Subscribe(func(ev SessionEvent) error { return errors.New("boom") }, ConsumerHeadless)
+	sess.fanOut(SessionEvent{AgentEvent: agent.AgentEvent{Type: agent.EventTurnStart}})
 }
 
 // TestHandleAgentEventFanoutOnPersistFailure: a persistence failure still
@@ -80,8 +80,8 @@ func TestHandleAgentEventFanoutOnPersistFailure(t *testing.T) {
 		Session: &session.Session{FilePath: filepath.Join(blocker, "sess.jsonl"), HasAssistant: true},
 	}
 
-	var got []agent.AgentEvent
-	unsub, _ := sess.Subscribe(func(ev agent.AgentEvent) error {
+	var got []SessionEvent
+	unsub, _ := sess.Subscribe(func(ev SessionEvent) error {
 		got = append(got, ev)
 		return nil
 	}, ConsumerHeadless)

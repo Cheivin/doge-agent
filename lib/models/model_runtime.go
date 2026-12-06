@@ -20,11 +20,12 @@ type ModelRuntime struct {
 
 	// customFirst 是 models.json 里的第一个自定义模型（用户显式配置的第一个，
 	// 默认模型 fallback 链的第二优先级）；AddCustomModels/Reload 时更新。
-	// mu 保护 customFirst 与 Reload 的整体过程：HTTP 配置写盘后的热重载扇出
-	// 会并发触发多个会话各 Reload 一次共享 runtime（web/config.go
+	// mu 保护 customFirst/defaultSpec 与 Reload 的整体过程：HTTP 配置写盘后的
+	// 热重载扇出会并发触发多个会话各 Reload 一次共享 runtime（web/config.go
 	// reloadAfterConfigWrite），无锁读写 slice 头/指针会撞 race
 	mu          sync.Mutex
 	customFirst *ai.Model
+	defaultSpec string           // 宿主显式默认模型（"provider/id"）；UseDefault 注入
 	builtin     func(*ai.Models) // 宿主内置目录注册器；Reload 重建目录时重放
 	logger      *slog.Logger
 }
@@ -38,6 +39,15 @@ func NewModelRuntime(auth *AuthStore, options ...ai.Options) *ModelRuntime {
 		logger = options[0].Logger
 	}
 	return &ModelRuntime{Models: ai.NewModels(auth, options...), Auth: auth, logger: logging.OrDiscard(logger)}
+}
+
+// UseDefault 注入宿主的默认模型偏好（"provider/id"）并链式返回；优先级在
+// customFirst 之后、目录首项之前。不设置时跳过该层。
+func (r *ModelRuntime) UseDefault(spec string) *ModelRuntime {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.defaultSpec = strings.TrimSpace(spec)
+	return r
 }
 
 // UseBuiltin 注入宿主的内置模型目录注册器并立即装入当前注册表；Reload
@@ -122,33 +132,45 @@ func (r *ModelRuntime) ResolveModel(spec string) (*ai.Model, string, error) {
 			return m, thinking, nil
 		}
 	}
-	return nil, "", fmt.Errorf("unknown model %q. Use provider/model syntax (e.g. openai/gpt-5.2)", spec)
+	return nil, "", fmt.Errorf("unknown model %q. Use provider/model syntax (e.g. provider/model)", spec)
 }
 
 // DefaultModel returns the default model with a fallback chain: the first
 // custom model from models.json (the user's own configuration), then the
-// builtin openai/gpt-5.2, then the first catalog entry. Callers wanting the
-// settings default resolve it themselves and fall back here when it no longer
-// exists (renamed/deleted models.json entry).
+// host's UseDefault preference, then the first catalog entry (sorted, so the
+// pick is deterministic). Callers wanting the settings default resolve it
+// themselves and fall back here when it no longer exists (renamed/deleted
+// models.json entry).
 func (r *ModelRuntime) DefaultModel() (*ai.Model, string, error) {
-	// 用户配置的第一个自定义模型优先（快照读，避免与 Reload 竞态）
+	// 快照读，避免与 Reload/UseDefault 竞态
 	r.mu.Lock()
 	first := r.customFirst
+	spec := r.defaultSpec
 	r.mu.Unlock()
 	if first != nil {
 		if m, ok := r.Models.GetModel(first.Provider, first.ID); ok {
 			return m, "", nil
 		}
 	}
-	model, ok := r.Models.GetModel("openai", "gpt-5.2")
-	if !ok {
-		models := r.Models.AllModels()
-		if len(models) == 0 {
-			return nil, "", fmt.Errorf("no models available")
+	if p, id, ok := splitModelSpec(spec); ok {
+		if m, ok := r.Models.GetModel(p, id); ok {
+			return m, "", nil
 		}
-		return models[0], "", nil
 	}
-	return model, "", nil
+	models := r.Models.AllModels()
+	if len(models) == 0 {
+		return nil, "", fmt.Errorf("no models available")
+	}
+	return models[0], "", nil
+}
+
+// splitModelSpec 拆 "provider/id"（无斜杠视为非法，跳过该层回退）
+func splitModelSpec(spec string) (string, string, bool) {
+	p, id, ok := strings.Cut(spec, "/")
+	if !ok || p == "" || id == "" {
+		return "", "", false
+	}
+	return p, id, true
 }
 
 // ResolveDefaultWithFallback 解析 settings 默认模型；配置指向的模型已不存在

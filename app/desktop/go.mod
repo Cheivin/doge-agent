@@ -5,6 +5,7 @@ go 1.26.1
 require (
 	github.com/Cheivin/doge-agent v0.0.0
 	github.com/Cheivin/doge-agent/app v0.0.0
+	github.com/Cheivin/doge-agent/mcp v0.0.0-00010101000000-000000000000
 	github.com/wailsapp/wails/v3 v3.0.0-beta.24
 )
 
@@ -137,3 +138,5 @@ require (
 replace github.com/Cheivin/doge-agent => ../..
 
 replace github.com/Cheivin/doge-agent/app => ../
+
+replace github.com/Cheivin/doge-agent/mcp => ../../mcp

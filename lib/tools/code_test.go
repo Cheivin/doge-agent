@@ -109,7 +109,7 @@ func TestCodeToolTimeout(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 10*time.Second {
 		t.Errorf("timeout took too long: %v", elapsed)
 	}
-	if !strings.Contains(result.Content[0].Text, "超时") {
+	if !strings.Contains(result.Content[0].Text, "timed out") {
 		t.Errorf("timeout message = %q", result.Content[0].Text)
 	}
 }

@@ -47,5 +47,6 @@ var builtinRules = []struct {
 	{pattern: "export *KEY*=*", hard: false},
 	{pattern: "printenv *KEY*", hard: false},
 	{pattern: "cat ~/.ssh/*", hard: false},
+	// Agent credential stores (auth.json is the common key-file name).
 	{pattern: "cat */auth.json", hard: false},
 }

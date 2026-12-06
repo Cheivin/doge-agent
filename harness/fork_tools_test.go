@@ -109,7 +109,7 @@ func TestRemoteSessionRefusesAskHandler(t *testing.T) {
 		t.Fatal("clearing the ask handler must work")
 	}
 
-	sess.CurrentSession().Header.Kind = session.SessionKindRemote
+	sess.CurrentSession().Header.Kind = SessionKindRemote
 	sess.SetPermissionAskHandler(stubAskHandler{})
 	if sess.permissions.AskHandlerInstalled() {
 		t.Fatal("a remote-task session must refuse interactive ask handlers (unattended)")

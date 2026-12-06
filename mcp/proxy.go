@@ -15,7 +15,7 @@ func proxyTool(m *Manager) *agent.AgentTool {
 	return &agent.AgentTool{
 		Name:        "mcp",
 		Label:       "MCP",
-		Description: "管理并调用外部 MCP（Model Context Protocol）服务器工具。action=search 按关键词检索工具；describe 查看工具参数 schema；call 执行工具（tool 用 server__tool 全名）；status 查看服务器状态；connect/reconnect 连接或重连服务器。未连接时 search/describe/status 基于磁盘缓存即可工作。",
+		Description: "Manage and call external MCP (Model Context Protocol) server tools. action=search finds tools by keyword; describe shows a tool's parameter schema; call executes a tool (tool takes the full server__tool name); status shows server state; connect/reconnect connects or reconnects servers. search/describe/status work from the disk cache even while servers are disconnected.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -23,12 +23,12 @@ func proxyTool(m *Manager) *agent.AgentTool {
 					"type": "string",
 					"enum": []string{"search", "describe", "call", "status", "connect", "reconnect"},
 				},
-				"query":  map[string]any{"type": "string", "description": "search 关键词，按名字/服务器/描述加权匹配"},
-				"server": map[string]any{"type": "string", "description": "服务器名过滤（call 时是 server__tool 前缀）"},
-				"tool":   map[string]any{"type": "string", "description": "工具全名 server__tool"},
-				"args":   map[string]any{"description": "call 的工具参数对象"},
-				"limit":  map[string]any{"type": "integer", "description": "search 返回条数，默认 12"},
-				"offset": map[string]any{"type": "integer", "description": "search 分页偏移，默认 0"},
+				"query":  map[string]any{"type": "string", "description": "search keyword, weighted across tool name, server and description"},
+				"server": map[string]any{"type": "string", "description": "server name filter (the server__tool prefix for call)"},
+				"tool":   map[string]any{"type": "string", "description": "full tool name server__tool"},
+				"args":   map[string]any{"description": "tool arguments object for call"},
+				"limit":  map[string]any{"type": "integer", "description": "search result count (default 12)"},
+				"offset": map[string]any{"type": "integer", "description": "search pagination offset (default 0)"},
 			},
 			"required": []string{"action"},
 		},
@@ -57,14 +57,14 @@ func proxyTool(m *Manager) *agent.AgentTool {
 			case "call":
 				server, tool, err := m.splitToolName(toolOf(params))
 				if err != nil {
-					return textResult("错误: " + err.Error()), nil
+					return textResult("error: " + err.Error()), nil
 				}
 				if ok, reason := m.approved(server, tool); !ok {
-					return textResult("工具 " + m.toolFullName(server, tool) + " 需要批准：" + reason + "（mcp 代理已放行，内层审批拒绝；请修改 approveTools 配置后重试）"), nil
+					return textResult("tool " + m.toolFullName(server, tool) + " requires approval: " + reason + " (the mcp proxy allowed it but the inner approval rejected it; update the approveTools config and retry)"), nil
 				}
 				out, err := m.callTool(server, tool, params["args"])
 				if err != nil {
-					return textResult("错误: " + err.Error()), nil
+					return textResult("error: " + err.Error()), nil
 				}
 				return textResult(out), nil
 			case "status":
@@ -72,7 +72,7 @@ func proxyTool(m *Manager) *agent.AgentTool {
 			case "connect", "reconnect":
 				return textResult(m.connectText(serverOf(params))), nil
 			default:
-				return textResult("错误: 未知 action " + action + "（search|describe|call|status|connect|reconnect）"), nil
+				return textResult("error: unknown action " + action + " (search|describe|call|status|connect|reconnect)"), nil
 			}
 		},
 	}

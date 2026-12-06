@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/components/uploads"
-	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/mcp"
 	"os"
 	"path/filepath"
 	"strings"

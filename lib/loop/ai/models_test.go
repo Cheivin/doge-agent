@@ -148,3 +148,18 @@ func TestModelsAvailableFilter(t *testing.T) {
 		}
 	}
 }
+
+// TestAllModelsSorted：AllModels 按 provider/id 排序，目录遍历与回退首选确定。
+func TestAllModelsSorted(t *testing.T) {
+	m := NewModels(nil)
+	m.AddModel(&Model{ID: "b", Provider: "zeta"})
+	m.AddModel(&Model{ID: "c", Provider: "alpha"})
+	m.AddModel(&Model{ID: "a", Provider: "zeta"})
+	got := m.AllModels()
+	want := []string{"alpha/c", "zeta/a", "zeta/b"}
+	for i, spec := range want {
+		if got[i].Provider+"/"+got[i].ID != spec {
+			t.Fatalf("models[%d] = %s/%s, want %s", i, got[i].Provider, got[i].ID, spec)
+		}
+	}
+}

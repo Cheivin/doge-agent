@@ -15,7 +15,6 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 	"github.com/Cheivin/doge-agent/lib/session"
 )
@@ -546,7 +545,7 @@ func (b *Bridge) resolveQuestion(env mesh.Envelope) {
 	// back to the shared session.
 	target := b.questionTarget(env.ReplyTo)
 	if target != nil && target.InteractiveCount() > 0 {
-		q := agent.Question{ID: newID(), Prompt: prompt, Kind: "mesh", From: env.From, Task: env.ReplyTo}
+		q := harness.Question{ID: newID(), Prompt: prompt, Kind: "mesh", From: env.From, Task: env.ReplyTo}
 		if ch, err := target.AskQuestion(q); err == nil {
 			select {
 			case answer := <-ch:

@@ -23,11 +23,11 @@ import (
 	"github.com/Cheivin/doge-agent/harness/automation"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/mcp"
 	"github.com/Cheivin/doge-agent/lib/models"
 	"github.com/Cheivin/doge-agent/lib/prompts"
 	"github.com/Cheivin/doge-agent/lib/session"
 	"github.com/Cheivin/doge-agent/lib/skills"
+	"github.com/Cheivin/doge-agent/mcp"
 )
 
 type (
@@ -119,7 +119,7 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		d := time.Duration(secs) * time.Second
 		aiOpts.StreamIdleTimeout = &d
 	}
-	runtime := models.NewModelRuntime(auth, aiOpts).UseBuiltin(catalog.RegisterAll)
+	runtime := models.NewModelRuntime(auth, aiOpts).UseBuiltin(catalog.RegisterAll).UseDefault("openai/gpt-5.2")
 	if err := runtime.AddCustomModels(dogepaths.ModelsFile()); err != nil {
 		return nil, err
 	}

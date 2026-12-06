@@ -471,7 +471,7 @@ func (m *Manager) RemoveServer(name string) error {
 		return err
 	}
 	if !inProject {
-		return fmt.Errorf("server %q 不在项目 <projectDir>/mcp.json 中（定义于全局/共享配置，请编辑源文件或使用禁用）", name)
+		return fmt.Errorf("server %q is not in the project <projectDir>/mcp.json (defined in a global/shared config; edit the source file or disable it instead)", name)
 	}
 	m.logger.Info("mcp project config removed", "server", name)
 	return nil
@@ -511,7 +511,7 @@ func (m *Manager) setDisabledOnFile(name string, enabled bool) error {
 // 写入一个 mcpServers 模板；若文件已存在则报错不覆盖。写完立即重新发现。
 func (m *Manager) Setup() error {
 	if _, err := os.Stat(m.writePath); err == nil {
-		return fmt.Errorf("%s 已存在", m.writePath)
+		return fmt.Errorf("%s already exists", m.writePath)
 	}
 	scaffold := `{
   "mcpServers": {
@@ -670,7 +670,7 @@ func (m *Manager) callTool(serverName, toolName string, args any) (string, error
 		return "", fmt.Errorf("mcp server %q not found", serverName)
 	}
 	if s.cfg.Disabled {
-		return "", fmt.Errorf("mcp server %q 已禁用（/mcp enable 或面板重新启用）", serverName)
+		return "", fmt.Errorf("mcp server %q is disabled", serverName)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), m.requestTimeout())
 	defer cancel()

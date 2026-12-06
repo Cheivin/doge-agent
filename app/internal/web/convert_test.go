@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 func decodeEvent(t *testing.T, ev agent.AgentEvent) map[string]any {
 	t.Helper()
-	data, err := marshalAgentEvent(ev)
+	data, err := marshalAgentEvent(harness.SessionEvent{AgentEvent: ev})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}

@@ -6,6 +6,7 @@ require (
 	charm.land/bubbletea/v2 v2.0.8
 	charm.land/glamour/v2 v2.0.1
 	github.com/Cheivin/doge-agent v0.0.0
+	github.com/Cheivin/doge-agent/mcp v0.0.0-00010101000000-000000000000
 	github.com/coder/websocket v1.8.15
 	github.com/libp2p/go-libp2p v0.45.0
 	github.com/libp2p/go-libp2p-kad-dht v0.36.0
@@ -160,3 +161,5 @@ require (
 )
 
 replace github.com/Cheivin/doge-agent => ../
+
+replace github.com/Cheivin/doge-agent/mcp => ../mcp

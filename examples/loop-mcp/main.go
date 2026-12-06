@@ -8,7 +8,7 @@ import (
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/mcp"
 )
 
 func main() {

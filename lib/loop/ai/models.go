@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sort"
 	"sync"
 	"time"
 )
@@ -168,14 +169,21 @@ func (m *Models) GetModel(provider, id string) (*Model, bool) {
 	return model, ok
 }
 
-// AllModels returns all registered models.
+// AllModels returns all registered models sorted by provider/id, so listings
+// and fallback picks (index 0) are deterministic.
 func (m *Models) AllModels() []*Model {
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	out := make([]*Model, 0, len(m.models))
 	for _, model := range m.models {
 		out = append(out, model)
 	}
+	m.mu.RUnlock()
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Provider != out[j].Provider {
+			return out[i].Provider < out[j].Provider
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
@@ -242,7 +250,9 @@ func (m *Models) Stream(model *Model, ctx *Context, opts *StreamOptions) *EventS
 	if o.UserAgent == "" {
 		o.UserAgent = m.opts.UserAgent
 	}
-	o.Logger = m.opts.Logger
+	if o.Logger == nil {
+		o.Logger = m.opts.Logger
+	}
 	return LazyStream(func() (*EventStream, error) {
 		if model == nil {
 			return nil, errors.New("no model selected")

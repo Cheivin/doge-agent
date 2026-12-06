@@ -20,7 +20,6 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/session"
 	"github.com/Cheivin/doge-agent/lib/tools"
 )
 
@@ -254,11 +253,11 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 		// 记录了创建者的会话只有创建者本人可续（防 peer A 续 peer B 的会话
 		// 读其转录）；旧版本会话无 SourcePeerID，保持可续（兼容）
 		target, err := h.sess.ResolveSession(tp.Session)
-		if err != nil || target.Header.Kind != session.SessionKindRemote {
+		if err != nil || target.Header.Kind != harness.SessionKindRemote {
 			h.sendError(env.From, taskID, "bad-session", "no prior remote-task session "+tp.Session)
 			return
 		}
-		if owner := target.Header.SourcePeerID; owner != "" && owner != env.From {
+		if owner := target.Header.Meta[harness.MetaSourcePeerID]; owner != "" && owner != env.From {
 			h.sendError(env.From, taskID, "denied", "remote-task session "+tp.Session+" belongs to another peer")
 			return
 		}
@@ -285,8 +284,7 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 	// is published under the handler mutex so observers (tests, web) never read
 	// it half-written.
 	masterName := h.m.peerName(env.From)
-	sess.CurrentSession().Header.SourceName = masterName
-	sess.CurrentSession().Header.SourcePeerID = env.From
+	harness.SetSessionSource(sess.CurrentSession(), masterName, env.From)
 	harness.RegisterActiveSession(sess)
 	h.mu.Lock()
 	rec.sess = sess
@@ -301,7 +299,7 @@ func (h *agentHandler) runTask(env mesh.Envelope, tp mesh.TaskPayload, cwd strin
 
 	// Forward coarse agent events as progress (never the transcript; the
 	// master shows progress without injecting it into the conversation).
-	unsub, _ := sess.Subscribe(func(ev agent.AgentEvent) error {
+	unsub, _ := sess.Subscribe(func(ev harness.SessionEvent) error {
 		h.maybeProgress(rec, ev)
 		return nil
 	}, harness.ConsumerHeadless)
@@ -529,7 +527,7 @@ func (h *agentHandler) handleInterrupt(env mesh.Envelope) {
 
 // maybeProgress forwards coarse agent events as MsgProgress (turn/tool
 // lifecycle only — never the transcript).
-func (h *agentHandler) maybeProgress(rec *taskRecord, ev agent.AgentEvent) {
+func (h *agentHandler) maybeProgress(rec *taskRecord, ev harness.SessionEvent) {
 	var msg string
 	switch ev.Type {
 	case agent.EventTurnStart:

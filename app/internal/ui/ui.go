@@ -18,9 +18,9 @@ import (
 	"github.com/Cheivin/doge-agent/harness/automation"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/mcp"
 	"github.com/Cheivin/doge-agent/lib/permissions"
 	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/doge-agent/mcp"
 )
 
 // cmdMenuItem is one entry of the slash-command menu.
@@ -82,7 +82,7 @@ type permissionTimeoutMsg struct {
 // master for a decision). The answer is written out-of-band via
 // AgentSession.AnswerQuestion, never through the agent loop.
 type meshQuestionMsg struct {
-	question agent.Question
+	question harness.Question
 }
 
 // permissionAskHandler implements permissions.AskHandler on the tea loop.
@@ -105,7 +105,7 @@ func (h *permissionAskHandler) Ask(req permissions.AskRequest) (permissions.AskR
 // sessionLike is the subset of AgentSession the UI needs (testable).
 type sessionLike interface {
 	CurrentMessages() []*ai.Message
-	Subscribe(l agent.AgentListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind))
+	Subscribe(l harness.SessionListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind))
 	Prompt(text string) error
 	Abort()
 	Compact() error
@@ -322,12 +322,12 @@ func newModel(sess sessionLike, mesh meshView, mcp mcpView, autos automationView
 	// Wire agent events into the tea loop. Remote-task questions are routed
 	// through their own message so the input box can answer them out-of-band
 	// (a plain sessionMsg would drop the pending-question state).
-	sess.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	sess.Subscribe(func(ev harness.SessionEvent) error {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			m.program.Send(meshQuestionMsg{question: *ev.Question})
 			return nil
 		}
-		m.program.Send(sessionMsg{ev: ev})
+		m.program.Send(sessionMsg{ev: ev.AgentEvent})
 		return nil
 	}, harness.ConsumerInteractive)
 	return m
@@ -899,7 +899,7 @@ func (m *model) loadSessionPicker() bool {
 		if s.Cwd != m.sess.GetCwd() {
 			continue // TUI switches only within the current directory
 		}
-		if s.Kind == session.SessionKindRemote || s.Kind == session.SessionKindAutomation {
+		if s.Kind == harness.SessionKindRemote || s.Kind == harness.SessionKindAutomation {
 			if !m.showRemoteSessions {
 				remoteHidden++
 				continue
@@ -907,10 +907,10 @@ func (m *model) loadSessionPicker() bool {
 		}
 		preview := truncateRunesUI(s.FirstMessage, 24)
 		label := fmt.Sprintf("#%s  %d 条  %s", shortID(s.ID), s.MessageCount, s.Timestamp.Format("01-02 15:04"))
-		if s.Kind == session.SessionKindRemote {
+		if s.Kind == harness.SessionKindRemote {
 			label = "[远端] " + label
 		}
-		if s.Kind == session.SessionKindAutomation {
+		if s.Kind == harness.SessionKindAutomation {
 			label = "[定时] " + label
 		}
 		if preview != "" {

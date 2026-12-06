@@ -91,7 +91,7 @@ func EditTool(ops *Operations) *agent.AgentTool {
 			var diff string
 			// 读→改→写全程持锁：读放锁外时两个并发 edit 都基于原始内容
 			// 计算，后写者会覆盖先写者丢更新
-			err := WithPathLock(path, func() error {
+			err := ops.withPathLock(path, func() error {
 				data, err := ops.ReadFile(path)
 				if err != nil {
 					return err

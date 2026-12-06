@@ -6,7 +6,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Cheivin/doge-agent/lib/internal/pattern"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
@@ -37,7 +36,7 @@ func (m *Manager) directToolNames(cfg *Config, serverName string, s *Server) (bo
 // included 代理模式工具过滤：excludeTools 排除，includeTools 空=全收
 func included(s *Server, fullName, toolName string) bool {
 	for _, p := range s.ExcludeTools {
-		if pattern.Match(p, fullName) || pattern.Match(p, toolName) {
+		if matchGlob(p, fullName) || matchGlob(p, toolName) {
 			return false
 		}
 	}
@@ -45,7 +44,7 @@ func included(s *Server, fullName, toolName string) bool {
 		return true
 	}
 	for _, p := range s.IncludeTools {
-		if pattern.Match(p, fullName) || pattern.Match(p, toolName) {
+		if matchGlob(p, fullName) || matchGlob(p, toolName) {
 			return true
 		}
 	}
@@ -116,11 +115,11 @@ func (m *Manager) directTool(serverName string, t *mcp.Tool) *agent.AgentTool {
 		Parameters:  schema,
 		Execute: func(toolCallID string, params map[string]any, ctx context.Context, onUpdate agent.AgentToolUpdateCallback) (*agent.AgentToolResult, error) {
 			if ok, reason := m.approved(serverName, t.Name); !ok {
-				return textResult("工具 " + fullName + " 需要批准：" + reason), nil
+				return textResult("tool " + fullName + " requires approval: " + reason), nil
 			}
 			out, err := m.callTool(serverName, t.Name, params)
 			if err != nil {
-				return textResult("错误: " + err.Error()), nil
+				return textResult("error: " + err.Error()), nil
 			}
 			return textResult(out), nil
 		},

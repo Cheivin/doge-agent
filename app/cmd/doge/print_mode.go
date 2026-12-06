@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
@@ -76,8 +75,8 @@ func printFinalAssistantText(session *harness.AgentSession, out *os.File, exitCo
 
 // jsonPrintListener serializes every agent event as a JSON line
 // (print --mode json).
-func jsonPrintListener(out *os.File) agent.AgentListener {
-	return func(ev agent.AgentEvent) error {
+func jsonPrintListener(out *os.File) harness.SessionListener {
+	return func(ev harness.SessionEvent) error {
 		entry := map[string]any{
 			"type": ev.Type,
 		}

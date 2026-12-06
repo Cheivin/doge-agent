@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,27 +39,11 @@ type SessionHeader struct {
 	Timestamp     int64  `json:"timestamp"`
 	Cwd           string `json:"cwd"`
 	ParentSession string `json:"parentSession,omitempty"`
-	// Kind classifies the session: "" (default) = a user's own session,
-	// SessionKindRemote = a session the slave forked for a remote mesh task.
-	// The UIs filter remote sessions out of the normal list by default but keep
-	// an entry to view them.
+	// Kind 是宿主自定义的会话分类（底层包不解释取值，UIs 据此过滤展示）。
 	Kind string `json:"kind,omitempty"`
-	// SourceName / SourcePeerID identify the node that dispatched a remote task
-	// (set on Kind=remote sessions). The UIs show this on the message cards of
-	// a remote session instead of a plain "USER".
-	SourceName   string `json:"sourceName,omitempty"`
-	SourcePeerID string `json:"sourcePeerId,omitempty"`
+	// Meta 是宿主自定义的元数据字典（如派发来源），底层包不解释键值。
+	Meta map[string]string `json:"meta,omitempty"`
 }
-
-// Session kinds.
-const (
-	// SessionKindRemote marks a session forked on the slave to execute a remote
-	// mesh task (as opposed to a user's own interactive session).
-	SessionKindRemote = "remote"
-	// SessionKindAutomation marks a session forked to execute a scheduled
-	// automation run (unattended; grouped with remote forks in the UIs).
-	SessionKindAutomation = "automation"
-)
 
 // SessionEntry is one line of a session file. Entries form a tree via
 // ParentID; the active branch is the chain ending at the leaf entry.
@@ -101,6 +84,39 @@ type SessionEntry struct {
 
 	// session_info
 	Name string `json:"name,omitempty"`
+}
+
+// sessionHeaderAlias 避免自定义 UnmarshalJSON 递归（定义新类型不带原方法）
+type sessionHeaderAlias SessionHeader
+
+// UnmarshalJSON 解析会话头并兼容旧版 .jsonl：老版本把派发来源写成顶层独立
+// 键 "sourceName"/"sourcePeerId"，新版本统一进 Meta 字典；Meta 已有同名键
+// 时以显式值为准。
+func (h *SessionHeader) UnmarshalJSON(data []byte) error {
+	var raw sessionHeaderAlias
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*h = SessionHeader(raw)
+	var legacy struct {
+		SourceName   string `json:"sourceName"`
+		SourcePeerID string `json:"sourcePeerId"`
+	}
+	_ = json.Unmarshal(data, &legacy)
+	if legacy.SourceName != "" && h.Meta["sourceName"] == "" {
+		h.setMeta("sourceName", legacy.SourceName)
+	}
+	if legacy.SourcePeerID != "" && h.Meta["sourcePeerId"] == "" {
+		h.setMeta("sourcePeerId", legacy.SourcePeerID)
+	}
+	return nil
+}
+
+func (h *SessionHeader) setMeta(key, value string) {
+	if h.Meta == nil {
+		h.Meta = map[string]string{}
+	}
+	h.Meta[key] = value
 }
 
 // Session is an in-memory session backed by an append-only JSONL file.
@@ -363,5 +379,3 @@ func SessionFileName(t time.Time, id string) string {
 	name = strings.ReplaceAll(name, ".", "-")
 	return name + "_" + id + ".jsonl"
 }
-
-var _ = fmt.Sprintf

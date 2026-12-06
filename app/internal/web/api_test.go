@@ -90,7 +90,7 @@ type fakeBackend struct {
 	thinkingSet string
 	sessions    []SessionSummary
 	askH        permissions.AskHandler
-	subscribed  []agent.AgentListener
+	subscribed  []harness.SessionListener
 	usable      bool
 	statusModel string
 
@@ -111,7 +111,7 @@ type fakeBackend struct {
 // producing events through the backend).
 func (f *fakeBackend) Push(ev agent.AgentEvent) {
 	for _, l := range f.subscribed {
-		_ = l(ev)
+		_ = l(harness.SessionEvent{AgentEvent: ev})
 	}
 }
 
@@ -197,7 +197,7 @@ func (f *fakeBackend) ListSessions() ([]SessionSummary, error) {
 	return f.sessions, nil
 }
 func (f *fakeBackend) StreamingMessage() *ai.Message { return nil }
-func (f *fakeBackend) Subscribe(l agent.AgentListener) (func(), func(harness.ConsumerKind)) {
+func (f *fakeBackend) Subscribe(l harness.SessionListener) (func(), func(harness.ConsumerKind)) {
 	f.subscribed = append(f.subscribed, l)
 	return func() {}, func(k harness.ConsumerKind) {
 		f.kindsMu.Lock()

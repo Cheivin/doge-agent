@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
@@ -156,11 +155,11 @@ func (r *Runner) runOnce(ctx context.Context, a *Automation, run *Run) (outcome,
 		return OutcomeFailed, "", err, false
 	}
 	// 会话头标注任务标题（UIs 在消息卡片上显示派发来源，代替裸的 USER）
-	fork.CurrentSession().Header.SourceName = "定时任务 · " + a.Title
+	harness.SetSessionSource(fork.CurrentSession(), "定时任务 · "+a.Title, "")
 	run.SessionID = fork.CurrentSession().Header.ID
 	harness.RegisterActiveSession(fork)
 	defer harness.UnregisterActiveSession(fork)
-	unsub, _ := fork.Subscribe(func(agent.AgentEvent) error { return nil }, harness.ConsumerHeadless)
+	unsub, _ := fork.Subscribe(func(harness.SessionEvent) error { return nil }, harness.ConsumerHeadless)
 	defer unsub()
 
 	done := make(chan error, 1)

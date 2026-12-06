@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/harness/automation"
-	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // newAutomationServer 构建带真实 automation 管理面的测试服务（store+runner
@@ -248,4 +248,4 @@ func TestAutomationsAPINilView(t *testing.T) {
 }
 
 // 保证 harness 包引用（fakeBackend 的类型链）
-var _ = session.SessionKindAutomation
+var _ = harness.SessionKindAutomation

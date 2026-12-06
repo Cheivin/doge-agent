@@ -64,7 +64,6 @@ type Agent struct {
 	streamFn  StreamFn
 	opts      AgentOptions
 	activeRun *activeRun
-	runCtx    context.Context // context of the current run, for listeners
 }
 
 // NewAgent 创建 Agent
@@ -318,6 +317,7 @@ func (a *Agent) loopConfig() *loopConfig {
 		prepareNextTurn:     a.opts.PrepareNextTurn,
 		getAPIKey:           a.opts.GetAPIKey,
 		logger:              logging.OrDiscard(a.opts.Logger),
+		streamLogger:        a.opts.Logger,
 		getSteeringMessages: func() []*ai.Message { return a.steeringQ.Drain() },
 		getFollowUpMessages: func() []*ai.Message { return a.followUpQ.Drain() },
 		steeringAvailable:   func() bool { return a.steeringQ.HasItems() },

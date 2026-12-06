@@ -7,7 +7,6 @@ import (
 
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // TestForkRemoteToolLevels: the remote task permission levels mount the right
@@ -65,20 +64,20 @@ func TestForkRemoteToolLevels(t *testing.T) {
 func TestAskAnswerQuestion(t *testing.T) {
 	sess := newToolSession(t, nil, nil)
 
-	qCh := make(chan agent.Question, 1)
-	sess.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	qCh := make(chan Question, 1)
+	sess.Subscribe(func(ev SessionEvent) error {
+		if ev.Type == EventQuestion && ev.Question != nil {
 			qCh <- *ev.Question
 		}
 		return nil
 	}, ConsumerInteractive)
 
-	q := agent.Question{Prompt: "which port?", Kind: "mesh", From: "peer-b", Task: "t1"}
+	q := Question{Prompt: "which port?", Kind: "mesh", From: "peer-b", Task: "t1"}
 	answerCh, err := sess.AskQuestion(q)
 	if err != nil {
 		t.Fatalf("AskQuestion: %v", err)
 	}
-	var got agent.Question
+	var got Question
 	select {
 	case got = <-qCh:
 	default:
@@ -108,7 +107,7 @@ func TestAskAnswerQuestion(t *testing.T) {
 // (the mesh bridge then falls back to an unattended LLM answer).
 func TestAskQuestionNoConsumer(t *testing.T) {
 	sess := newToolSession(t, nil, nil)
-	if _, err := sess.AskQuestion(agent.Question{Prompt: "hi"}); err == nil {
+	if _, err := sess.AskQuestion(Question{Prompt: "hi"}); err == nil {
 		t.Fatal("AskQuestion without consumers must fail")
 	}
 }
@@ -141,8 +140,8 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k := fork.CurrentSession().Header.Kind; k != session.SessionKindRemote {
-		t.Fatalf("remote fork kind = %q, want %q", k, session.SessionKindRemote)
+	if k := fork.CurrentSession().Header.Kind; k != SessionKindRemote {
+		t.Fatalf("remote fork kind = %q, want %q", k, SessionKindRemote)
 	}
 	if k := base.CurrentSession().Header.Kind; k != "" {
 		t.Fatalf("user session kind = %q, want empty", k)
@@ -162,8 +161,8 @@ func TestForkRemoteMarksSessionRemote(t *testing.T) {
 	for _, s := range summaries {
 		if s.ID == fork.CurrentSession().Header.ID {
 			found = true
-			if s.Kind != session.SessionKindRemote {
-				t.Fatalf("listed kind = %q, want %q", s.Kind, session.SessionKindRemote)
+			if s.Kind != SessionKindRemote {
+				t.Fatalf("listed kind = %q, want %q", s.Kind, SessionKindRemote)
 			}
 		}
 	}
@@ -206,16 +205,15 @@ func TestSessionManagerActiveRegistry(t *testing.T) {
 	}
 }
 
-// TestRemoteSessionSourceFields: SourceName/SourcePeerID on a remote fork's
-// header flow through the session list.
+// TestRemoteSessionSourceFields: 派发来源写入会话头 Meta 后流入会话列表
+// 摘要（summary.Meta），UIs 据此在消息卡片上标注来源。
 func TestRemoteSessionSourceFields(t *testing.T) {
 	base := newToolSession(t, nil, nil)
 	fork, err := base.ForkRemote(t.TempDir(), RemoteReadOnly, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fork.CurrentSession().Header.SourceName = "node-a"
-	fork.CurrentSession().Header.SourcePeerID = "peer-a"
+	SetSessionSource(fork.CurrentSession(), "node-a", "peer-a")
 	fork.Session.AppendMessage(&ai.Message{
 		Role: ai.RoleAssistant, StopReason: ai.StopReasonStop,
 		Content: []ai.ContentBlock{ai.TextBlock("done")}, Timestamp: time.Now().UnixMilli(),
@@ -226,8 +224,8 @@ func TestRemoteSessionSourceFields(t *testing.T) {
 	}
 	for _, s := range summaries {
 		if s.ID == fork.CurrentSession().Header.ID {
-			if s.SourceName != "node-a" || s.SourcePeerID != "peer-a" {
-				t.Fatalf("source = %q/%q, want node-a/peer-a", s.SourceName, s.SourcePeerID)
+			if name, peer := SessionSource(s.Meta); name != "node-a" || peer != "peer-a" {
+				t.Fatalf("source = %q/%q, want node-a/peer-a", name, peer)
 			}
 			return
 		}

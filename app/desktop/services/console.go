@@ -8,7 +8,7 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/web"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
@@ -57,7 +57,7 @@ func (c *Console) pump() {
 
 // Start 订阅 agent 事件并安装权限处理器，返回清理函数
 func (c *Console) Start() func() {
-	unsub, _ := c.backend.Subscribe(func(ev agent.AgentEvent) error {
+	unsub, _ := c.backend.Subscribe(func(ev harness.SessionEvent) error {
 		c.EmitFrame(web.AgentEventFrom(ev))
 		return nil
 	})

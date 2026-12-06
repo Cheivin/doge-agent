@@ -2,7 +2,10 @@ module github.com/Cheivin/doge-agent/examples
 
 go 1.26.1
 
-require github.com/Cheivin/doge-agent v0.0.0
+require (
+	github.com/Cheivin/doge-agent v0.0.0
+	github.com/Cheivin/doge-agent/mcp v0.0.0
+)
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
@@ -19,3 +22,5 @@ require (
 )
 
 replace github.com/Cheivin/doge-agent => ../
+
+replace github.com/Cheivin/doge-agent/mcp => ../mcp

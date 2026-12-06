@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/lib/internal/pattern"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -45,7 +44,7 @@ func formatResult(res *mcp.CallToolResult) string {
 	// 超限：全文落临时文件，正文截断并给路径（模型可再 read）
 	path := writeTemp([]byte(text))
 	truncated := text[:maxOutputBytes]
-	truncated += "\n…（已截断，完整输出在 " + path + "）"
+	truncated += "\n…(truncated; full output saved to " + path + ")"
 	return truncated
 }
 
@@ -56,22 +55,22 @@ func spillBinary(mimeType string, data []byte) string {
 	}
 	raw, err := base64.StdEncoding.DecodeString(string(data))
 	if err != nil {
-		return "（二进制内容解码失败，已省略）"
+		return "(binary content failed to decode; omitted)"
 	}
 	path := writeTemp(raw)
-	return "（二进制内容 " + mimeType + " 已保存: " + path + "）"
+	return "(binary " + mimeType + " saved to " + path + ")"
 }
 
 // writeTemp 写临时文件（os.CreateTemp 自动建在系统临时目录）
 func writeTemp(data []byte) string {
 	f, err := os.CreateTemp("", "mcp-*")
 	if err != nil {
-		return "<无法创建临时文件>"
+		return "<failed to create temp file>"
 	}
 	name := f.Name()
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
-		return "<临时文件写入失败>"
+		return "<failed to write temp file>"
 	}
 	_ = f.Close()
 	return name
@@ -96,9 +95,9 @@ func (m *Manager) approved(serverName, toolName string) (bool, string) {
 	}
 	full := cfg.ToolName(serverName, toolName)
 	for _, p := range patterns {
-		if pattern.Match(p, full) || pattern.Match(p, toolName) {
+		if matchGlob(p, full) || matchGlob(p, toolName) {
 			return true, ""
 		}
 	}
-	return false, "未在 approveTools 白名单中（需要先在配置里批准 " + full + "）"
+	return false, "not in the approveTools allowlist (approve " + full + " in the config first)"
 }

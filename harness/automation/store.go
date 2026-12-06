@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/logging"
-	"github.com/Cheivin/doge-agent/lib/session"
 	"log/slog"
 )
 
@@ -204,7 +204,7 @@ func (s *Store) Get(id string) (*Automation, error) {
 
 // Create 校验并落盘新任务：origin 为调用来源会话 Kind（automation 会话拒绝）
 func (s *Store) Create(origin string, a *Automation) error {
-	if origin == session.SessionKindAutomation {
+	if origin == harness.SessionKindAutomation {
 		return ErrAutomationRecursion
 	}
 	now := s.now()
@@ -237,7 +237,7 @@ func (s *Store) Create(origin string, a *Automation) error {
 
 // Update 应用可变字段改动：调度变更即重锚（AnchorAt=now）并重算 nextRunAt、清退避
 func (s *Store) Update(origin, id string, p *Patch) (*Automation, error) {
-	if origin == session.SessionKindAutomation {
+	if origin == harness.SessionKindAutomation {
 		return nil, ErrAutomationRecursion
 	}
 	now := s.now()
@@ -318,7 +318,7 @@ func (s *Store) Update(origin, id string, p *Patch) (*Automation, error) {
 
 // Delete 删除任务（origin 校验同上）
 func (s *Store) Delete(origin, id string) error {
-	if origin == session.SessionKindAutomation {
+	if origin == harness.SessionKindAutomation {
 		return ErrAutomationRecursion
 	}
 	return s.Mutate(func(list []*Automation) ([]*Automation, bool, error) {
@@ -340,7 +340,7 @@ func (s *Store) Delete(origin, id string) error {
 
 // SetEnabled 暂停/恢复：恢复仅 paused 可（重算 nextRunAt、清退避）
 func (s *Store) SetEnabled(origin, id string, enabled bool) (*Automation, error) {
-	if origin == session.SessionKindAutomation {
+	if origin == harness.SessionKindAutomation {
 		return nil, ErrAutomationRecursion
 	}
 	now := s.now()

@@ -32,6 +32,9 @@ type SystemPromptOptions struct {
 	SkillsBlock string
 	// Cwd is the current working directory.
 	Cwd string
+	// CodeDiscipline 控制默认模板的 "## Code discipline" 段落（编码类宿主
+	// 开启；非编码宿主可关掉，避免整段重写 CustomPrompt）。
+	CodeDiscipline bool
 }
 
 // ToolPromptInfo describes how a tool is presented in the prompt.
@@ -50,7 +53,7 @@ func BuildSystemPrompt(opts SystemPromptOptions) string {
 		out.WriteString(strings.TrimSpace(opts.CustomPrompt))
 		out.WriteString("\n\n")
 	} else {
-		out.WriteString(defaultSystemPrompt(opts.Product, opts.Tools))
+		out.WriteString(defaultSystemPrompt(opts.Product, opts.Tools, opts.CodeDiscipline))
 		out.WriteString("\n\n")
 	}
 
@@ -101,8 +104,9 @@ func platform() string {
 }
 
 // defaultSystemPrompt builds the default prompt with the tool list. product is
-// the host identity (empty renders a neutral phrasing).
-func defaultSystemPrompt(product string, tools []*agent.AgentTool) string {
+// the host identity (empty renders a neutral phrasing); codeDiscipline toggles
+// the coding-rules section.
+func defaultSystemPrompt(product string, tools []*agent.AgentTool, codeDiscipline bool) string {
 	var out strings.Builder
 	if product != "" {
 		out.WriteString("You are an AI assistant operating inside " + product + ", a command-line agent harness.\n")
@@ -113,9 +117,14 @@ func defaultSystemPrompt(product string, tools []*agent.AgentTool) string {
 replies are rendered as GitHub-flavored Markdown.
 
 ## Operating rules
-- Prefer a dedicated tool over a shell command when one fits: use the read,
+`)
+	// 专用工具守则只在挂了文件工具时注入（非编码宿主的工具集没有可指的对象）
+	if hasFileTools(tools) {
+		out.WriteString(`- Prefer a dedicated tool over a shell command when one fits: use the read,
   write, edit, grep, find and ls tools rather than cat/sed/grep via bash.
-- When you reference a file, show its path; use ` + "`file:line`" + ` when it helps
+`)
+	}
+	out.WriteString(`- When you reference a file, show its path; use ` + "`file:line`" + ` when it helps
   locate a specific spot.
 - A denied tool call or a blocked command is a decision, not an error: change
   your approach instead of retrying the same call verbatim.
@@ -142,19 +151,19 @@ replies are rendered as GitHub-flavored Markdown.
   Stop and ask only for destructive actions or genuine scope changes.
 - When the user is describing a problem rather than requesting a change, report
   your findings and stop; do not apply a fix until they ask for one.
-
+`)
+	if codeDiscipline {
+		out.WriteString(`
 ## Code discipline
 - Write code that reads like the surrounding code: match its comment density,
   naming, and idiom.
 - Only write a code comment to state a constraint the code itself cannot show;
   never to say where the code came from or why your change is correct.
 `)
+	}
 	if len(tools) > 0 {
 		out.WriteString("Available tools:\n")
 		for _, t := range tools {
-			if t.Label == "" {
-				t.Label = strings.Title(t.Name)
-			}
 			out.WriteString("- " + t.Name + ": " + firstLine(t.Description) + "\n")
 		}
 		out.WriteString("\n")
@@ -169,6 +178,17 @@ replies are rendered as GitHub-flavored Markdown.
 		out.WriteString("\n")
 	}
 	return out.String()
+}
+
+// hasFileTools 报告工具集中是否挂了内置文件工具（决定"优先专用工具"守则是否注入）
+func hasFileTools(tools []*agent.AgentTool) bool {
+	for _, t := range tools {
+		switch t.Name {
+		case "read", "write", "edit", "grep", "find", "ls":
+			return true
+		}
+	}
+	return false
 }
 
 func firstLine(s string) string {

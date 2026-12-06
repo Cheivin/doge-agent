@@ -16,7 +16,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
@@ -153,9 +153,9 @@ func (h *Hub) windowConns(windowID string) int {
 	return len(h.windows[windowID])
 }
 
-// AgentListener implements agent.AgentListener; it broadcasts to all
+// AgentListener implements harness.SessionListener; it broadcasts to all
 // connected clients without ever blocking the agent loop.
-func (h *Hub) AgentListener(ev agent.AgentEvent) error {
+func (h *Hub) AgentListener(ev harness.SessionEvent) error {
 	data, err := marshalAgentEvent(ev)
 	if err != nil {
 		return err
@@ -461,15 +461,15 @@ type AgentEvent struct {
 	IsError       bool   `json:"isError,omitempty"`
 
 	// question (mesh remote-task decision request)
-	Question *agent.Question `json:"question,omitempty"`
+	Question *harness.Question `json:"question,omitempty"`
 	// notice: host-defined out-of-band payload (generic)
-	Notice *agent.Notice `json:"notice,omitempty"`
+	Notice *harness.Notice `json:"notice,omitempty"`
 	// mesh_progress（wire 兼容：kind="mesh_progress" 时提升为顶层字段）
 	MeshProgress *mesh.Progress `json:"meshProgress,omitempty"`
 }
 
-// AgentEventFrom maps an agent.AgentEvent to its wire representation.
-func AgentEventFrom(ev agent.AgentEvent) AgentEvent {
+// AgentEventFrom maps a harness.SessionEvent to its wire representation.
+func AgentEventFrom(ev harness.SessionEvent) AgentEvent {
 	out := AgentEvent{Type: ev.Type, Question: ev.Question}
 	if ev.Notice != nil {
 		if p, ok := ev.Notice.Payload.(mesh.Progress); ok && ev.Notice.Kind == "mesh_progress" {
@@ -509,6 +509,6 @@ func AgentEventFrom(ev agent.AgentEvent) AgentEvent {
 }
 
 // marshalAgentEvent converts an event to JSON for broadcast.
-func marshalAgentEvent(ev agent.AgentEvent) ([]byte, error) {
+func marshalAgentEvent(ev harness.SessionEvent) ([]byte, error) {
 	return json.Marshal(AgentEventFrom(ev))
 }

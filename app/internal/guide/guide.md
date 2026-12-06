@@ -2,7 +2,7 @@
 
 版本：0.9.0（2026-08-27）。本文档覆盖 doge 的全部启动命令、参数、配置文件与配置项，
 是 README 的展开版；字段、默认值均与代码逐一核对（`app/cmd/doge/`、`harness/`、
-`lib/loop/ai/`、`lib/mcp/`、`app/internal/mesh/`、`app/internal/web/`）。
+`lib/loop/ai/`、`mcp/`、`app/internal/mesh/`、`app/internal/web/`）。
 
 > 本指南**内置于二进制**（源文件 `app/internal/guide/guide.md`，随构建嵌入），agent 侧经
 > 内嵌 `guide` 工具按模块查询（不带参数返回模块列表）；独立部署、无仓库文档的机器

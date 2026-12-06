@@ -29,7 +29,7 @@ func (m *Manager) splitToolName(full string) (string, string, error) {
 	}
 	idx := strings.Index(full, sep)
 	if idx <= 0 || idx == len(full)-len(sep) {
-		return "", "", fmt.Errorf("tool 必须是 server%s tool 全名（如 chrome%sget_screenshot），实际为 %q", sep, sep, full)
+		return "", "", fmt.Errorf("tool must be a full server%stool name (e.g. chrome%sget_screenshot), got %q", sep, sep, full)
 	}
 	return full[:idx], full[idx+len(sep):], nil
 }
@@ -39,12 +39,12 @@ func (m *Manager) searchText(query, server string, limit, offset int) string {
 	hits := m.searchTools(query, server, limit, offset)
 	if len(hits) == 0 {
 		if query == "" {
-			return "没有可用的 MCP 工具（/mcp status 查看服务器状态）"
+			return "no MCP tools available"
 		}
-		return "没有匹配 " + query + " 的 MCP 工具（试试更短的关键词，或 /mcp tools 看全部）"
+		return "no MCP tools matching " + query + " (try a shorter keyword)"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "匹配 %d 个 MCP 工具（调用用全名 server__tool）:\n", len(hits))
+	fmt.Fprintf(&b, "matched %d MCP tools (call with the full server__tool name):\n", len(hits))
 	for _, h := range hits {
 		desc := h.desc
 		if len(desc) > 120 {
@@ -58,11 +58,11 @@ func (m *Manager) searchText(query, server string, limit, offset int) string {
 // describeText 查看工具完整参数 schema
 func (m *Manager) describeText(server, full string) string {
 	if full == "" {
-		return "用法: mcp describe 需要 tool=server__tool"
+		return "usage: mcp describe requires tool=server__tool"
 	}
 	srv, tool, err := m.splitToolName(full)
 	if err != nil {
-		return "错误: " + err.Error()
+		return "error: " + err.Error()
 	}
 	if srv == "" && server != "" {
 		srv = server
@@ -75,15 +75,15 @@ func (m *Manager) describeText(server, full string) string {
 		}
 	}
 	if t == nil {
-		return fmt.Sprintf("工具 %s 未找到（/mcp tools %s 查看该服务器的工具列表）", full, srv)
+		return fmt.Sprintf("tool %s not found (call status to check server %s)", full, srv)
 	}
 	schema, _ := json.MarshalIndent(t.InputSchema, "", "  ")
 	var b strings.Builder
-	fmt.Fprintf(&b, "工具 %s\n", m.toolFullName(srv, tool))
+	fmt.Fprintf(&b, "tool %s\n", m.toolFullName(srv, tool))
 	if t.Description != "" {
-		fmt.Fprintf(&b, "描述: %s\n", t.Description)
+		fmt.Fprintf(&b, "description: %s\n", t.Description)
 	}
-	b.WriteString("参数 (JSON Schema):\n")
+	b.WriteString("parameters (JSON Schema):\n")
 	b.WriteString(string(schema))
 	return b.String()
 }
@@ -107,22 +107,22 @@ func (m *Manager) statusText() string {
 	infos := m.Servers()
 	if len(infos) == 0 {
 		paths := McpFilePaths(m.opts.AgentDir, m.opts.Cwd, m.opts.ProjectDir, m.opts.ConfigPath)
-		return "未配置 MCP server（在 " + strings.Join(paths, "、") + " 里加 mcpServers）"
+		return "no MCP servers configured (add mcpServers to " + strings.Join(paths, ", ") + ")"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "MCP 服务器 (%d):\n", len(infos))
+	fmt.Fprintf(&b, "MCP servers (%d):\n", len(infos))
 	for _, info := range infos {
-		state := "● 已连接"
+		state := "● connected"
 		if !info.Enabled {
-			state = "× 已禁用"
+			state = "× disabled"
 		} else if !info.Connected {
-			state = "○ 未连接"
+			state = "○ disconnected"
 		}
 		cacheNote := ""
 		if info.Cache {
-			cacheNote = "（缓存）"
+			cacheNote = " (cached)"
 		}
-		fmt.Fprintf(&b, "  %-16s %-6s %s %s 工具数=%d%s\n",
+		fmt.Fprintf(&b, "  %-16s %-6s %s %s tools=%d%s\n",
 			info.Name, info.Transport, state, cacheNote, len(info.Tools), errSuffix(info.Error))
 	}
 	return strings.TrimRight(b.String(), "\n")
@@ -132,7 +132,7 @@ func (m *Manager) statusText() string {
 func (m *Manager) connectText(serverName string) string {
 	targets := m.pick(serverName)
 	if len(targets) == 0 {
-		return fmt.Sprintf("MCP server %q 未找到（/mcp status 查看）", serverName)
+		return fmt.Sprintf("MCP server %q not found", serverName)
 	}
 	var failed []string
 	for _, s := range targets {
@@ -144,12 +144,12 @@ func (m *Manager) connectText(serverName string) string {
 		}
 	}
 	if len(failed) > 0 {
-		return "连接失败: " + strings.Join(failed, "; ")
+		return "connect failed: " + strings.Join(failed, "; ")
 	}
 	if serverName == "" {
-		return "已连接全部 MCP server 并刷新工具缓存"
+		return "connected all MCP servers and refreshed the tool cache"
 	}
-	return "已连接 " + serverName
+	return "connected " + serverName
 }
 
 // errSuffix 状态面板附带的最近错误
@@ -157,5 +157,5 @@ func errSuffix(errMsg string) string {
 	if errMsg == "" {
 		return ""
 	}
-	return "（上次错误: " + errMsg + "）"
+	return " (last error: " + errMsg + ")"
 }

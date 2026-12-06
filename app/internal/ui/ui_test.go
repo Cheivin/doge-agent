@@ -371,7 +371,7 @@ type agentSessionStub struct {
 }
 
 func (s *agentSessionStub) CurrentMessages() []*ai.Message { return s.messages }
-func (s *agentSessionStub) Subscribe(l agent.AgentListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind)) {
+func (s *agentSessionStub) Subscribe(l harness.SessionListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind)) {
 	return func() {}, func(harness.ConsumerKind) {}
 }
 func (s *agentSessionStub) Prompt(text string) error      { return nil }
@@ -573,7 +573,7 @@ func TestFooterKeepsError(t *testing.T) {
 type fakeSession struct{}
 
 func (f *fakeSession) CurrentMessages() []*ai.Message { return nil }
-func (f *fakeSession) Subscribe(l agent.AgentListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind)) {
+func (f *fakeSession) Subscribe(l harness.SessionListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind)) {
 	return func() {}, func(harness.ConsumerKind) {}
 }
 func (f *fakeSession) Prompt(text string) error                        { return nil }

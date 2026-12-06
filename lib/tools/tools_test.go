@@ -424,3 +424,70 @@ func TestTruncateOutput(t *testing.T) {
 		t.Errorf("truncate exceeded limit: %d", len(out))
 	}
 }
+
+func hasTool(list []*agent.AgentTool, name string) bool {
+	for _, tool := range list {
+		if tool.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// TestAllToolsCodeGating code 工具仅在安装 CodeCaller 时进入默认工具集：
+// AllTools(LocalOperations()) 不能埋入运行时必报错的坏工具。
+func TestAllToolsCodeGating(t *testing.T) {
+	if hasTool(AllTools(LocalOperations()), "code") {
+		t.Fatalf("AllTools(LocalOperations()) must not include the code tool")
+	}
+	ops := LocalOperations()
+	ops.CodeCaller = func(name string, args map[string]any) (string, bool, error) { return "", false, nil }
+	if !hasTool(AllTools(ops), "code") {
+		t.Fatalf("AllTools with CodeCaller must include the code tool")
+	}
+}
+
+// TestWriteToolPerm write 工具必须向 Operations 传递非零权限位。
+func TestWriteToolPerm(t *testing.T) {
+	var mkdirPerm, filePerm uint32
+	ops := &Operations{
+		MkdirAll:  func(path string, perm uint32) error { mkdirPerm = perm; return nil },
+		WriteFile: func(path string, data []byte, perm uint32) error { filePerm = perm; return nil },
+	}
+	r := runTool(t, WriteTool(ops), map[string]any{"path": filepath.Join(tmpDir(t), "sub", "a.txt"), "content": "x"})
+	if !strings.Contains(resultText(r), "Successfully wrote") {
+		t.Fatalf("write result = %q", resultText(r))
+	}
+	if mkdirPerm != 0o755 {
+		t.Fatalf("mkdir perm = %o, want 755", mkdirPerm)
+	}
+	if filePerm != 0o644 {
+		t.Fatalf("file perm = %o, want 644", filePerm)
+	}
+}
+
+// TestLocalOperationsPermFallback LocalOperations 在 perm==0 时回退默认权限位，
+// 非 0 时尊重调用方传入值。
+func TestLocalOperationsPermFallback(t *testing.T) {
+	dir := tmpDir(t)
+	ops := LocalOperations()
+	if err := ops.MkdirAll(filepath.Join(dir, "d1"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.WriteFile(filepath.Join(dir, "d1", "f1"), []byte("x"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(filepath.Join(dir, "d1", "f1")); err != nil || info.IsDir() {
+		t.Fatalf("stat f1: %v %v", info, err)
+	}
+	if err := ops.WriteFile(filepath.Join(dir, "d1", "f2"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dir, "d1", "f2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("f2 perm = %o, want 600", info.Mode().Perm())
+	}
+}

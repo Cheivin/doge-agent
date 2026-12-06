@@ -8,7 +8,6 @@ import (
 
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 	"github.com/Cheivin/doge-agent/lib/models"
 	"github.com/Cheivin/doge-agent/lib/session"
@@ -57,7 +56,7 @@ func TestServerMeshQuestionRoundTrip(t *testing.T) {
 	})
 
 	// The master bridge would call AskQuestion here (simulated).
-	answerCh, err := sess.AskQuestion(agent.Question{
+	answerCh, err := sess.AskQuestion(harness.Question{
 		ID: "q-1", Prompt: "Which port should the remote task bind?", Kind: "mesh", From: "peer-b", Task: "task-1",
 	})
 	if err != nil {
@@ -66,7 +65,7 @@ func TestServerMeshQuestionRoundTrip(t *testing.T) {
 
 	// The browser receives the question event with the id.
 	frame := readJSON(t, ctx, conn)
-	if frame["type"] != string(agent.EventQuestion) {
+	if frame["type"] != string(harness.EventQuestion) {
 		t.Fatalf("browser frame = %#v, want question event", frame)
 	}
 	q, _ := frame["question"].(map[string]any)

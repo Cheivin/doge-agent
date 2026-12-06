@@ -87,9 +87,9 @@ func formatValidationError(err error) error {
 	msg := describeValidationError(ve)
 	loc := ve.InstanceLocation
 	if len(loc) > 0 {
-		return fmt.Errorf("参数校验失败: at %s: %s", strings.Join(loc, "."), msg)
+		return fmt.Errorf("invalid arguments at %s: %s", strings.Join(loc, "."), msg)
 	}
-	return fmt.Errorf("参数校验失败: %s", msg)
+	return fmt.Errorf("invalid arguments: %s", msg)
 }
 
 // describeValidationError produces a concise message, dropping the schema

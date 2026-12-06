@@ -108,3 +108,32 @@ func TestResolveModelRenameFollow(t *testing.T) {
 		t.Fatal("old spec should be gone after rename")
 	}
 }
+
+// TestUseDefaultPreference：宿主 UseDefault 指定的默认模型在 fallback 链中
+// 位于 customFirst 之后、目录首项之前；指向不存在的模型时继续沿链回落。
+func TestUseDefaultPreference(t *testing.T) {
+	dir := t.TempDir()
+	auth := LoadAuthStore(filepath.Join(dir, "auth.json"))
+
+	// customFirst 优先于 defaultSpec
+	r := NewModelRuntime(auth).UseBuiltin(testBuiltin).UseDefault("openai/gpt-5.2")
+	if err := r.AddCustomModels(writeModelsFile(t, dir)); err != nil {
+		t.Fatal(err)
+	}
+	if m, _, _ := r.DefaultModel(); m.ID != "custom-a" {
+		t.Fatalf("custom first should win = %v", m)
+	}
+
+	// 无自定义：defaultSpec 命中内置条目
+	r2 := NewModelRuntime(auth).UseBuiltin(testBuiltin).UseDefault("openai/gpt-5.2")
+	if m, _, _ := r2.DefaultModel(); m.Provider != "openai" || m.ID != "gpt-5.2" {
+		t.Fatalf("default spec = %v", m)
+	}
+
+	// defaultSpec 指向不存在的模型：回落目录首项（AllModels 排序保证确定性）
+	r3 := NewModelRuntime(auth).UseBuiltin(testBuiltin).UseDefault("openai/gone")
+	m, _, err := r3.DefaultModel()
+	if err != nil || m.Provider != "openai" || m.ID != "gpt-5.2" {
+		t.Fatalf("stale spec fallback = %v err=%v", m, err)
+	}
+}

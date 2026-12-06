@@ -67,7 +67,7 @@ func CodeTool(ops *Operations) *agent.AgentTool {
 			language, _ := params["language"].(string)
 			script, _ := params["script"].(string)
 			if language == "" || script == "" {
-				return ToolError("code 工具需要 language 和 script 参数"), nil
+				return ToolError("code: language and script are required"), nil
 			}
 			timeout := intParam(params, "timeout", 120)
 			if timeout <= 0 {
@@ -114,11 +114,11 @@ func probeRuntime(language, prefix string) (string, error) {
 					forced = "python3"
 				}
 				if _, err := exec.LookPath(forced); err != nil {
-					return "", fmt.Errorf("%s=%s 不可用: %v", env, forced, err)
+					return "", fmt.Errorf("%s=%s is unavailable: %v", env, forced, err)
 				}
 				return forced, nil
 			default:
-				return "", fmt.Errorf("%s 只支持 node 或 python3，收到 %q", env, forced)
+				return "", fmt.Errorf("%s only supports node or python3, got %q", env, forced)
 			}
 		}
 	}
@@ -126,9 +126,9 @@ func probeRuntime(language, prefix string) (string, error) {
 	if err != nil {
 		hint := ""
 		if env != "" {
-			hint = "（可设 " + env + " 指定）"
+			hint = " (set " + env + " to override)"
 		}
-		return "", fmt.Errorf("未找到 %s：code 工具需要安装 node 或 python3%s", want, hint)
+		return "", fmt.Errorf("%s not found: the code tool requires node or python3 to be installed%s", want, hint)
 	}
 	return path, nil
 }
@@ -200,7 +200,7 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 	cmd.Stderr = &output
 
 	if caller == nil {
-		return "", fmt.Errorf("code 工具内部错误：工具调用桥接未初始化")
+		return "", fmt.Errorf("code tool bridge not initialized")
 	}
 
 	// RPC server: read JSON-RPC lines from the child and answer tool
@@ -252,11 +252,11 @@ func runCodeScript(ctx context.Context, caller CodeCaller, language, script stri
 	<-rpcDone
 	if runCtx.Err() == context.DeadlineExceeded {
 		killProcessGroup(cmd)
-		return "", fmt.Errorf("code 脚本超时（%ds）", timeout)
+		return "", fmt.Errorf("code script timed out after %ds", timeout)
 	}
 	if err != nil {
 		// Include the interpreter's stderr for syntax/runtime errors.
-		return "", fmt.Errorf("code 脚本执行失败: %v\n%s", err, truncateOutput(output.String()))
+		return "", fmt.Errorf("code script failed: %v\n%s", err, truncateOutput(output.String()))
 	}
 
 	result := truncateOutput(output.String())
@@ -346,7 +346,7 @@ function call(name, args) {
     while (pending.has(id)) {
       if (!pump()) {
         pending.delete(id);
-        reject(new Error('doge host closed the RPC channel'));
+        reject(new Error('agent host closed the RPC channel'));
         return;
       }
     }

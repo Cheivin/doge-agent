@@ -128,10 +128,10 @@ doge 的工具链路（实现已核实）：
 
 ## 4. 总体架构
 
-新增 `lib/mcp/` 包，默认构建内置：
+MCP 接入为独立嵌套 module `mcp/`（原 `lib/mcp/`，WP-5A 拆出）：
 
 ```
-lib/mcp/
+mcp/
   config.go    mcp.json/.mcp.json/.doge/mcp.json 发现与合并（mcpServers + settings）
   manager.go   Manager：server 注册表、懒连接、空闲回收、进程级共享
   server.go    go-sdk 客户端封装：stdio 子进程 / StreamableHTTP（header 注入）、连接与调用
@@ -287,7 +287,7 @@ doge 无保留 `/mcp`）：
 
 ## 8. 实现记录
 
-已实现（`lib/mcp/`，默认构建内置，官方 go-sdk v1.7.0）：
+已实现（`mcp/` 独立模块，官方 go-sdk v1.7.0）：
 
 - **M1**：配置发现合并（agentDir/mcp.json → .doge/mcp.json → .mcp.json，字段级合并）、
   stdio 客户端（CommandTransport）、`mcp` 代理工具（search/describe/call/status/
@@ -301,7 +301,7 @@ doge 无保留 `/mcp`）：
 - **M3 子集**：`/mcp` TUI 命令（status/tools/reconnect/enable/disable/setup）、
   `--mcp-config/--no-mcp/--mcp-trace` CLI 参数、web API（GET /api/mcp +
   POST reconnect/enable/disable + /api/config 的 mcp 段）。
-- **自测**：`lib/mcp/mcp_test.go` — 配置合并、检索加权（hyphen/underscore
+- **自测**：`mcp/mcp_test.go` — 配置合并、检索加权（hyphen/underscore
   等价）、审批 glob、输出保护、fake stdio MCP server 端到端（真实子进程 +
   SDK 客户端打通 search/status/describe/call/direct/落盘）。
 

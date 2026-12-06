@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/lib/mcp"
+	"github.com/Cheivin/doge-agent/mcp"
 )
 
 // handleUploadPlace 把暂存区文件复制到白名单目的地（harness 直写，不经

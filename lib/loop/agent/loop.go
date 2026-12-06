@@ -18,6 +18,9 @@ type loopConfig struct {
 	thinkingLevel string
 	sessionID     string
 	logger        *slog.Logger
+	// streamLogger 是未经 OrDiscard 包装的原始 Logger（nil = 未注入），
+	// 供请求层回退到 Models 自带的 logger；loop 自身日志仍用 logger。
+	streamLogger *slog.Logger
 
 	streamFn      StreamFn
 	toolExecution ToolExecutionMode
@@ -246,6 +249,7 @@ func streamAssistantResponse(current *AgentContext, config *loopConfig, emit fun
 		Reasoning: config.thinkingLevel,
 		SessionID: config.sessionID,
 		Context:   ctx,
+		Logger:    config.streamLogger,
 	})
 
 	var added bool

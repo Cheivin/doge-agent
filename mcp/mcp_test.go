@@ -150,7 +150,7 @@ func TestOutputProtection(t *testing.T) {
 	big := strings.Repeat("y", 300<<10)
 	res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: big}}}
 	out := formatResult(res)
-	if len(out) >= len(big) || !strings.Contains(out, "已截断") {
+	if len(out) >= len(big) || !strings.Contains(out, "truncated") {
 		t.Fatalf("truncation failed: len=%d", len(out))
 	}
 	// 二进制 spill
@@ -159,7 +159,7 @@ func TestOutputProtection(t *testing.T) {
 		Data:     []byte("aGVsbG8="), // base64("hello")
 	}}}
 	out = formatResult(img)
-	if !strings.Contains(out, "已保存") || !strings.Contains(out, "mcp-") {
+	if !strings.Contains(out, "saved to") || !strings.Contains(out, "mcp-") {
 		t.Fatalf("binary spill failed: %q", out)
 	}
 	// 错误结果前缀

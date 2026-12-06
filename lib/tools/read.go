@@ -135,14 +135,14 @@ func WriteTool(ops *Operations) *agent.AgentTool {
 				return ToolError("write: path is required"), nil
 			}
 			var writeErr error
-			_ = WithPathLock(path, func() error {
+			_ = ops.withPathLock(path, func() error {
 				if dir := filepath.Dir(path); dir != "" && dir != "." {
-					if err := ops.MkdirAll(dir, 0); err != nil {
+					if err := ops.MkdirAll(dir, 0o755); err != nil {
 						writeErr = err
 						return nil
 					}
 				}
-				writeErr = ops.WriteFile(path, []byte(content), 0)
+				writeErr = ops.WriteFile(path, []byte(content), 0o644)
 				return nil
 			})
 			if writeErr != nil {

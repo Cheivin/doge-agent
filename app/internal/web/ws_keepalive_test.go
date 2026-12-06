@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
@@ -80,7 +81,7 @@ func TestKeepaliveHealthyClientUnaffected(t *testing.T) {
 	// 跨过多个 ping 周期后仍能收到广播帧
 	deadline := time.Now().Add(400 * time.Millisecond)
 	for time.Now().Before(deadline) {
-		if err := h.AgentListener(agent.AgentEvent{Type: agent.EventTurnStart}); err != nil {
+		if err := h.AgentListener(harness.SessionEvent{AgentEvent: agent.AgentEvent{Type: agent.EventTurnStart}}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(20 * time.Millisecond)

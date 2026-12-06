@@ -158,7 +158,7 @@ const (
 
 // consumerEntry pairs a subscribed listener with its interactivity kind.
 type consumerEntry struct {
-	fn   agent.AgentListener
+	fn   SessionListener
 	kind ConsumerKind
 }
 
@@ -325,7 +325,7 @@ func (s *AgentSession) codeToolCaller(name string, args map[string]any) (string,
 // console viewing a running remote task) must not turn asks into a block on
 // its prompt modal — that stalls the whole remote run for the ask timeout.
 func (s *AgentSession) SetPermissionAskHandler(h permissions.AskHandler) {
-	if s.Session != nil && (s.Session.Header.Kind == session.SessionKindRemote || s.Session.Header.Kind == session.SessionKindAutomation) {
+	if s.Session != nil && (s.Session.Header.Kind == SessionKindRemote || s.Session.Header.Kind == SessionKindAutomation) {
 		return
 	}
 	if s.permissions != nil {
@@ -363,6 +363,7 @@ func buildSystemPromptWithTools(customPrompt string, toolSet []*agent.AgentTool,
 		ProjectContext: prompts.LoadProjectContext(cwd),
 		SkillsBlock:    formatSkillsBlock(skills),
 		Cwd:            cwd,
+		CodeDiscipline: true, // doge 是编码宿主，默认模板带代码纪律段
 	})
 }
 
@@ -458,7 +459,7 @@ func (s *AgentSession) handleAgentEvent(ev agent.AgentEvent) error {
 	// The event is always broadcast to consumers: a persistence failure must
 	// not hide the event from observers (TUI/Web/mesh). The error still
 	// propagates so the run aborts — an unwritable session cannot continue.
-	s.fanOut(ev)
+	s.fanOut(SessionEvent{AgentEvent: ev})
 	return persistErr
 }
 
@@ -466,7 +467,7 @@ func (s *AgentSession) handleAgentEvent(ev agent.AgentEvent) error {
 // snapshotted under lock but invoked without it, so a slow consumer never
 // stalls subscription bookkeeping. A consumer error is observational only:
 // it is debug-logged and never allowed to abort the run.
-func (s *AgentSession) fanOut(ev agent.AgentEvent) {
+func (s *AgentSession) fanOut(ev SessionEvent) {
 	s.mu.Lock()
 	consumers := make([]*consumerEntry, len(s.consumers))
 	copy(consumers, s.consumers)
@@ -551,7 +552,7 @@ func (s *AgentSession) prepareNextTurn(ctx *agent.TurnContext) (*agent.TurnUpdat
 // kind marks whether a human interacts on the other end; a web hub that has
 // no browser connected may downgrade itself to ConsumerHeadless via setKind.
 // The returned unsubscribe is idempotent and removes by identity.
-func (s *AgentSession) Subscribe(l agent.AgentListener, kind ConsumerKind) (unsubscribe func(), setKind func(ConsumerKind)) {
+func (s *AgentSession) Subscribe(l SessionListener, kind ConsumerKind) (unsubscribe func(), setKind func(ConsumerKind)) {
 	s.mu.Lock()
 	entry := &consumerEntry{fn: l, kind: kind}
 	s.consumers = append(s.consumers, entry)
@@ -607,7 +608,7 @@ func (s *AgentSession) InteractiveCount() int {
 // blocking questioner never deadlocks a running agent. It returns an error
 // when no interactive consumer is present — callers fall back to their own
 // resolution (e.g. an unattended LLM self-answer).
-func (s *AgentSession) AskQuestion(q agent.Question) (<-chan string, error) {
+func (s *AgentSession) AskQuestion(q Question) (<-chan string, error) {
 	if q.ID == "" {
 		q.ID = newQuestionID()
 	}
@@ -646,14 +647,14 @@ func (s *AgentSession) AnswerQuestion(id, text string) bool {
 }
 
 // emitQuestion fans a question event out to the session consumers.
-func (s *AgentSession) emitQuestion(q agent.Question) {
-	s.fanOut(agent.AgentEvent{Type: agent.EventQuestion, Question: &q})
+func (s *AgentSession) emitQuestion(q Question) {
+	s.fanOut(SessionEvent{AgentEvent: agent.AgentEvent{Type: EventQuestion}, Question: &q})
 }
 
 // Notify broadcasts an out-of-band notification (host-defined kind/payload) to
 // the session's UI consumers without entering the conversation transcript.
 func (s *AgentSession) Notify(kind string, payload any) {
-	s.fanOut(agent.AgentEvent{Type: agent.EventNotice, Notice: &agent.Notice{Kind: kind, Payload: payload}})
+	s.fanOut(SessionEvent{AgentEvent: agent.AgentEvent{Type: EventNotice}, Notice: &Notice{Kind: kind, Payload: payload}})
 }
 
 // newQuestionID 返回短随机 id（问题路由用）
@@ -1290,7 +1291,7 @@ func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
 func (s *AgentSession) ForkRemote(cwd string, level RemoteToolLevel, model *ai.Model, extra []*agent.AgentTool) (*AgentSession, error) {
 	return s.Fork(ForkOptions{
 		Cwd:               cwd,
-		Kind:              session.SessionKindRemote,
+		Kind:              SessionKindRemote,
 		Model:             model,
 		ToolLevel:         level,
 		Extra:             extra,
@@ -1318,7 +1319,7 @@ func (s *AgentSession) ForkRemoteTo(sess *session.Session, level RemoteToolLevel
 func (s *AgentSession) ForkAutomation(cwd string, model *ai.Model, level RemoteToolLevel) (*AgentSession, error) {
 	return s.Fork(ForkOptions{
 		Cwd:               cwd,
-		Kind:              session.SessionKindAutomation,
+		Kind:              SessionKindAutomation,
 		Model:             model,
 		ToolLevel:         level,
 		Unattended:        true,

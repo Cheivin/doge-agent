@@ -23,13 +23,10 @@ type SessionSummary struct {
 	Timestamp    time.Time
 	Name         string
 	MessageCount int
-	// Kind classifies the session ("" = user session, "remote" = a slave's
-	// remote-task fork). The UIs use it to keep remote sessions separate.
+	// Kind 是宿主自定义分类（底层包不解释取值），UIs 据此分组展示。
 	Kind string
-	// SourceName / SourcePeerID identify the node that dispatched a remote
-	// task (Kind=remote); the UIs label the message cards with them.
-	SourceName   string
-	SourcePeerID string
+	// Meta 是宿主自定义元数据（来自会话头，UIs 用它标注派发来源等）。
+	Meta map[string]string
 	// FirstMessage is a truncated preview of the first user message, used to
 	// tell sessions apart in lists.
 	FirstMessage string
@@ -256,8 +253,7 @@ func (m *SessionManager) summaryFor(path string, info os.FileInfo) (SessionSumma
 		Name:         sessionDisplayName(path),
 		MessageCount: countMessageLines(path),
 		Kind:         hdr.Kind,
-		SourceName:   hdr.SourceName,
-		SourcePeerID: hdr.SourcePeerID,
+		Meta:         hdr.Meta,
 		FirstMessage: firstUserMessageText(path),
 	}
 	m.sumMu.Lock()

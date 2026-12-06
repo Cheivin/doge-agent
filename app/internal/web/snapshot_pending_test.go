@@ -9,7 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
@@ -81,12 +81,12 @@ func TestSnapshotContainsPendingQuestion(t *testing.T) {
 		return sess.InteractiveCount() > 0
 	})
 
-	answerCh, err := sess.AskQuestion(agent.Question{ID: "q-snap", Prompt: "Which port?", Kind: "mesh", From: "peer-b", Task: "task-1"})
+	answerCh, err := sess.AskQuestion(harness.Question{ID: "q-snap", Prompt: "Which port?", Kind: "mesh", From: "peer-b", Task: "task-1"})
 	if err != nil {
 		t.Fatalf("AskQuestion: %v", err)
 	}
 	m := readJSON(t, ctx, conn)
-	if m["type"] != string(agent.EventQuestion) {
+	if m["type"] != string(harness.EventQuestion) {
 		t.Fatalf("frame = %#v, want question", m)
 	}
 
@@ -99,7 +99,7 @@ func TestSnapshotContainsPendingQuestion(t *testing.T) {
 		t.Fatalf("snapshot pendingQuestions = %#v, want one question", snap["pendingQuestions"])
 	}
 	frame, _ := qs[0].(map[string]any)
-	if frame["type"] != string(agent.EventQuestion) {
+	if frame["type"] != string(harness.EventQuestion) {
 		t.Fatalf("pendingQuestion frame = %#v", frame)
 	}
 	q, _ := frame["question"].(map[string]any)

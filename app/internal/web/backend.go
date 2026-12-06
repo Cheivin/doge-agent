@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 	"github.com/Cheivin/doge-agent/lib/permissions"
 	"github.com/Cheivin/doge-agent/lib/session"
@@ -73,7 +72,7 @@ type Backend interface {
 	// an unsubscribe function plus a setKind function that updates whether a
 	// human is interactively present (the web hub uses it as its browser
 	// connection count changes).
-	Subscribe(l agent.AgentListener) (func(), func(harness.ConsumerKind))
+	Subscribe(l harness.SessionListener) (func(), func(harness.ConsumerKind))
 
 	// InstallPermissionHandler routes "ask" permission decisions (e.g. to the
 	// WebSocket hub). Only one handler is active at a time; a later installer
@@ -198,7 +197,7 @@ type sessionBackend struct {
 	cur       *harness.AgentSession      // current session's shared active instance
 	shared    *harness.AgentSession      // TUI-owned session (protected from deletion), may be cur
 	curKey    string                     // current session file path (control key)
-	listener  agent.AgentListener        // installed listener (re-wired on session switch)
+	listener  harness.SessionListener    // installed listener (re-wired on session switch)
 	unsubFn   func()                     // current subscription unsubscribe
 	setKindFn func(harness.ConsumerKind) // current session kind updater
 	kind      harness.ConsumerKind       // current interactivity kind (default headless)
@@ -523,7 +522,7 @@ func (b *sessionBackend) RewriteTurn(messageSeq int, text string) error {
 	return nil
 }
 
-func (b *sessionBackend) Subscribe(l agent.AgentListener) (func(), func(harness.ConsumerKind)) {
+func (b *sessionBackend) Subscribe(l harness.SessionListener) (func(), func(harness.ConsumerKind)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.listener = l
@@ -724,8 +723,8 @@ func (b *sessionBackend) SessionInfo() SessionInfo {
 		ID:           sess.Header.ID,
 		Cwd:          sess.Header.Cwd,
 		FilePath:     sess.FilePath,
-		SourceName:   sess.Header.SourceName,
-		SourcePeerID: sess.Header.SourcePeerID,
+		SourceName:   sess.Header.Meta[harness.MetaSourceName],
+		SourcePeerID: sess.Header.Meta[harness.MetaSourcePeerID],
 		Kind:         sess.Header.Kind,
 	}
 	// The view may be a detached snapshot (a fork created when the session was
@@ -734,8 +733,8 @@ func (b *sessionBackend) SessionInfo() SessionInfo {
 	// latest content always shows, even without re-switching.
 	if loaded, err := cur.SessionManager.LoadSession(sess.FilePath); err == nil {
 		sess = loaded
-		info.SourceName = sess.Header.SourceName
-		info.SourcePeerID = sess.Header.SourcePeerID
+		info.SourceName = sess.Header.Meta[harness.MetaSourceName]
+		info.SourcePeerID = sess.Header.Meta[harness.MetaSourcePeerID]
 		info.Kind = sess.Header.Kind
 	}
 	info.Messages = session.ContextEntriesToMessages(sess.ContextEntries())
@@ -761,8 +760,8 @@ func (b *sessionBackend) ListSessions() ([]SessionSummary, error) {
 			Name:         s.Name,
 			MessageCount: s.MessageCount,
 			Kind:         s.Kind,
-			SourceName:   s.SourceName,
-			SourcePeerID: s.SourcePeerID,
+			SourceName:   s.Meta[harness.MetaSourceName],
+			SourcePeerID: s.Meta[harness.MetaSourcePeerID],
 			FirstMessage: s.FirstMessage,
 		})
 	}

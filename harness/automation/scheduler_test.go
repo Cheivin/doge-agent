@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 /* ---------------- runner ---------------- */
@@ -63,7 +62,7 @@ func TestRunnerExecuteSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load run session: %v", err)
 	}
-	if sess.Header.Kind != session.SessionKindAutomation {
+	if sess.Header.Kind != harness.SessionKindAutomation {
 		t.Fatalf("run session kind = %q", sess.Header.Kind)
 	}
 }
@@ -74,7 +73,7 @@ func TestRunnerExecuteSessionKind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ForkAutomation: %v", err)
 	}
-	if fork.CurrentSession().Header.Kind != session.SessionKindAutomation {
+	if fork.CurrentSession().Header.Kind != harness.SessionKindAutomation {
 		t.Fatalf("kind = %q", fork.CurrentSession().Header.Kind)
 	}
 }

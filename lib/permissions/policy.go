@@ -297,13 +297,12 @@ func DefaultPaths(agentDir, projectDir string) []string {
 	return paths
 }
 
-// UnattendedPolicy derives the policy for unattended sessions (remote mesh
-// task forks, automation runs): the external-directory guard is forced to
-// deny so a task cannot read host credentials or rewrite
-// permissions.json/automations.json to escalate, with explicit exceptions for
-// the given absolute directory prefixes (the uploads staging dir — remote
-// tasks receive files there). The base policy is deep-copied; the caller's
-// policy is never mutated.
+// UnattendedPolicy derives the policy for unattended sessions (runs with no
+// human present): the external-directory guard is forced to deny so a task
+// cannot read host credentials or rewrite policy/config files to escalate,
+// with explicit exceptions for the given absolute directory prefixes (e.g. a
+// host-managed file staging area). The base policy is deep-copied; the
+// caller's policy is never mutated.
 func UnattendedPolicy(base *Policy, allowExternalDirs ...string) *Policy {
 	if base == nil {
 		base = &Policy{}

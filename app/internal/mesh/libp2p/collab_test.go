@@ -691,9 +691,9 @@ func TestQuestionHumanAnswer(t *testing.T) {
 	p := newCollabPair(t, "readonly")
 
 	// Register a human consumer; answer every question in a goroutine.
-	qCh := make(chan agent.Question, 1)
-	p.aSess.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	qCh := make(chan harness.Question, 1)
+	p.aSess.Subscribe(func(ev harness.SessionEvent) error {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			select {
 			case qCh <- *ev.Question:
 			default:
@@ -1326,14 +1326,14 @@ func TestRemoteTaskRecordsSourceAndActive(t *testing.T) {
 	}
 
 	path := fork.CurrentSession().FilePath
-	if fork.CurrentSession().Header.Kind != session.SessionKindRemote {
+	if fork.CurrentSession().Header.Kind != harness.SessionKindRemote {
 		t.Fatalf("fork kind = %q, want remote", fork.CurrentSession().Header.Kind)
 	}
-	if fork.CurrentSession().Header.SourcePeerID != p.a.host.ID().String() {
-		t.Fatalf("source peer = %q, want master %q", fork.CurrentSession().Header.SourcePeerID, p.a.host.ID().String())
+	if peer := fork.CurrentSession().Header.Meta[harness.MetaSourcePeerID]; peer != p.a.host.ID().String() {
+		t.Fatalf("source peer = %q, want master %q", peer, p.a.host.ID().String())
 	}
-	if fork.CurrentSession().Header.SourceName != "node-a" {
-		t.Fatalf("source name = %q, want node-a", fork.CurrentSession().Header.SourceName)
+	if name := fork.CurrentSession().Header.Meta[harness.MetaSourceName]; name != "node-a" {
+		t.Fatalf("source name = %q, want node-a", name)
 	}
 	if harness.ActiveSession(fork.SessionManager, path) != fork {
 		t.Fatal("fork not registered as the live active instance")
@@ -1642,9 +1642,9 @@ func TestSyncQuestionRoutedToDispatchingSession(t *testing.T) {
 	}
 	// Only the fork has an interactive consumer (the user is on it). The shared
 	// session watches too, to prove the question is NOT leaked to it.
-	sharedSaw := make(chan agent.Question, 1)
-	p.aSess.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	sharedSaw := make(chan harness.Question, 1)
+	p.aSess.Subscribe(func(ev harness.SessionEvent) error {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			select {
 			case sharedSaw <- *ev.Question:
 			default:
@@ -1652,9 +1652,9 @@ func TestSyncQuestionRoutedToDispatchingSession(t *testing.T) {
 		}
 		return nil
 	}, harness.ConsumerInteractive)
-	qCh := make(chan agent.Question, 1)
-	fork.Subscribe(func(ev agent.AgentEvent) error {
-		if ev.Type == agent.EventQuestion && ev.Question != nil {
+	qCh := make(chan harness.Question, 1)
+	fork.Subscribe(func(ev harness.SessionEvent) error {
+		if ev.Type == harness.EventQuestion && ev.Question != nil {
 			select {
 			case qCh <- *ev.Question:
 			default:

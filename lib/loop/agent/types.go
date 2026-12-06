@@ -109,12 +109,6 @@ type AgentEvent struct {
 	PartialResult any
 	Result        *AgentToolResult
 	IsError       bool
-
-	// question
-	Question *Question
-
-	// notice carries an out-of-band notification (host-defined Kind/Payload).
-	Notice *Notice
 }
 
 // Agent event types.
@@ -131,44 +125,7 @@ const (
 	EventToolExecutionStart  = "tool_execution_start"
 	EventToolExecutionUpdate = "tool_execution_update"
 	EventToolExecutionEnd    = "tool_execution_end"
-
-	// EventQuestion is emitted by an AgentSession when an external actor (a
-	// remote mesh task) asks for a decision. It is NOT part of the normal loop
-	// event order: it can arrive at any time (even mid-run) and is answered
-	// out-of-band via AgentSession.AnswerQuestion — never through the agent
-	// loop, which would deadlock a blocking questioner.
-	EventQuestion = "question"
-
-	// EventNotice carries an out-of-band notification to UI consumers (TUI/Web).
-	// Like EventQuestion it never enters the conversation transcript; Kind
-	// classifies the payload (the host decides the kinds, e.g. "mesh_progress").
-	EventNotice = "notice"
 )
-
-// Question is a decision request surfaced to a human consumer (TUI/Web)
-// outside the agent loop — e.g. a remote mesh task asking the master for
-// guidance. The UI presents it and writes the answer back via
-// AgentSession.AnswerQuestion, which never enters the conversation stream.
-type Question struct {
-	// ID routes the answer back to the waiting caller.
-	ID string `json:"id"`
-	// Prompt is the question text shown to the human.
-	Prompt string `json:"prompt"`
-	// Kind classifies the question ("mesh" for remote-task questions).
-	Kind string `json:"kind,omitempty"`
-	// From is the source (a mesh PeerID for remote tasks).
-	From string `json:"from,omitempty"`
-	// Task is the remote task id this question belongs to.
-	Task string `json:"task,omitempty"`
-}
-
-// Notice is an out-of-band notification broadcast to UI consumers without
-// entering the conversation transcript. Kind classifies it and Payload is
-// host-defined (the kernel never interprets either).
-type Notice struct {
-	Kind    string `json:"kind"`
-	Payload any    `json:"payload,omitempty"`
-}
 
 // BeforeToolCallContext is passed to the beforeToolCall hook.
 type BeforeToolCallContext struct {
@@ -234,16 +191,6 @@ func defaultStreamFn(models *ai.Models) StreamFn {
 		return models.Stream
 	}
 	return ai.DefaultStream
-}
-
-// StreamOptions are per-request options forwarded to the stream function.
-type StreamOptions struct {
-	APIKey    string
-	Headers   map[string]string
-	MaxTokens int
-	Reasoning string
-	SessionID string
-	Context   context.Context
 }
 
 // TurnContext describes a completed turn for the prepareNextTurn hook.

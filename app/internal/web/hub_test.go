@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/lib/loop/agent"
 	"github.com/Cheivin/doge-agent/lib/loop/ai"
 	"github.com/Cheivin/doge-agent/lib/permissions"
@@ -59,10 +60,10 @@ func TestBroadcastToClient(t *testing.T) {
 		t.Fatalf("first frame = %#v", m)
 	}
 
-	ev := agent.AgentEvent{
+	ev := harness.SessionEvent{AgentEvent: agent.AgentEvent{
 		Type:    agent.EventMessageUpdate,
 		Message: &ai.Message{Role: ai.RoleAssistant, Content: []ai.ContentBlock{ai.TextBlock("hey")}},
-	}
+	}}
 	if err := h.AgentListener(ev); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func TestAgentListenerNonBlocking(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		for i := 0; i < 100; i++ {
-			_ = h.AgentListener(agent.AgentEvent{Type: agent.EventTurnStart})
+			_ = h.AgentListener(harness.SessionEvent{AgentEvent: agent.AgentEvent{Type: agent.EventTurnStart}})
 		}
 		close(done)
 	}()

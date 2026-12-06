@@ -90,8 +90,8 @@ func TestAgentSessionEndToEnd(t *testing.T) {
 		t.Fatalf("new session: %v", err)
 	}
 
-	var events []agent.AgentEvent
-	unsub, _ := sess.Subscribe(func(ev agent.AgentEvent) error {
+	var events []SessionEvent
+	unsub, _ := sess.Subscribe(func(ev SessionEvent) error {
 		events = append(events, ev)
 		return nil
 	}, ConsumerHeadless)

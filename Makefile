@@ -45,29 +45,36 @@ desktop-app: ## package dist/doge-desktop as a macOS .app (requires the wails3 C
 
 test: ## run the library and app test suites
 	go test ./...
+	cd mcp && go test ./...
 	cd app && go test ./...
 
 test-race: ## full regression with -race (library + app)
 	go test -race ./...
+	cd mcp && go test -race ./...
 	cd app && go test -race ./...
 
 vet: guard ## go vet for the library and app (guard first)
 	go vet ./...
+	cd mcp && go vet ./...
 	cd app && go vet ./...
 
-guard: ## 抽离不变量：lib/ 自封闭、loop 外部依赖仅 jsonschema、doge 侧不 import app
+guard: ## 抽离不变量：lib/ 自封闭、loop 依赖白名单、doge 侧不 import app
 	@echo "==> guard: lib/ 子树自封闭"
 	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./lib/... | \
 		grep -E '^github\.com/Cheivin/doge-agent/(harness|components|internal|app)(/|$$)' || true); \
 	if [ -n "$$bad" ]; then echo "lib/ 越界 import:"; echo "$$bad"; exit 1; fi
-	@echo "==> guard: loop 直接外部依赖仅 jsonschema"
+	@echo "==> guard: loop 依赖白名单（标准库 / lib/loop / lib/logging / jsonschema）"
 	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}' ./lib/loop/... | \
-		grep '\.' | grep -v '^github\.com/Cheivin/doge-agent/' | \
-		grep -v '^github\.com/santhosh-tekuri/jsonschema/v6' || true); \
-	if [ -n "$$bad" ]; then echo "loop 意外外部依赖:"; echo "$$bad"; exit 1; fi
+		grep '\.' | \
+		grep -Ev '^(github\.com/Cheivin/doge-agent/lib/loop(/|$$)|github\.com/Cheivin/doge-agent/lib/logging$$|github\.com/santhosh-tekuri/jsonschema/v6$$)' || true); \
+	if [ -n "$$bad" ]; then echo "loop 越界依赖:"; echo "$$bad"; exit 1; fi
 	@echo "==> guard: doge 侧不 import app"
-	@bad=$$(grep -rn --include='*.go' '"github\.com/Cheivin/doge-agent/app' lib harness components || true); \
+	@bad=$$(grep -rn --include='*.go' '"github\.com/Cheivin/doge-agent/app' lib harness components mcp || true); \
 	if [ -n "$$bad" ]; then echo "越界 import app:"; echo "$$bad"; exit 1; fi
+	@echo "==> guard: mcp/ 不 import harness/components/app"
+	@bad=$$((cd mcp && go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./...) | \
+		grep -E '^github\.com/Cheivin/doge-agent/(harness|components|app)(/|$$)' || true); \
+	if [ -n "$$bad" ]; then echo "mcp 越界 import:"; echo "$$bad"; exit 1; fi
 	@echo "guard OK"
 
 test-mesh: ## run the mesh test suite (-tags mesh)
@@ -75,6 +82,7 @@ test-mesh: ## run the mesh test suite (-tags mesh)
 
 tidy: ## go mod tidy for every module
 	go mod tidy
+	cd mcp && go mod tidy
 	cd app && go mod tidy
 	cd app/desktop && go mod tidy
 	cd examples && go mod tidy
