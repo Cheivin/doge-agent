@@ -682,22 +682,32 @@ func (b *Bridge) sweepInflight() {
 
 // persistInflight appends the task lifecycle to the dispatching session's
 // JSONL as a custom entry, so in-flight tasks survive a restart (restored by
-// NewBridge).
+// NewBridge). peer 必须一并落盘：重启后回包来源校验靠它，缺了就永远收不到结果
 func (b *Bridge) persistInflight(taskID, status string) {
 	target := b.followUpTarget(taskID)
 	if target == nil || target.Session == nil {
 		return
 	}
+	b.mu.Lock()
+	peer := ""
+	if in := b.inflight[taskID]; in != nil {
+		peer = in.peer
+	}
+	if peer == "" {
+		peer = b.taskPeers[taskID]
+	}
+	b.mu.Unlock()
 	_ = target.Session.AppendCustomEntry(&session.SessionEntry{
 		Type:       session.EntryCustom,
 		CustomType: "mesh_inflight",
 		Timestamp:  time.Now().UnixMilli(),
-		Data:       map[string]any{"taskId": taskID, "status": status},
+		Data:       map[string]any{"taskId": taskID, "status": status, "peer": peer},
 	})
 }
 
 // restoreInflight scans the master session for mesh_inflight custom entries
-// from a previous run and marks still-running ones as recovered.
+// from a previous run and marks still-running ones as recovered. 缺 peer 的
+// 旧条目直接丢弃：恢复出来也过不了回包来源校验，只会永远挂在 recovered
 func (b *Bridge) restoreInflight() {
 	if b.sess == nil || b.sess.Session == nil {
 		return
@@ -712,9 +722,16 @@ func (b *Bridge) restoreInflight() {
 			continue
 		}
 		st, _ := d["status"].(string)
-		if st == "running" || st == "" {
-			b.inflight[id] = &inflightTask{taskID: id, status: "recovered", async: true, dispatched: time.Now()}
+		if st != "running" && st != "" {
+			continue
 		}
+		peer, _ := d["peer"].(string)
+		if peer == "" {
+			meshLogf("bridge: dropped in-flight task %q without a recorded dispatch peer", id)
+			continue
+		}
+		b.inflight[id] = &inflightTask{taskID: id, peer: peer, status: "recovered", async: true, dispatched: time.Now()}
+		b.taskPeers[id] = peer
 	}
 }
 

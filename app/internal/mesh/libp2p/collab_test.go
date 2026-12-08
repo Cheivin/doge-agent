@@ -40,25 +40,42 @@ var (
 	mockStream = map[string]*mockLLM{}
 )
 
-// mockAPI registers (once) and scripts a mock stream API. A nil script result
-// makes the stream block until the request context is canceled, then abort —
-// used to test interrupt/timeout.
+// mockKey 按测试隔离，避免上一个测试的脚本残留到下一个
+func mockKey(t *testing.T, api string) string {
+	return t.Name() + "/" + api
+}
+
+// mockAPI scripts a mock stream API; the stream itself is registered on each
+// Models instance by newMockSession. A nil script result makes the stream
+// block until the request context is canceled, then abort — used to test
+// interrupt/timeout.
 func mockAPI(t *testing.T, api string, fns ...func(call int, ctx *ai.Context) *ai.Message) {
 	t.Helper()
 	mockRegMu.Lock()
 	defer mockRegMu.Unlock()
-	m := mockStream[api]
+	key := mockKey(t, api)
+	m := mockStream[key]
 	if m == nil {
 		m = &mockLLM{}
-		mockStream[api] = m
-		ai.RegisterAPIStream(api, func(model *ai.Model, ctx *ai.Context, opts *ai.StreamOptions) *ai.EventStream {
-			return m.stream(model, ctx, opts)
-		})
+		mockStream[key] = m
 	}
 	m.mu.Lock()
 	m.scripts = fns
 	m.calls = 0
 	m.mu.Unlock()
+}
+
+// mockStreamFor 取（或按需创建）该测试下这个 API 的 mock LLM
+func mockStreamFor(t *testing.T, api string) *mockLLM {
+	mockRegMu.Lock()
+	defer mockRegMu.Unlock()
+	key := mockKey(t, api)
+	m := mockStream[key]
+	if m == nil {
+		m = &mockLLM{}
+		mockStream[key] = m
+	}
+	return m
 }
 
 func (m *mockLLM) stream(model *ai.Model, ctx *ai.Context, opts *ai.StreamOptions) *ai.EventStream {
@@ -138,6 +155,10 @@ func newMockSession(t *testing.T, api string) *harness.AgentSession {
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := models.NewModelRuntime(auth)
+	mock := mockStreamFor(t, api)
+	runtime.Models.RegisterAPIStream(api, func(model *ai.Model, ctx *ai.Context, opts *ai.StreamOptions) *ai.EventStream {
+		return mock.stream(model, ctx, opts)
+	})
 	runtime.Models.AddProvider(&ai.Provider{ID: api, Name: api, RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: api, Provider: api, ContextWindow: 100000})
 	model, _, err := runtime.ResolveModel(api + "/m")
@@ -1144,6 +1165,50 @@ func TestRemoteAgentAsyncFollowsCallingSession(t *testing.T) {
 		}
 		return false
 	}, "mesh_inflight persisted to the fork session")
+}
+
+// TestRestoreInflightKeepsDispatchPeer: 恢复的在途任务必须带上派发对端，否则
+// 回包过不了来源校验，任务永远停在 recovered；缺对端的旧条目直接丢弃
+func TestRestoreInflightKeepsDispatchPeer(t *testing.T) {
+	base := newMockSession(t, "mesh-mock-restore")
+	fork, err := base.ForkNew()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range []map[string]any{
+		{"taskId": "t-running", "status": "running", "peer": "peer-a"},
+		{"taskId": "t-legacy", "status": "running"},
+		{"taskId": "t-done", "status": "done", "peer": "peer-a"},
+	} {
+		if err := fork.CurrentSession().AppendCustomEntry(&session.SessionEntry{
+			Type:       session.EntryCustom,
+			CustomType: "mesh_inflight",
+			Timestamp:  time.Now().UnixMilli(),
+			Data:       data,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	b := &Bridge{
+		sess:      fork,
+		inflight:  map[string]*inflightTask{},
+		taskPeers: map[string]string{},
+	}
+	b.restoreInflight()
+
+	if !b.knownTaskPeer("t-running", "peer-a") {
+		t.Fatal("restored task must accept results from its dispatch peer")
+	}
+	if b.knownTaskPeer("t-running", "peer-b") {
+		t.Fatal("restored task must reject results from another peer")
+	}
+	if b.knownTaskPeer("t-legacy", "peer-a") {
+		t.Fatal("entry without a recorded peer must not be restored")
+	}
+	if b.knownTaskPeer("t-done", "peer-a") {
+		t.Fatal("finished entry must not be restored")
+	}
 }
 
 // TestRemoteAgentSyncAbort: aborting the local run (cancel the tool's context,
