@@ -107,6 +107,6 @@ MCP 扩展（`mcp/`，嵌套 module，replace 指回仓库根）：
 
 ## 文档
 
-- 各子系统设计：`docs/*-design.md`（mcp / mesh / skills / file-transfer / automation / onboarding）与 `docs/web-api.md`
+- 各子系统设计：`docs/*-design.md`（mcp / mesh / skills / file-transfer / automation / onboarding / reminder）与 `docs/web-api.md`
 - 内部设计稿（agent 设计、loop 护栏等）：`docs/internal/`
 - 动大模块先补设计文档再动代码（mermaid 图 + 取舍表）。

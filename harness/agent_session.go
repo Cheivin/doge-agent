@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
+	"unicode/utf8"
 
 	"github.com/Cheivin/agentkit/compaction"
 	"github.com/Cheivin/agentkit/logging"
@@ -124,6 +126,10 @@ type AgentSession struct {
 	mu                        sync.Mutex
 	compactInProgress         bool
 	overflowRecoveryAttempted bool
+	// goal 是本次运行的用户原始诉求，remindGoal 标记压缩后必须复述一次。
+	// 两者由 beforeRequest 在 agent loop 协程读，故写持锁。
+	goal       string
+	remindGoal bool
 
 	// ops is the per-session tool operations carrying session identity and
 	// the code-tool caller. Swapping sessions updates these fields in place
@@ -154,6 +160,17 @@ const (
 	ConsumerHeadless ConsumerKind = iota
 	// ConsumerInteractive has a human available to answer prompts.
 	ConsumerInteractive
+)
+
+// summarizeTimeout 压缩摘要请求的上限：超时即放弃本次压缩，避免卡住后
+// compactInProgress 永久为真、该会话压缩功能从此失效
+const summarizeTimeout = 2 * time.Minute
+
+const (
+	// reminderEveryNTurns 目标复述的间隔：够密能纠偏，够疏不占预算
+	reminderEveryNTurns = 6
+	// goalMaxBytes 复述的长度上限：首条消息可能是整篇文档，超出部分不复述
+	goalMaxBytes = 2000
 )
 
 // consumerEntry pairs a subscribed listener with its interactivity kind.
@@ -246,6 +263,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 	agentOpts := agent.AgentOptions{
 		BeforeToolCall:  s.checkToolPermission,
 		PrepareNextTurn: s.prepareNextTurn,
+		BeforeRequest:   s.beforeRequest,
 		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded, opts.Paths, opts.Identity),
 		Model:           opts.Model,
 		ThinkingLevel:   opts.ThinkingLevel,
@@ -488,10 +506,47 @@ func (s *AgentSession) Prompt(text string) error {
 		s.Agent.Steer(ai.NewUserTextMessage(s.expandCommands(text)))
 		return nil
 	}
-	text = s.expandCommands(text)
+	// 先记目标再压缩：压缩后的强制复述要指向当前这次，而不是上一轮
+	s.setGoal(text)
 	// Check compaction before sending.
 	s.checkCompaction()
-	return s.Agent.Prompt(text)
+	return s.Agent.Prompt(s.expandCommands(text))
+}
+
+// setGoal 记下本次运行的用户原始诉求（展开前，技能正文可能很长）
+func (s *AgentSession) setGoal(text string) {
+	s.mu.Lock()
+	s.goal = truncateGoal(text)
+	s.mu.Unlock()
+}
+
+// truncateGoal 按 rune 边界截断，避免把多字节字符切成半个
+func truncateGoal(text string) string {
+	if len(text) <= goalMaxBytes {
+		return text
+	}
+	cut := goalMaxBytes
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut] + "…"
+}
+
+// beforeRequest 在每次采样请求前注入提醒：长跑时复述原始诉求防止跑偏，
+// 压缩后强制复述一次（摘要会冲掉目标）。提醒只进本次请求，不落盘。
+func (s *AgentSession) beforeRequest(ctx *agent.AgentContext, turn int) []*ai.Message {
+	s.mu.Lock()
+	goal, forced := s.goal, s.remindGoal
+	s.remindGoal = false
+	s.mu.Unlock()
+	// turn 从 0 起，首个请求的目标就是最新消息，复述纯浪费
+	if goal == "" || (!forced && (turn+1)%reminderEveryNTurns != 0) {
+		return nil
+	}
+	return []*ai.Message{ai.NewUserTextMessage(
+		"<system-reminder>\nThe user's original request for this task:\n\n" + goal +
+			"\n\nStay on this request. If it is already satisfied, say so instead of starting unrelated work.\n</system-reminder>",
+	)}
 }
 
 // expandCommands expands /skill:name and prompt template invocations.
@@ -1100,29 +1155,38 @@ func (s *AgentSession) ForkSession(idOrPath string) (*AgentSession, error) {
 	return s.forkTo(target)
 }
 
+// inheritOptions 汇总 fork 继承的会话配置，两条 fork 路径共用；新增 Option
+// 只改这一处，避免两条路径再次漂移
+func (s *AgentSession) inheritOptions(sess *session.Session) AgentSessionOptions {
+	state := s.Agent.State()
+	return AgentSessionOptions{
+		Cwd:              sess.Header.Cwd,
+		Model:            state.Model,
+		ThinkingLevel:    state.ThinkingLevel,
+		CustomPrompt:     s.customPrompt,
+		APIKey:           s.apiKey,
+		SessionManager:   s.SessionManager,
+		Session:          sess,
+		ModelRuntime:     s.ModelRuntime,
+		Compaction:       &s.compaction,
+		AttachmentLimits: s.attachmentLimits,
+		DisabledSkills:   s.disabledSkillsFn,
+		Paths:            s.paths,
+		Identity:         s.identity,
+		Skills:           s.loadedSkills(),
+		SkillsDirs:       s.skillsDirs,
+		PromptTemplates:  s.promptTemplates,
+		Logger:           s.logger,
+	}
+}
+
 // forkTo builds a new AgentSession for the target session, cloning this
 // session's configuration (model, thinking level, prompts, skills, API key).
 func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
-	state := s.Agent.State()
-	cwd := sess.Header.Cwd
-	fork, err := NewAgentSession(AgentSessionOptions{
-		Cwd:             cwd,
-		Model:           state.Model,
-		ThinkingLevel:   state.ThinkingLevel,
-		CustomPrompt:    s.customPrompt,
-		APIKey:          s.apiKey,
-		SessionManager:  s.SessionManager,
-		Session:         sess,
-		ModelRuntime:    s.ModelRuntime,
-		Paths:           s.paths,
-		Identity:        s.identity,
-		Skills:          s.loadedSkills(),
-		SkillsDirs:      s.skillsDirs,
-		PromptTemplates: s.promptTemplates,
-		Logger:          s.logger,
-		Tools:           s.customTools,
-		ExtraTools:      s.extraTools,
-	})
+	agentOpts := s.inheritOptions(sess)
+	agentOpts.Tools = s.customTools
+	agentOpts.ExtraTools = s.extraTools
+	fork, err := NewAgentSession(agentOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -1219,11 +1283,6 @@ func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
 	if opts.Kind != "" {
 		sess.Header.Kind = opts.Kind
 	}
-	state := s.Agent.State()
-	model := opts.Model
-	if model == nil {
-		model = state.Model
-	}
 	cwd := sess.Header.Cwd
 
 	var ops *tools.Operations
@@ -1249,26 +1308,14 @@ func (s *AgentSession) Fork(opts ForkOptions) (*AgentSession, error) {
 		}
 	}
 
-	agentOpts := AgentSessionOptions{
-		Cwd:             cwd,
-		Model:           model,
-		ThinkingLevel:   state.ThinkingLevel,
-		CustomPrompt:    s.customPrompt,
-		APIKey:          s.apiKey,
-		SessionManager:  s.SessionManager,
-		Session:         sess,
-		ModelRuntime:    s.ModelRuntime,
-		Paths:           s.paths,
-		Identity:        s.identity,
-		Skills:          s.loadedSkills(),
-		SkillsDirs:      s.skillsDirs,
-		PromptTemplates: s.promptTemplates,
-		Logger:          s.logger,
+	agentOpts := s.inheritOptions(sess)
+	if opts.Model != nil {
+		agentOpts.Model = opts.Model
 	}
 	if opts.ToolLevel != "" {
-		built := toolSetForLevel(ops, opts.ToolLevel)
-		agentOpts.Tools = append(built, opts.Extra...)
+		agentOpts.Tools = append(toolSetForLevel(ops, opts.ToolLevel), opts.Extra...)
 	} else {
+		agentOpts.Tools = s.customTools
 		agentOpts.ExtraTools = opts.Extra
 	}
 
@@ -1395,9 +1442,15 @@ func (s *AgentSession) checkCompaction() {
 		return
 	}
 
-	// Overflow: usage exceeds the window.
-	if last.Usage.TotalTokens > model.ContextWindow && !s.overflowRecoveryAttempted {
+	// Overflow: usage exceeds the window. 标记的读改必须原子：Prompt 与
+	// EventAgentEnd 会并发进入这里，裸读会让溢出重试触发两次
+	s.mu.Lock()
+	overflow := last.Usage.TotalTokens > model.ContextWindow && !s.overflowRecoveryAttempted
+	if overflow {
 		s.overflowRecoveryAttempted = true
+	}
+	s.mu.Unlock()
+	if overflow {
 		// Remove the overflow error message so the retry has clean context.
 		s.removeLastMessage()
 		if err := s.Compact(); err != nil {
@@ -1409,13 +1462,12 @@ func (s *AgentSession) checkCompaction() {
 		return
 	}
 
-	// Threshold: estimated tokens exceed window - reserve.
-	if !s.compactInProgress {
-		if last.Usage.TotalTokens > 0 {
-			ctxTokens := last.Usage.TotalTokens
-			if compaction.ShouldCompact(ctxTokens, model.ContextWindow, s.compaction.ReserveTokens) {
-				_ = s.Compact()
-			}
+	// Threshold: estimated tokens exceed window - reserve. Compact 自带
+	// compactInProgress 互斥，这里不需要再判一次
+	if last.Usage.TotalTokens > 0 {
+		ctxTokens := last.Usage.TotalTokens
+		if compaction.ShouldCompact(ctxTokens, model.ContextWindow, s.compaction.ReserveTokens) {
+			_ = s.Compact()
 		}
 	}
 }
@@ -1484,6 +1536,10 @@ func (s *AgentSession) Compact() error {
 	messages := session.ContextEntriesToMessages(s.Session.ContextEntries())
 	s.Agent.SetMessages(messages)
 	s.Agent.ResetQueues()
+	// 摘要冲掉了原始诉求，下个请求必须复述一次
+	s.mu.Lock()
+	s.remindGoal = true
+	s.mu.Unlock()
 	return nil
 }
 
@@ -1498,22 +1554,25 @@ func (s *AgentSession) summarize(entries []*session.SessionEntry) (string, error
 	previous := previousSummary(entries)
 	prompt := compaction.BuildSummarizationPrompt(entries, previous)
 
+	// 网关挂住时不能让 compactInProgress 永久为真：超时即放弃本次压缩
+	reqCtx, cancel := context.WithTimeout(context.Background(), summarizeTimeout)
+	defer cancel()
+
 	ctx := &ai.Context{
 		SystemPrompt: compaction.SummarizationSystemPrompt,
 		Messages:     []*ai.Message{ai.NewUserTextMessage(prompt)},
 	}
 	stream := s.ModelRuntime.Models.Stream(model, ctx, &ai.StreamOptions{
+		APIKey:    s.apiKey,
+		Context:   reqCtx,
 		Reasoning: "off",
 		MaxTokens: 12000,
 	})
 	var text strings.Builder
 	err := stream.Range(func(ev ai.AssistantMessageEvent) error {
-		if ev.Type == ai.EventTextDelta && ev.Partial != nil {
-			for _, b := range ev.Partial.Content {
-				if b.Type == ai.ContentTypeText {
-					text.WriteString(b.Text)
-				}
-			}
+		// Partial 是累积消息，按 delta 累加才不会把已生成的全文重复拼接
+		if ev.Type == ai.EventTextDelta {
+			text.WriteString(ev.Delta)
 		}
 		return nil
 	})
