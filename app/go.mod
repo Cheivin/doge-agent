@@ -161,8 +161,6 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/Cheivin/agentkit => ../../agentkit
-
 replace github.com/Cheivin/doge-agent => ../
 
 replace github.com/Cheivin/doge-agent/mcp => ../mcp

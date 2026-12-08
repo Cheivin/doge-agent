@@ -136,8 +136,6 @@ require (
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
 
-replace github.com/Cheivin/agentkit => ../../../agentkit
-
 replace github.com/Cheivin/doge-agent => ../..
 
 replace github.com/Cheivin/doge-agent/app => ../
