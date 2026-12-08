@@ -8,15 +8,6 @@ import (
 	"time"
 )
 
-func truncate(s string, n int) string {
-	for i := range s {
-		if n == 0 {
-			return s[:i]
-		}
-		n--
-	}
-	return s
-}
 func setupTest(t *testing.T, opts Options) string {
 	t.Helper()
 	t.Cleanup(Close)

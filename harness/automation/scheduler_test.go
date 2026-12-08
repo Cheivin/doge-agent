@@ -39,7 +39,7 @@ func TestRunnerExecuteSuccess(t *testing.T) {
 	if len(runs) != 1 || runs[0].Outcome != OutcomeSucceeded {
 		t.Fatalf("runs = %+v", runs)
 	}
-	if runs[0].Summary != theFakeText.get() {
+	if runs[0].Summary != fakeReplyText {
 		t.Fatalf("summary = %q", runs[0].Summary)
 	}
 	if runs[0].SessionID == "" {

@@ -40,7 +40,7 @@ func TestOwnershipSurvivesRefresh_ForkedSession(t *testing.T) {
 	}
 	waitWindowIdle(s, "winA")
 
-	conn = refreshWindow(t, ts, c, conn, "winA")
+	refreshWindow(t, ts, c, conn, "winA")
 
 	if code := doWindow(t, c, "POST", ts.URL+"/api/prompt", `{"text":"hi"}`, "winA"); code != http.StatusAccepted {
 		t.Fatalf("winA prompt after refresh = %d, want 202", code)
@@ -66,7 +66,7 @@ func TestOwnershipSurvivesRefresh_SharedSession(t *testing.T) {
 	}
 	waitPromptIdle(shared)
 
-	conn = refreshWindow(t, ts, c, conn, "winA")
+	refreshWindow(t, ts, c, conn, "winA")
 
 	if code := doWindow(t, c, "POST", ts.URL+"/api/prompt", `{"text":"hi"}`, "winA"); code != http.StatusAccepted {
 		t.Fatalf("winA prompt on shared after refresh = %d, want 202", code)
@@ -96,7 +96,7 @@ func TestOwnershipSurvivesRefresh_TUIActive(t *testing.T) {
 	}
 	waitWindowIdle(s, "winA")
 
-	conn = refreshWindow(t, ts, c, conn, "winA")
+	refreshWindow(t, ts, c, conn, "winA")
 
 	if code := doWindow(t, c, "POST", ts.URL+"/api/prompt", `{"text":"hi"}`, "winA"); code != http.StatusAccepted {
 		t.Fatalf("winA prompt after refresh (TUI active) = %d, want 202", code)
@@ -138,7 +138,7 @@ func TestRefreshAfterSoleOwnerPromotion(t *testing.T) {
 	waitWindowIdle(s, "winB")
 
 	// winB refreshes: must still own the shared session.
-	connB = refreshWindow(t, ts, c, connB, "winB")
+	refreshWindow(t, ts, c, connB, "winB")
 	if code := doWindow(t, c, "POST", ts.URL+"/api/prompt", `{"text":"hi"}`, "winB"); code != http.StatusAccepted {
 		t.Fatalf("winB prompt after refresh = %d, want 202", code)
 	}

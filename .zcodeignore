@@ -27,6 +27,10 @@ research/
 # IDE
 /.idea/
 
+# 本地 workspace 桥（agentkit 未发版时把 ../agentkit 接到本仓）
+go.work
+go.work.sum
+
 # ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
 .git/
 .hg/

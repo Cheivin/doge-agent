@@ -12,19 +12,6 @@ import (
 	"github.com/Cheivin/doge-agent/harness"
 )
 
-// readModelsFile 读测试目录的 models.json 原文
-func readModelsFile(t *testing.T, dir string) string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, "models.json"))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return ""
-		}
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
 // TestConfigModelsUpsertRenameReplace：改名编辑带 ?previous= 替换旧条目而非
 // 追加重复（bug1 回归）；不带 previous 保留既有追加语义（新建路径）。
 func TestConfigModelsUpsertRenameReplace(t *testing.T) {

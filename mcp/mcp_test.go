@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -247,13 +246,6 @@ func TestHelperMCPServer(t *testing.T) {
 		fmt.Fprintln(os.Stdout, string(data))
 	}
 	os.Exit(0)
-}
-
-// helperCmd 构造拉起 fake MCP server 的命令
-func helperCmd() *exec.Cmd {
-	cmd := exec.Command(os.Args[0], "-test.run=TestHelperMCPServer")
-	cmd.Env = append(os.Environ(), "DOGE_MCP_HELPER=1")
-	return cmd
 }
 
 // TestEndToEnd 全链路：配置 → 发现 → 代理工具 → search/status/call → direct

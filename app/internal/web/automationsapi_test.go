@@ -84,7 +84,7 @@ func TestAutomationsAPIListCreate(t *testing.T) {
 	}
 
 	// 校验失败 → 400（两个调度字段同时给）
-	code, m = reqJSON(t, client, "POST", ts.URL+"/api/automations", map[string]any{
+	code, _ = reqJSON(t, client, "POST", ts.URL+"/api/automations", map[string]any{
 		"title": "t", "prompt": "p",
 		"schedule": map[string]any{"kind": "delay", "delayMinutes": 5, "cron": "0 9 * * *"},
 	})

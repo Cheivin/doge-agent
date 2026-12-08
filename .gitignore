@@ -26,3 +26,7 @@ research/
 
 # IDE
 /.idea/
+
+# 本地 workspace 桥（agentkit 未发版时把 ../agentkit 接到本仓）
+go.work
+go.work.sum

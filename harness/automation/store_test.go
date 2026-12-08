@@ -33,48 +33,26 @@ func (f *fakeMode) get() bool {
 	return f.fail
 }
 
-// fakeReplyText 假回复正文（同样并发安全）
-type fakeText struct {
-	mu sync.Mutex
-	s  string
-}
+// fakeReplyText 假回复正文
+const fakeReplyText = "定时任务执行完毕"
 
-var theFakeText = &fakeText{}
-
-func (f *fakeText) set(s string) {
-	f.mu.Lock()
-	f.s = s
-	f.mu.Unlock()
-}
-
-func (f *fakeText) get() string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.s == "" {
-		return "定时任务执行完毕"
-	}
-	return f.s
-}
-
-func init() {
-	// 假 API 适配器：按 theFakeMode 返回完成或错误消息
-	ai.RegisterAPIStream("automation-fake", func(model *ai.Model, ctx *ai.Context, opts *ai.StreamOptions) *ai.EventStream {
-		s := ai.NewEventStream(4)
-		go func() {
-			if theFakeMode.get() {
-				msg := &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonError, ErrorMessage: "fake gateway 500"}
-				s.Push(ai.ErrorEvent(msg))
-				s.End(msg)
-				return
-			}
-			msg := &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonStop}
-			msg.Content = []ai.ContentBlock{ai.TextBlock(theFakeText.get())}
-			s.Push(ai.AssistantMessageEvent{Type: ai.EventStart, Partial: msg})
-			s.Push(ai.DoneEvent(msg))
+// fakeAPIStream 假 API 适配器：按 theFakeMode 返回完成或错误消息
+func fakeAPIStream(model *ai.Model, ctx *ai.Context, opts *ai.StreamOptions) *ai.EventStream {
+	s := ai.NewEventStream(4)
+	go func() {
+		if theFakeMode.get() {
+			msg := &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonError, ErrorMessage: "fake gateway 500"}
+			s.Push(ai.ErrorEvent(msg))
 			s.End(msg)
-		}()
-		return s
-	})
+			return
+		}
+		msg := &ai.Message{Role: ai.RoleAssistant, StopReason: ai.StopReasonStop}
+		msg.Content = []ai.ContentBlock{ai.TextBlock(fakeReplyText)}
+		s.Push(ai.AssistantMessageEvent{Type: ai.EventStart, Partial: msg})
+		s.Push(ai.DoneEvent(msg))
+		s.End(msg)
+	}()
+	return s
 }
 
 // newTestSession 构建绑定假模型的共享会话（fork 模板）
@@ -84,6 +62,7 @@ func newTestSession(t *testing.T) (*harness.AgentSession, string) {
 	manager := session.NewSessionManager(filepath.Join(dir, "sessions"))
 	auth := models.LoadAuthStore(filepath.Join(dir, "auth.json"))
 	runtime := models.NewModelRuntime(auth)
+	runtime.Models.RegisterAPIStream("automation-fake", fakeAPIStream)
 	runtime.Models.AddProvider(&ai.Provider{ID: "fake", Name: "Fake", RequiresKey: false})
 	runtime.Models.AddModel(&ai.Model{ID: "m", API: "automation-fake", Provider: "fake", ContextWindow: 100000, MaxTokens: 4096})
 	model, _, err := runtime.ResolveModel("fake/m")
