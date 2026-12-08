@@ -20,8 +20,9 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/web"
 )
 
-// runWebMode 启动 Web 控制台，决定 TUI 是否同时运行
-func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
+// runWebMode 启动 Web 控制台，决定 TUI 是否同时运行。出错返回 error，由
+// main 统一收尾（os.Exit 会跳过 defer，漏掉 MCP 子进程与 mesh 宿主）
+func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) error {
 	web.Version = versionString()
 
 	// 解析 Web 设置：CLI 参数 > 配置文件 > 默认值
@@ -38,8 +39,7 @@ func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
 		port = cfg.Port
 	}
 	if port < 1 || port > 65535 {
-		fmt.Fprintf(os.Stderr, "doge: invalid web port %d\n", port)
-		os.Exit(1)
+		return fmt.Errorf("invalid web port %d", port)
 	}
 	token := opts.webToken
 	if token == "" && cfg != nil {
@@ -78,8 +78,7 @@ func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
 		},
 	})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
-		os.Exit(1)
+		return err
 	}
 
 	token = srv.Token()
@@ -98,13 +97,13 @@ func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
 		select {
 		case err := <-startErr:
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "doge: web server: %v\n", err)
-				os.Exit(1)
+				shutdownWeb(srv)
+				return fmt.Errorf("web server: %v", err)
 			}
 		case <-sigCh:
 		}
 		shutdownWeb(srv)
-		return
+		return nil
 	}
 
 	// Web + TUI：TUI 前台运行，Web 绑定失败则继续 TUI
@@ -115,6 +114,7 @@ func runWebMode(a *app.App, opts cliOptions, cfg *settings.WebSettings) {
 	}()
 	runInteractive(a, opts.message)
 	shutdownWeb(srv)
+	return nil
 }
 
 func shutdownWeb(srv *web.Server) {

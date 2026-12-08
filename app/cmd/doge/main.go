@@ -157,8 +157,19 @@ func main() {
 		return
 	}
 
+	// 导出 HTML 只需读会话文件，不装配 app（不启 mesh/MCP/调度器）
+	if opts.export != "" {
+		outPath, err := exportSession(opts.export)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Exported session to %s\n", outPath)
+		return
+	}
+
 	// 装配：模型运行时、会话、技能、上传暂存区、mesh、MCP
-	// 定时任务调度器只在常驻形态挂载（TUI/Web）；print/export 即退不挂
+	// 定时任务调度器只在常驻形态挂载（TUI/Web）；print 即退不挂
 	a, err := app.Assemble(env, app.Options{
 		Version:      versionString(),
 		Model:        opts.model,
@@ -180,39 +191,16 @@ func main() {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		os.Exit(1)
 	}
-
-	if opts.export != "" {
-		manager := session.NewSessionManager(dogepaths.SessionsDir(), logx.Default())
-		var target *session.Session
-		if filepath.IsAbs(opts.export) {
-			target, err = manager.LoadSession(opts.export)
-		} else {
-			summaries, _ := manager.ListSessions()
-			for _, s := range summaries {
-				if s.ID == opts.export {
-					target, err = manager.LoadSession(s.FilePath)
-					break
-				}
-			}
-			if target == nil {
-				target, err = manager.LoadSession(filepath.Join(dogepaths.SessionsDir(), opts.export))
-			}
-		}
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
-			os.Exit(1)
-		}
-		outPath := strings.TrimSuffix(opts.export, ".jsonl") + ".html"
-		if err := ExportToHTML(target, outPath); err != nil {
-			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Printf("Exported session to %s\n", outPath)
-		return
-	}
+	// web/interactive 正常返回靠 defer 收尾；print 模式 os.Exit 会跳过 defer，
+	// 在退出前手动收尾
+	defer a.Close()
 
 	if webEnabled {
-		runWebMode(a, opts, webConfig)
+		if err := runWebMode(a, opts, webConfig); err != nil {
+			fmt.Fprintf(os.Stderr, "doge: %v\n", err)
+			a.Close()
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -379,6 +367,37 @@ func isTTY(f *os.File) bool {
 		return false
 	}
 	return info.Mode()&os.ModeCharDevice != 0
+}
+
+// exportSession 按路径或会话 id 定位会话并导出 HTML，返回输出路径
+func exportSession(spec string) (string, error) {
+	manager := session.NewSessionManager(dogepaths.SessionsDir(), logx.Default())
+	var (
+		target *session.Session
+		err    error
+	)
+	if filepath.IsAbs(spec) {
+		target, err = manager.LoadSession(spec)
+	} else {
+		summaries, _ := manager.ListSessions()
+		for _, s := range summaries {
+			if s.ID == spec {
+				target, err = manager.LoadSession(s.FilePath)
+				break
+			}
+		}
+		if target == nil {
+			target, err = manager.LoadSession(filepath.Join(dogepaths.SessionsDir(), spec))
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	outPath := strings.TrimSuffix(spec, ".jsonl") + ".html"
+	if err := ExportToHTML(target, outPath); err != nil {
+		return "", err
+	}
+	return outPath, nil
 }
 
 // runInteractive 启动 bubbletea 交互模式
