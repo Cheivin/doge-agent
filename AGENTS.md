@@ -12,7 +12,7 @@ make test             # doge 侧库（harness/components）+ mcp + app 的测试
 make vet              # doge 侧库 + mcp + app 的 go vet（先跑 guard）
 make guard            # doge 不变量：doge/mcp 侧不 import app（loop 白名单在 agentkit 仓）
 make test-race        # 合并前完整回归（doge 侧库 + mcp + app，-race）
-make tidy             # 根库 + mcp + app + desktop + examples 的 go mod tidy
+make tidy             # doge 侧库 + mcp + app + desktop + examples 的 go mod tidy
 make examples         # 运行组合示例（外部消费者冒烟，离线）
 
 # 底层库 agentkit（../agentkit，独立仓库，过渡期 replace 引入）

@@ -1,7 +1,8 @@
 # doge
 
 一个交互式编码 agent CLI。基于命令行的 agent 循环，支持多模型网关、工具调用、
-权限控制、程序化工具调用（PTC）与全功能 TUI。
+权限控制、程序化工具调用（PTC）与全功能 TUI。底层 agent 循环库独立开源：
+[agentkit](https://github.com/Cheivin/agentkit)。
 
 **Go 1.26+** · **macOS / Linux** · **单二进制，零运行时依赖** · **MIT License**
 
@@ -684,14 +685,18 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 
 ## 开发
 
-仓库分两层：根 module 是**库**（`loop/` / `components/` / `harness/`，供其他项目 import），`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web 控制台、桌面客户端、mesh）。组件只向下依赖，且不依赖 `app/`。
+仓库分层：根 module 是 **doge 侧库**（`components/` + `harness/`），`app/` 是 **doge 应用层**
+（嵌套 module：CLI、TUI、Web 控制台），`app/desktop/`（桌面客户端）、`mcp/`（MCP 可选扩展）
+与 `examples/`（组合示例）同为嵌套 module。agent 循环底层库独立开源在
+[agentkit](https://github.com/Cheivin/agentkit)：循环内核、模型请求层、内置工具、权限、
+会话存储、技能、提示词、压缩与模型运行时，doge 经 `harness` 组装消费。
 
-库的**最小可用单元是一个 loop**：`loop/agent`（循环内核 + 工具调度 + hook）加 `loop/ai`
-（内置模型请求层与流类型）。模型请求默认走内置 `loop/ai`（`AgentOptions.Models` 可配置凭据
-存储、HTTP 客户端等），`agent.StreamFn` 可整体接管；日志用 `*slog.Logger` 注入（不注入则丢弃）。
-`components/` 下是可选件：`permissions` / `mcp` / `skills` / `prompts` / `session` / `compaction` /
-`models` / `uploads` / `tools` / `catalog`；`harness` 只是它们的组合（电池）。组合示例见
-`examples/`（`make examples` 离线运行）。
+库的**最小可用单元是一个 loop**：`agentkit/loop/agent`（循环内核 + 工具调度 + hook）加
+`agentkit/loop/ai`（内置模型请求层与流类型）。模型请求默认走内置 `agentkit/loop/ai`
+（`AgentOptions.Models` 可配置凭据存储、HTTP 客户端等），`agent.StreamFn` 可整体接管；
+日志用 `*slog.Logger` 注入（不注入则丢弃）。`components/` 下是 doge 侧可选件
+（`catalog` / `uploads`）；`harness` 是电池：装配循环、压缩、技能、提示词、模型与内置工具。
+组合示例见 `examples/`（`make examples` 离线运行）。
 
 ```bash
 # 本地构建：`make build` 会把当前 git commit 写入二进制（产物在 dist/），
@@ -699,10 +704,13 @@ doge 内置 `code` 工具：模型可以写一段 JavaScript 或 Python 脚本�
 make build && ./dist/doge --version
 # 或直接构建（不带 git hash）：
 # cd app && go build -o ../doge ./cmd/doge
-make vet                     # 根库 + app 的 go vet
-make test                    # 根库 + app 的测试
-make test-race               # 合并前完整回归（根库 + app，-race）
-make tidy                    # 根库 + app + desktop + examples 的 go mod tidy
+make guard                   # doge 侧不变量（doge/mcp 侧不 import app）
+make vet                     # doge 侧库 + mcp + app 的 go vet（先跑 guard）
+make test                    # doge 侧库 + mcp + app 的测试
+make test-race               # 合并前完整回归（doge 侧库 + mcp + app，-race）
+make tidy                    # 全部嵌套 module 的 go mod tidy
+# 底层库 agentkit 是独立仓库（../agentkit），自带同一套回归：
+cd ../agentkit && make test-race
 
 # Mesh 相关（-tags mesh 编译开关，默认构建不引入 libp2p）
 make build-mesh              # 构建带 mesh 的二进制 ./dist/doge-mesh
