@@ -10,10 +10,10 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/permissions"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
 // newWSClient spins up the hub behind an httptest server and dials it.

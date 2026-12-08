@@ -8,12 +8,15 @@ doge：交互式编码 agent CLI（Go 1.26+，macOS/Linux，单二进制零依�
 ```bash
 make build            # 默认构建 → dist/doge（不含 mesh，不引入 libp2p）
 make build-mesh       # mesh 构建 → dist/doge-mesh
-make test             # 根库 + mcp + app 的测试
-make vet              # 根库 + mcp + app 的 go vet（先跑 guard）
-make guard            # 抽离不变量：lib/ 自封闭、loop 依赖白名单、doge/mcp 侧不 import app
-make test-race        # 合并前完整回归（根库 + mcp + app，-race）
+make test             # doge 侧库（harness/components）+ mcp + app 的测试
+make vet              # doge 侧库 + mcp + app 的 go vet（先跑 guard）
+make guard            # doge 不变量：doge/mcp 侧不 import app（loop 白名单在 agentkit 仓）
+make test-race        # 合并前完整回归（doge 侧库 + mcp + app，-race）
 make tidy             # 根库 + mcp + app + desktop + examples 的 go mod tidy
 make examples         # 运行组合示例（外部消费者冒烟，离线）
+
+# 底层库 agentkit（../agentkit，独立仓库，过渡期 replace 引入）
+cd ../agentkit && make test-race
 
 # mesh 回归（默认 + mesh 双配置都要过；mesh 只在 app 模块内）
 cd app && go vet -tags mesh ./...
@@ -26,39 +29,35 @@ cd app/desktop && go vet ./... && go test ./...
 
 ## 目录地图
 
-仓库分层：根 module 是**库**（`github.com/Cheivin/doge-agent/…`，供其他项目 import），
-`app/` 是 **doge 应用层**（嵌套 module：CLI、TUI、Web、桌面、mesh），`mcp/` 是
-**MCP 可选扩展**（嵌套 module，自带 go-sdk 依赖，不进默认构建的根库）。根库内部按
-「`lib/` 抽离集 → `components/` doge 侧可选件 → `harness/` 电池」组织，只允许向下依赖，
-且不得 import `app/`。`lib/` 是未来独立底层库的完整内容，由 `make guard` 强制自封闭。
+仓库分层：根 module 是 **doge 侧库**（`github.com/Cheivin/doge-agent/…`：components
+可选件 + harness 电池，供其他项目 import），`app/` 是 **doge 应用层**（嵌套 module：
+CLI、TUI、Web、桌面、mesh），`mcp/` 是 **MCP 可选扩展**（嵌套 module，自带 go-sdk
+依赖，不进默认构建的根库）。agent 循环底层库已独立为 **agentkit**
+（`github.com/Cheivin/agentkit`，本地 `../agentkit`，过渡期 replace 引入），doge 侧
+经 harness 消费它。doge 侧只允许向下依赖，且不得 import `app/`。
 
-库（根 module）：
+底层库 agentkit（独立仓库，细节见其 AGENTS.md）：
 
 ```text
-lib/                抽离集（未来独立底层库的全部内容；不得 import 本仓库其他包）
-  loop/             最小单元：一个 agent 循环
-    agent/          循环内核：流式 turn、双队列、工具编排、并发控制、hook
-    ai/             内置模型请求层：OpenAI Responses / Chat Completions / Anthropic Messages
-  tools/            内置工具（read / write / edit / bash / grep / code PTC）
-  permissions/      权限层（策略、风险分级、通配匹配）
-  skills/           SKILL.md 加载、提示词块、skill 工具
-  prompts/          系统提示词组装、全局/项目上下文、模板
-  session/          append-only JSONL 会话存储、分支、管理器
-  compaction/       压缩阈值/切点/摘要提示词（纯函数）
-  models/           凭据存储、自定义模型、模型运行时（内置目录经 UseBuiltin 注入）
-  logging/          日志默认值（nil → 丢弃），库与电池共用
-  internal/pattern/ 零依赖 glob 匹配（permissions 专用；mcp 有内联副本）
-components/         doge 侧可选件（不随库抽离）
+loop/agent + loop/ai  agent 循环内核与模型请求层（最小单元，依赖白名单由 guard 强制）
+tools/ permissions/ session/ skills/ prompts/ compaction/ models/ logging/
+                      内置工具、权限、会话存储、技能、提示词、压缩、模型运行时、日志默认值
+```
+
+doge（根 module）：
+
+```text
+components/         doge 侧可选件
   catalog/          内置厂商与模型目录（纯数据，doge 的取舍）
   uploads/          上传暂存区（Web/mesh）
-harness/            会话层（电池）：装配会话、压缩、技能、提示词、模型与内置工具
+harness/            会话层（电池）：装配 agentkit 的循环、压缩、技能、提示词、模型与内置工具
   automation/       定时任务（可选的 harness 扩展）
 ```
 
 MCP 扩展（`mcp/`，嵌套 module，replace 指回仓库根）：
 
 - MCP 接入：manager、代理工具、directTools 提升、磁盘缓存；仅 app/desktop/examples
-  消费，`lib/` 与根 go.mod 不含 go-sdk
+  消费，agentkit 与根 go.mod 不含 go-sdk
 
 应用（`app/`，嵌套 module）：
 
@@ -78,13 +77,13 @@ MCP 扩展（`mcp/`，嵌套 module，replace 指回仓库根）：
 
 ## 硬性约定
 
-- **组件依赖**：根 module 内只允许向下依赖（见设计文档的 DAG）；`lib/` 子树自封闭
-  （`make guard` 强制，抽离不变量）；`app/` 是嵌套 module，通过 `replace` 消费根库；
-  mcp、desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
+- **组件依赖**：根 module 内只允许向下依赖（见设计文档的 DAG）；底层循环库已独立为
+  agentkit 仓库（loop 依赖白名单由其 `make guard` 强制）；`app/` 是嵌套 module，通过
+  `replace` 消费根库；mcp、desktop、examples 同样嵌套。新增依赖后跑 `make tidy`。
 - **注入而非全局**：组件日志走 stdlib `slog`（默认丢弃，宿主注入 `*slog.Logger`）；
-  模型请求默认走内置 `lib/loop/ai`（`AgentOptions.Models` 配置凭据/HTTP 等），
+  模型请求默认走内置 `agentkit/loop/ai`（`AgentOptions.Models` 配置凭据/HTTP 等），
   `agent.StreamFn` 可整体接管；doge 自己的文件日志在 `app/internal/logx`，不进入库。
-- **两层结构**：库里的包（`lib/*` / `components/*` / `harness` / `harness/automation`）
+- **两层结构**：doge 侧库的包（`components/*` / `harness` / `harness/automation`）
   不得 import `app/` 下的路径；`app/internal/` 由编译器拦截，其余靠 review（`make guard` 兜底）。
 - **默认构建不引入 libp2p**：mesh 相关代码全部藏在 `-tags mesh` 之后，跨包边界走
   stub/real 文件对（参考 `app/internal/app/mesh_stub.go`）。新增 mesh 能力时默认构建必须照常编译通过。

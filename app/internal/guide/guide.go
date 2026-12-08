@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
 )
 
 //go:embed guide.md

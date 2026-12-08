@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cheivin/agentkit/loop/agent"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
 // shortenKeepalive 缩短保活参数（测试注入短超时），测试结束恢复原值

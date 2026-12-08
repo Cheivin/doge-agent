@@ -6,7 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/agentkit/loop/agent"
 )
 
 // directToolNames 解析某 server 的 directTools 设置（server 级优先，否则全局）：

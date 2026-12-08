@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/prompts"
-	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/prompts"
+	"github.com/Cheivin/agentkit/session"
 )
 
 func TestLoadGlobalContext(t *testing.T) {

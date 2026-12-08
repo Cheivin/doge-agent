@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/session"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/settings"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 // newReloadTestSession 构建真实 AgentSession（mock provider 免密本地端点），

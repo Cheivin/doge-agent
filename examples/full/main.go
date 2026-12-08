@@ -10,12 +10,12 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/session"
 	"github.com/Cheivin/doge-agent/components/catalog"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/session"
 )
 
 func main() {

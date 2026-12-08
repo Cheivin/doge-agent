@@ -11,12 +11,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/permissions"
+	"github.com/Cheivin/agentkit/skills"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/components/uploads"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/permissions"
-	"github.com/Cheivin/doge-agent/lib/skills"
 	"github.com/Cheivin/doge-agent/mcp"
 )
 

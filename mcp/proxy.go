@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
 )
 
 // proxyTool 生成 mcp 代理工具：模型通过一个工具按需 search → describe → call，

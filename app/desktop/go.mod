@@ -3,6 +3,7 @@ module github.com/Cheivin/doge-agent/app/desktop
 go 1.26.1
 
 require (
+	github.com/Cheivin/agentkit v0.1.0
 	github.com/Cheivin/doge-agent v0.0.0
 	github.com/Cheivin/doge-agent/app v0.0.0
 	github.com/Cheivin/doge-agent/mcp v0.0.0-00010101000000-000000000000
@@ -134,6 +135,8 @@ require (
 	google.golang.org/protobuf v1.36.10 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
+
+replace github.com/Cheivin/agentkit => ../../../agentkit
 
 replace github.com/Cheivin/doge-agent => ../..
 

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/doge-agent/examples/internal/fake"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
 	"github.com/Cheivin/doge-agent/mcp"
 )
 

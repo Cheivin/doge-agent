@@ -5,6 +5,7 @@ go 1.26.1
 require (
 	charm.land/bubbletea/v2 v2.0.8
 	charm.land/glamour/v2 v2.0.1
+	github.com/Cheivin/agentkit v0.1.0
 	github.com/Cheivin/doge-agent v0.0.0
 	github.com/Cheivin/doge-agent/mcp v0.0.0-00010101000000-000000000000
 	github.com/coder/websocket v1.8.15
@@ -159,6 +160,8 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/Cheivin/agentkit => ../../agentkit
 
 replace github.com/Cheivin/doge-agent => ../
 

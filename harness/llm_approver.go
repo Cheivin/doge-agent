@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/permissions"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/permissions"
 )
 
 // LLMApprover implements permissions.Approver by asking a model to judge

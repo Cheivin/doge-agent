@@ -1,6 +1,6 @@
 package harness
 
-import "github.com/Cheivin/doge-agent/lib/loop/agent"
+import "github.com/Cheivin/agentkit/loop/agent"
 
 // 带外会话事件（question / notice）：纯宿主 UI/Mesh 交互协议，不进入 agent
 // 循环内核，因此在 harness 定义而非 lib/loop/agent。

@@ -9,7 +9,8 @@ GIT_HASH  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | grep -q . && echo -dirty || echo "")
 LDFLAGS   := -s -w -X 'main.version=$(VERSION)' -X 'main.gitCommit=$(GIT_HASH)$(GIT_DIRTY)'
 
-# 根 module 是库：lib/ 抽离集（未来独立仓库）+ components/ doge 侧可选件 + harness/ 电池；
+# 根 module 是 doge 侧库：components/ 可选件 + harness/ 电池；agent 循环底层库
+# 已独立为 github.com/Cheivin/agentkit（../agentkit，过渡期 replace）。
 # app/ 是嵌套 module（应用），desktop/examples 亦为嵌套 module。
 .PHONY: build build-mesh build-linux build-mesh-linux build-darwin desktop desktop-mesh desktop-app test test-race test-mesh vet guard tidy examples clean
 
@@ -43,33 +44,24 @@ desktop-app: ## package dist/doge-desktop as a macOS .app (requires the wails3 C
 		exit 1; }
 	cd app/desktop && wails3 package -b ../../dist/doge-desktop
 
-test: ## run the library and app test suites
+test: ## run the doge-side library and app test suites
 	go test ./...
 	cd mcp && go test ./...
 	cd app && go test ./...
 
-test-race: ## full regression with -race (library + app)
+test-race: ## full regression with -race (doge-side library + app)
 	go test -race ./...
 	cd mcp && go test -race ./...
 	cd app && go test -race ./...
 
-vet: guard ## go vet for the library and app (guard first)
+vet: guard ## go vet for the doge-side library and app (guard first)
 	go vet ./...
 	cd mcp && go vet ./...
 	cd app && go vet ./...
 
-guard: ## 抽离不变量：lib/ 自封闭、loop 依赖白名单、doge 侧不 import app
-	@echo "==> guard: lib/ 子树自封闭"
-	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./lib/... | \
-		grep -E '^github\.com/Cheivin/doge-agent/(harness|components|internal|app)(/|$$)' || true); \
-	if [ -n "$$bad" ]; then echo "lib/ 越界 import:"; echo "$$bad"; exit 1; fi
-	@echo "==> guard: loop 依赖白名单（标准库 / lib/loop / lib/logging / jsonschema）"
-	@bad=$$(go list -f '{{range .Imports}}{{println .}}{{end}}' ./lib/loop/... | \
-		grep '\.' | \
-		grep -Ev '^(github\.com/Cheivin/doge-agent/lib/loop(/|$$)|github\.com/Cheivin/doge-agent/lib/logging$$|github\.com/santhosh-tekuri/jsonschema/v6$$)' || true); \
-	if [ -n "$$bad" ]; then echo "loop 越界依赖:"; echo "$$bad"; exit 1; fi
+guard: ## 不变量：doge 侧不 import app、mcp 不越界（loop 白名单在 agentkit）
 	@echo "==> guard: doge 侧不 import app"
-	@bad=$$(grep -rn --include='*.go' '"github\.com/Cheivin/doge-agent/app' lib harness components mcp || true); \
+	@bad=$$(grep -rn --include='*.go' '"github\.com/Cheivin/doge-agent/app' harness components mcp || true); \
 	if [ -n "$$bad" ]; then echo "越界 import app:"; echo "$$bad"; exit 1; fi
 	@echo "==> guard: mcp/ 不 import harness/components/app"
 	@bad=$$((cd mcp && go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./...) | \
@@ -88,7 +80,7 @@ tidy: ## go mod tidy for every module
 	cd examples && go mod tidy
 
 examples: ## run the composition examples (offline, public API only)
-	cd examples && go run ./loop-only && go run ./loop-builtin && go run ./loop-mcp && go run ./loop-skills && go run ./full
+	cd examples && go run ./loop-mcp && go run ./full
 
 clean:
 	rm -f doge doge-mesh doge-linux-amd64 doge-mesh-linux-amd64

@@ -2,7 +2,7 @@
 // 做成叶子包后运行时与这份具体目录解耦，使用者可整体替换。
 package catalog
 
-import "github.com/Cheivin/doge-agent/lib/loop/ai"
+import "github.com/Cheivin/agentkit/loop/ai"
 
 // BuiltinModels is the static model catalog: OpenAI + Anthropic via their
 // native APIs, plus OpenAI-compatible services (Chat Completions).

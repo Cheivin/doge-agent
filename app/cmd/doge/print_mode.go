@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 // PrintMode is the non-interactive mode.

@@ -11,6 +11,12 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/prompts"
+	"github.com/Cheivin/agentkit/session"
+	"github.com/Cheivin/agentkit/skills"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
@@ -21,12 +27,6 @@ import (
 	"github.com/Cheivin/doge-agent/components/uploads"
 	"github.com/Cheivin/doge-agent/harness"
 	"github.com/Cheivin/doge-agent/harness/automation"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/prompts"
-	"github.com/Cheivin/doge-agent/lib/session"
-	"github.com/Cheivin/doge-agent/lib/skills"
 	"github.com/Cheivin/doge-agent/mcp"
 )
 

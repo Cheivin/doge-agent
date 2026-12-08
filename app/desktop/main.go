@@ -19,9 +19,9 @@ import (
 	"github.com/Cheivin/doge-agent/app/internal/webui"
 	"github.com/Cheivin/doge-agent/components/uploads"
 
+	"github.com/Cheivin/agentkit/session"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/lib/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

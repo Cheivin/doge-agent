@@ -105,18 +105,18 @@ tools.describe / tools.call` 多调用编排，worker thread 30s 截止。
 doge 的工具链路（实现已核实）：
 
 - 工具是 `*agent.AgentTool{Name, Label, Description, Parameters(JSON Schema draft
-  2020-12), PrepareArguments, Execute(...)}`（`lib/loop/agent/types.go`）。
+  2020-12), PrepareArguments, Execute(...)}`（`agentkit/loop/agent/types.go`）。
 - `NewAgentSession` 组装 toolset：默认 `tools.AllTools(ops)` + `opts.ExtraTools`
   （`harness/agent_session.go:160`）；`AppendExtraTools` / `SetExtraToolsBuilder`
   可在运行时加工具并重建 system prompt（mesh 工具即由此注入）。
 - `AgentTool` → provider 侧 `ai.Tool{Name, Description, Parameters}` 的转换在
-  `lib/loop/agent/loop.go:859 toolsToLlm`；OpenAI Responses / Chat Completions /
+  `agentkit/loop/agent/loop.go:859 toolsToLlm`；OpenAI Responses / Chat Completions /
   Anthropic 三家 provider 都直接吃同一份 JSON Schema parameters
   （`openai_responses.go:118`、`openai_completions.go:96`、`anthropic_messages.go:100`）。
 - 参数校验 `ai.ValidateToolArguments`（`loop.go:618`），执行前过权限门
   `checkToolPermission` → `permissions.Decider.Check`（`agent_session.go:213`），
   支持 AskHandler（TUI 人批）与 Approver（LLM 批）。
-- `code` 工具（PTC，`lib/tools/code.go`）让模型写 JS/Python 脚本编排工具调用，每个脚本内
+- `code` 工具（PTC，`agentkit/tools/code.go`）让模型写 JS/Python 脚本编排工具调用，每个脚本内
   调用路由回 session 的权限与工具实现——**天然可以编排 `mcp` 代理工具，不需要单独的
   mcpScript**。
 - 输出截断已有 `tools.MaxOutputBytes = 256 KiB`、`MaxOutputLines = 10000`
@@ -234,7 +234,7 @@ server 级 `directTools: true`（全量）或 `["tool_a", "tool_b"]`，或全局
 ### 4.6 权限与审批
 
 - 代理模式：外层 `mcp` 工具走正常 `checkToolPermission`；内层具体 `server__tool` 由
-  `output.go` 的 `approved` 查 `approveTools` glob（复用 `lib/permissions/wildcard.go` 的匹配逻辑），
+  `output.go` 的 `approved` 查 `approveTools` glob（复用 `agentkit/permissions/wildcard.go` 的匹配逻辑），
   未配置 ask handler 的 headless 场景 fail-closed 拒绝。
 - direct 模式：每个工具天然过 `checkToolPermission`，无需额外逻辑。
 - mesh 远程任务（`remote_agent` 派发到从节点）复用从节点自己的权限与审批，无需透传。

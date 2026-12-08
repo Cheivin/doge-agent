@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cheivin/agentkit/loop/agent"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
 )
 
 // newToolPair wires a direct tool handler on b (with mesh_forward when

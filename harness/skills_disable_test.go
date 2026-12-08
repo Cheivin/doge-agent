@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/session"
-	"github.com/Cheivin/doge-agent/lib/skills"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/session"
+	"github.com/Cheivin/agentkit/skills"
 )
 
 // TestDisabledSkillsFiltered 禁用技能在会话加载与热重载时都被剔除，

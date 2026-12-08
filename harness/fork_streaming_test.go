@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/session"
 )
 
 // TestForkWhileStreaming: forking derives an independent session from static

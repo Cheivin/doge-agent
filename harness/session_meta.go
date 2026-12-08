@@ -1,6 +1,6 @@
 package harness
 
-import "github.com/Cheivin/doge-agent/lib/session"
+import "github.com/Cheivin/agentkit/session"
 
 // 会话分类与元数据键：业务语义归 harness，底层 session 包只存通用 Kind/Meta。
 const (

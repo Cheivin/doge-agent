@@ -12,8 +12,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Cheivin/doge-agent/lib/logging"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/agentkit/logging"
+	"github.com/Cheivin/agentkit/loop/agent"
 	"log/slog"
 )
 

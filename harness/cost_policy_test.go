@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
 )
 
 // tsAt returns a Unix-millis timestamp at the given local HH:MM on a fixed day.

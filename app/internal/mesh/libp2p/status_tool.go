@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/tools"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/tools"
 )
 
 // RemoteAgentStatusTool builds the remote_agent_status agent tool: it lists

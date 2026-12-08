@@ -3,6 +3,7 @@ module github.com/Cheivin/doge-agent/examples
 go 1.26.1
 
 require (
+	github.com/Cheivin/agentkit v0.1.0
 	github.com/Cheivin/doge-agent v0.0.0
 	github.com/Cheivin/doge-agent/mcp v0.0.0
 )
@@ -20,6 +21,8 @@ require (
 	golang.org/x/text v0.40.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
+
+replace github.com/Cheivin/agentkit => ../../agentkit
 
 replace github.com/Cheivin/doge-agent => ../
 

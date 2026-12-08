@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
 
-	"github.com/Cheivin/doge-agent/lib/session"
+	"github.com/Cheivin/agentkit/session"
 	_ "modernc.org/sqlite" // 纯 Go SQLite 驱动
 )
 

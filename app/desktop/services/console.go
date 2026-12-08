@@ -6,10 +6,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Cheivin/agentkit/permissions"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
 // askTimeout 权限询问的应答预算（与 Web 控制台 hub 一致）

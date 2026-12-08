@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/lib/compaction"
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
-	"github.com/Cheivin/doge-agent/lib/models"
-	"github.com/Cheivin/doge-agent/lib/session"
-	"github.com/Cheivin/doge-agent/lib/skills"
-	"github.com/Cheivin/doge-agent/lib/tools"
+	"github.com/Cheivin/agentkit/compaction"
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
+	"github.com/Cheivin/agentkit/models"
+	"github.com/Cheivin/agentkit/session"
+	"github.com/Cheivin/agentkit/skills"
+	"github.com/Cheivin/agentkit/tools"
 )
 
 // startCompletionsServer starts a mock OpenAI-compatible chat completions

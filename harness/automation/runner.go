@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
 )
 
 // 运行结局

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Cheivin/agentkit/permissions"
 	"github.com/Cheivin/doge-agent/app/internal/console"
 	"github.com/Cheivin/doge-agent/harness"
-	"github.com/Cheivin/doge-agent/lib/permissions"
 )
 
 // handleLogin validates the presented token and issues a session cookie.

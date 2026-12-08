@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/agentkit/loop/agent"
+	"github.com/Cheivin/agentkit/loop/ai"
 )
 
 // TestForkRemoteToolLevels: the remote task permission levels mount the right

@@ -1,8 +1,8 @@
 package services
 
 import (
+	"github.com/Cheivin/agentkit/skills"
 	"github.com/Cheivin/doge-agent/app/internal/console"
-	"github.com/Cheivin/doge-agent/lib/skills"
 )
 
 type (

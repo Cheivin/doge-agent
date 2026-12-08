@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Cheivin/doge-agent/lib/loop/ai"
+	"github.com/Cheivin/agentkit/loop/ai"
 )
 
 func benchModel() *model {

@@ -15,7 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Cheivin/doge-agent/lib/loop/agent"
+	"github.com/Cheivin/agentkit/loop/agent"
 )
 
 // ---- 配置发现与合并 ----
