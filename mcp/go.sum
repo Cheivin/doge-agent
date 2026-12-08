@@ -1,5 +1,5 @@
-github.com/Cheivin/agentkit v0.1.0 h1:jyFchGuQDi4bXYxYr2gPmwg/4d/R8ipHOSVNYPJOsEo=
-github.com/Cheivin/agentkit v0.1.0/go.mod h1:rQWPY0gsMz7W03J8I0ZOStFR2VDxC64aZEbrhynIi10=
+github.com/Cheivin/agentkit v0.2.0 h1:RW2YeOvdHGcnePuqwCMRbY6NopJ8EVwisX6qvvtXKJs=
+github.com/Cheivin/agentkit v0.2.0/go.mod h1:rQWPY0gsMz7W03J8I0ZOStFR2VDxC64aZEbrhynIi10=
 github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=
 github.com/dlclark/regexp2 v1.11.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
 github.com/golang-jwt/jwt/v5 v5.3.1 h1:kYf81DTWFe7t+1VvL7eS+jKFVWaUnK9cB1qbwn63YCY=

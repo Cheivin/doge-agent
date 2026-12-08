@@ -3,7 +3,7 @@ module github.com/Cheivin/doge-agent/mcp
 go 1.26.1
 
 require (
-	github.com/Cheivin/agentkit v0.1.0
+	github.com/Cheivin/agentkit v0.2.0
 	github.com/modelcontextprotocol/go-sdk v1.7.0
 )
 
