@@ -1,9 +1,6 @@
 package services
 
 import (
-	"path/filepath"
-
-	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 	"github.com/Cheivin/doge-agent/app/internal/web"
 )
@@ -25,11 +22,6 @@ func (s *MeshService) view() (web.MeshView, error) {
 		return nil, errUnavailable("mesh not enabled (build with -tags mesh)")
 	}
 	return v, nil
-}
-
-// meshConfigPath mesh.json 路径
-func meshConfigPath() string {
-	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
 }
 
 // Running mesh 运行状态
@@ -63,16 +55,16 @@ func (s *MeshService) Stop() error {
 
 // ConfigGet 读 mesh.json（含 token，本地配置面板自用）
 func (s *MeshService) ConfigGet() (map[string]any, error) {
-	cfg, err := mesh.LoadConfig(meshConfigPath())
+	cfg, err := mesh.LoadConfig(mesh.DefaultConfigPath())
 	if err != nil {
 		return nil, errInternal(err)
 	}
-	return map[string]any{"config": cfg, "path": meshConfigPath()}, nil
+	return map[string]any{"config": cfg, "path": mesh.DefaultConfigPath()}, nil
 }
 
 // ConfigPut 写 mesh.json 并热应用（运行中则重启节点）；token 留空保留现值
 func (s *MeshService) ConfigPut(cfg mesh.Config) map[string]any {
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cur, err := mesh.LoadConfig(path)
 	if err != nil {
 		return map[string]any{"ok": false, "error": err.Error()}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 )
 
 // Config mesh 节点配置，持久化在 ~/.doge/agent/mesh.json。
@@ -44,13 +46,10 @@ type Config struct {
 	Forwards     []ForwardRule     `json:"forwards,omitempty"`
 }
 
-// DefaultConfigPath 返回 doge agent 目录下的 mesh.json 路径
+// DefaultConfigPath 返回 agent 目录下的 mesh.json 路径；必须与
+// dogepaths.AgentDir 同源，否则 DOGE_CODING_AGENT_DIR 覆盖会漏掉 mesh 配置
 func DefaultConfigPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "mesh.json"
-	}
-	return filepath.Join(home, ".doge", "agent", "mesh.json")
+	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
 }
 
 // LoadConfig 读取指定路径的配置；文件不存在时返回默认配置（不报错），
@@ -81,8 +80,19 @@ func SaveConfig(path string, c *Config) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	// 固定 .tmp 名会让并发写互相踩（互相截断 + 第二次 rename 找不到源）：
+	// 唯一临时名 + 失败清理
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

@@ -10,17 +10,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/mesh"
 )
-
-// meshConfigPath returns the mesh.json path inside the doge agent dir.
-func meshConfigPath() string {
-	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
-}
 
 // multiFlag collects repeated string flags (e.g. --bootstrap a --bootstrap b).
 type multiFlag []string
@@ -66,7 +59,7 @@ func meshNewCmd(args []string) int {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		return 1
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -131,7 +124,7 @@ func meshJoinCmd(args []string) int {
 		}
 		tok.BootstrapPeers = append(tok.BootstrapPeers, b)
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)

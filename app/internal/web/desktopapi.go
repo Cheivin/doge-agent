@@ -106,11 +106,6 @@ func (s *Server) handlePermissionsPut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// meshConfigPath mesh.json 路径（与桌面端 MeshService 同一定位）
-func meshConfigPath() string {
-	return filepath.Join(dogepaths.AgentDir(), "mesh.json")
-}
-
 // handleMeshRunning mesh 节点运行状态（无运行时钩子 503：web 宿主可能只持
 // 只读 MeshView，节点启停入口在桌面壳等持有 App 的宿主手里）
 func (s *Server) handleMeshRunning(w http.ResponseWriter, r *http.Request) {
@@ -151,12 +146,12 @@ func (s *Server) handleMeshStop(w http.ResponseWriter, r *http.Request) {
 // handleMeshConfigGet 读 mesh.json（含 token，本地配置面板自用——调用方已持
 // 访问令牌，/api/mesh 的 config 字段同样如此）
 func (s *Server) handleMeshConfigGet(w http.ResponseWriter, r *http.Request) {
-	cfg, err := mesh.LoadConfig(meshConfigPath())
+	cfg, err := mesh.LoadConfig(mesh.DefaultConfigPath())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"config": cfg, "path": meshConfigPath()})
+	writeJSON(w, http.StatusOK, map[string]any{"config": cfg, "path": mesh.DefaultConfigPath()})
 }
 
 // handleMeshConfigPut 写 mesh.json 并热应用（运行中则重启节点）；token 留空
@@ -167,7 +162,7 @@ func (s *Server) handleMeshConfigPut(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "invalid request body"})
 		return
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cur, err := mesh.LoadConfig(path)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})

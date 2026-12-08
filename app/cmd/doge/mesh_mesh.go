@@ -55,7 +55,7 @@ func runMeshCommand(args []string) int {
 // probeNode creates a transient mesh node (Probe: no forwards) for
 // discovery-only commands.
 func probeNode() (mesh.Mesh, *mesh.Config, error) {
-	cfgPath := meshConfigPath()
+	cfgPath := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(cfgPath)
 	if err != nil {
 		return nil, nil, err
@@ -80,7 +80,7 @@ func meshDaemonCmd(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	cfgPath := meshConfigPath()
+	cfgPath := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(cfgPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -274,7 +274,7 @@ func meshForwardAddCmd(args []string) int {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		return 1
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -291,7 +291,7 @@ func meshForwardAddCmd(args []string) int {
 }
 
 func meshForwardListCmd() int {
-	cfg, err := mesh.LoadConfig(meshConfigPath())
+	cfg, err := mesh.LoadConfig(mesh.DefaultConfigPath())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
 		return 1
@@ -306,7 +306,7 @@ func meshForwardSetCmd(args []string, enabled bool) int {
 		fmt.Fprintln(os.Stderr, "doge mesh forward: rule name is required")
 		return 2
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -342,7 +342,7 @@ func meshForwardRemoveCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, "doge mesh forward: rule name is required")
 		return 2
 	}
-	path := meshConfigPath()
+	path := mesh.DefaultConfigPath()
 	cfg, err := mesh.LoadConfig(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
