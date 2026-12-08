@@ -215,8 +215,11 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	// 指针回填（工具闭包执行期才读）；调度器只在常驻进程形态挂载（print 即
 	// 退不挂），settings.automation.enabled=false 可整体停用
 	autoSettings := e.Settings.AutomationConfig()
-	autoCfg := automation.ConfigFromValues(autoSettings.MaxConcurrentRuns, autoSettings.RunTimeoutMinutes,
-		autoSettings.HistoryRetentionDays, autoSettings.MaxAutomations)
+	autoCfg := automation.DefaultConfig()
+	if autoSettings != nil {
+		autoCfg = automation.ConfigFromValues(autoSettings.MaxConcurrentRuns, autoSettings.RunTimeoutMinutes,
+			autoSettings.HistoryRetentionDays, autoSettings.MaxAutomations)
+	}
 	autoStore := automation.NewStore(dogepaths.AutomationsFile(), autoCfg, logger)
 	autoDeps := &automation.ToolDeps{Store: autoStore}
 
