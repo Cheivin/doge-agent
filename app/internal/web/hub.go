@@ -47,13 +47,15 @@ func init() {
 type pendingAsk struct {
 	req   permissions.AskRequest
 	reply chan permissions.AskResponse
+	// windowID 询问归属窗口；空表示无归属（广播给全部客户端）
+	windowID string
 }
 
 // Hub manages WebSocket clients and routes agent events to them. Each client
 // belongs to a window (its clientID); agent events are pushed only to the
 // clients of the window whose session produced them (per-window session
-// isolation). Session-list changes and permission asks remain global (any
-// window may see/answer them).
+// isolation). Session-list changes remain global; permission asks are scoped
+// to the window whose session raised them.
 //
 // The event path must never stall the agent loop: listeners are invoked
 // synchronously, so broadcast only enqueues to per-client buffered channels
@@ -169,16 +171,17 @@ func (h *Hub) AgentListener(ev harness.SessionEvent) error {
 // up the queue.
 func (h *Hub) broadcast(data []byte) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	changed := map[string]int{}
 	for c := range h.clients {
 		select {
 		case c.send <- data:
 		default:
-			c.markClosed() // too slow to keep up; drop it
-			delete(h.clients, c)
-			delete(h.windows[c.windowID], c)
+			windowID, n := h.dropLocked(c)
+			changed[windowID] = n
 		}
 	}
+	h.mu.Unlock()
+	h.notifyWindowChange(changed)
 }
 
 // broadcastTo enqueues a frame to the clients of one window only (per-window
@@ -186,45 +189,90 @@ func (h *Hub) broadcast(data []byte) {
 // the agent loop.
 func (h *Hub) broadcastTo(windowID string, data []byte) {
 	h.mu.Lock()
-	cs := h.windows[windowID]
-	for c := range cs {
+	changed := map[string]int{}
+	for c := range h.windows[windowID] {
 		select {
 		case c.send <- data:
 		default:
-			c.markClosed()
-			delete(h.clients, c)
-			delete(cs, c)
+			id, n := h.dropLocked(c)
+			changed[id] = n
 		}
 	}
 	h.mu.Unlock()
-	if len(cs) > 0 && h.windowChange != nil {
-		h.onWindowChange(windowID, len(cs))
+	h.notifyWindowChange(changed)
+}
+
+// dropLocked 摘掉一个跟不上队列的客户端，返回它所属窗口的剩余连接数。
+// 调用方须持 h.mu；窗口归零时一并回收条目，避免残留空窗口
+func (h *Hub) dropLocked(c *client) (string, int) {
+	c.markClosed()
+	delete(h.clients, c)
+	cs := h.windows[c.windowID]
+	delete(cs, c)
+	n := len(cs)
+	if n == 0 {
+		delete(h.windows, c.windowID)
+	}
+	return c.windowID, n
+}
+
+// notifyWindowChange 锁外通知窗口连接数变化。慢客户端被丢弃也算一次断连：
+// 窗口归零必须切回 headless，否则写权活跃度探针与权限询问会一直以为有人在场
+func (h *Hub) notifyWindowChange(changed map[string]int) {
+	for id, n := range changed {
+		h.onWindowChange(id, n)
 	}
 }
 
-// enqueue sends a frame to a single client without blocking.
+// enqueue sends a frame to a single client without blocking. 持锁并先确认
+// 客户端仍在册：它可能已被别的广播判为落后而关掉 send 通道，裸发会 panic
 func (h *Hub) enqueue(c *client, data []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.clients[c]; !ok {
+		return
+	}
 	select {
 	case c.send <- data:
 	default:
 	}
 }
 
-// Ask broadcasts a permission prompt and waits for the first response from
-// any client. With no clients connected it denies immediately, keeping
-// unattended runs from stalling.
+// Ask broadcasts a permission prompt to every client and waits for the first
+// response from any client. With no clients connected it denies immediately,
+// keeping unattended runs from stalling.
 func (h *Hub) Ask(req permissions.AskRequest) (permissions.AskResponse, error) {
+	return h.askWindow("", req)
+}
+
+// windowAsk 把权限询问限定在单个窗口内：别的窗口既不该看到本窗口会话要执行
+// 的命令，也不该替它批准（与 pendingQuestions 的窗口隔离同构）
+type windowAsk struct {
+	hub      *Hub
+	windowID string
+}
+
+func (w windowAsk) Ask(req permissions.AskRequest) (permissions.AskResponse, error) {
+	return w.hub.askWindow(w.windowID, req)
+}
+
+// askWindow 向指定窗口的客户端广播权限询问并等首个应答；windowID 为空表示
+// 全部客户端。该窗口无人在线即拒绝，不让无人值守的会话挂到超时
+func (h *Hub) askWindow(windowID string, req permissions.AskRequest) (permissions.AskResponse, error) {
 	h.mu.Lock()
-	if len(h.clients) == 0 {
-		h.mu.Unlock()
-		return permissions.AskResponse{Deny: true}, errors.New("no web clients connected")
+	n := len(h.clients)
+	if windowID != "" {
+		n = len(h.windows[windowID])
 	}
 	h.mu.Unlock()
+	if n == 0 {
+		return permissions.AskResponse{Deny: true}, errors.New("no web clients connected")
+	}
 
 	id := h.nextAskID()
 	reply := make(chan permissions.AskResponse, 1)
 	h.askMu.Lock()
-	h.asks[id] = &pendingAsk{req: req, reply: reply}
+	h.asks[id] = &pendingAsk{req: req, reply: reply, windowID: windowID}
 	h.askMu.Unlock()
 	defer func() {
 		h.askMu.Lock()
@@ -237,7 +285,11 @@ func (h *Hub) Ask(req permissions.AskRequest) (permissions.AskResponse, error) {
 		"id":      id,
 		"request": req,
 	})
-	h.broadcast(payload)
+	if windowID == "" {
+		h.broadcast(payload)
+	} else {
+		h.broadcastTo(windowID, payload)
+	}
 
 	select {
 	case resp := <-reply:
@@ -256,8 +308,9 @@ func (h *Hub) nextAskID() string {
 }
 
 // handleInbound processes a JSON message from a client. Only
-// permission_response is meaningful; anything else is ignored.
-func (h *Hub) handleInbound(data []byte) {
+// permission_response is meaningful; anything else is ignored. windowID 是
+// 应答者所在窗口，跨窗口应答一律无效
+func (h *Hub) handleInbound(windowID string, data []byte) {
 	var msg struct {
 		Type     string                  `json:"type"`
 		ID       string                  `json:"id"`
@@ -269,17 +322,17 @@ func (h *Hub) handleInbound(data []byte) {
 	if msg.Type != "permission_response" || msg.ID == "" {
 		return
 	}
-	h.answerPermission(msg.ID, msg.Response)
+	h.answerPermission(msg.ID, windowID, msg.Response)
 }
 
 // answerPermission delivers a permission decision to a pending ask — the REST
 // path (POST /api/permission/answer) of the WS permission_response frame. It
-// reports whether the ask was still pending.
-func (h *Hub) answerPermission(id string, resp permissions.AskResponse) bool {
+// reports whether the ask was still pending and belonged to windowID.
+func (h *Hub) answerPermission(id, windowID string, resp permissions.AskResponse) bool {
 	h.askMu.Lock()
 	p := h.asks[id]
 	h.askMu.Unlock()
-	if p == nil {
+	if p == nil || (p.windowID != "" && p.windowID != windowID) {
 		return false
 	}
 	select {
@@ -289,13 +342,15 @@ func (h *Hub) answerPermission(id string, resp permissions.AskResponse) bool {
 	return true
 }
 
-// pendingAskFrames 返回待应答权限询问的重放帧（快照字段用，形状与
+// pendingAskFrames 返回该窗口待应答权限询问的重放帧（快照字段用，形状与
 // permission_ask 广播帧一致，按发出顺序排列）
-func (h *Hub) pendingAskFrames() []map[string]any {
+func (h *Hub) pendingAskFrames(windowID string) []map[string]any {
 	h.askMu.Lock()
 	ids := make([]string, 0, len(h.asks))
-	for id := range h.asks {
-		ids = append(ids, id)
+	for id, p := range h.asks {
+		if p.windowID == "" || p.windowID == windowID {
+			ids = append(ids, id)
+		}
 	}
 	sort.Strings(ids)
 	out := make([]map[string]any, 0, len(ids))
@@ -357,7 +412,7 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		h.handleInbound(data)
+		h.handleInbound(windowID, data)
 	}
 }
 
@@ -371,9 +426,7 @@ func (h *Hub) disconnect(c *client) {
 	}
 	n := 0
 	if cs := h.windows[c.windowID]; cs != nil {
-		if _, ok := cs[c]; ok {
-			delete(cs, c)
-		}
+		delete(cs, c)
 		n = len(cs)
 		if n == 0 {
 			delete(h.windows, c.windowID)

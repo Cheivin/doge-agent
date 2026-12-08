@@ -126,10 +126,6 @@ type Server struct {
 	// TUI/mesh-only 模式同样生效
 	uploads *uploads.Store
 
-	// configMu 串行化全部配置文件的读-改-写段（settings/auth/models）：并发
-	// PUT/POST 都是 Load→改→Save，无锁并发丢更新（后写覆盖先写）
-	configMu sync.Mutex
-
 	// corsOrigins backs the CORS middleware (empty = no CORS headers).
 	corsOrigins []string
 
@@ -186,6 +182,7 @@ func NewServer(opts Options) (*Server, error) {
 		windows:          map[string]*window{},
 		pendingQuestions: map[string]map[string]harness.Question{},
 		addr:             addr,
+		version:          Version,
 		meshView:         opts.Mesh,
 		meshRuntime:      opts.MeshRuntime,
 		mcpView:          opts.Mcp,
@@ -211,7 +208,7 @@ func NewServer(opts Options) (*Server, error) {
 	s.ctrl.SetLiveness(s.consumerLive)
 	s.windows[defaultWindowID] = s.newDefaultWindow()
 	s.setWindowKind(defaultWindowID, 0) // seed the default window's kind
-	opts.Backend.InstallPermissionHandler(s.hub)
+	opts.Backend.InstallPermissionHandler(windowAsk{hub: s.hub, windowID: defaultWindowID})
 
 	httpSrv := &http.Server{
 		Handler:           s.handler(),
@@ -241,7 +238,7 @@ func (s *Server) newDefaultWindow() *window {
 // newWindow 构建窗口级会话视图，绑定控制表
 func (s *Server) newWindow(id string) *window {
 	b := newWindowBackend(s.ctrl, s.shared, id, s.version, s.tuiActive)
-	b.ask = s.hub
+	b.ask = windowAsk{hub: s.hub, windowID: id}
 	unsub, setKind := b.Subscribe(func(ev harness.SessionEvent) error {
 		// 待答 question 随事件登记：重连快照据此重放提问卡片
 		if ev.Type == harness.EventQuestion && ev.Question != nil {
@@ -708,7 +705,7 @@ func (s *Server) windowSnapshot(id string) ([]byte, error) {
 		"streamingMessage": streamingOrNil(st, b),
 		// 待交互状态重放：断线重连的客户端据此恢复提问/询问卡片（形状与
 		// 对应广播帧一致）
-		"pendingAsks":      s.hub.pendingAskFrames(),
+		"pendingAsks":      s.hub.pendingAskFrames(id),
 		"pendingQuestions": s.pendingQuestionFrames(id),
 	})
 }

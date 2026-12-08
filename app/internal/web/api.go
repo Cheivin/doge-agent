@@ -399,7 +399,7 @@ func (s *Server) handlePermissionAnswer(w http.ResponseWriter, r *http.Request) 
 		AllowAlways: req.AllowAlways,
 		Deny:        req.Deny,
 	}
-	if !s.hub.answerPermission(req.ID, resp) {
+	if !s.hub.answerPermission(req.ID, clientID(r), resp) {
 		writeError(w, http.StatusNotFound, "permission ask not pending")
 		return
 	}

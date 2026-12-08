@@ -469,3 +469,12 @@ func TestGzipCompression(t *testing.T) {
 		t.Fatalf("no accept-encoding got content-encoding = %q", resp2.Header.Get("Content-Encoding"))
 	}
 }
+
+// TestNewServerVersion 分叉窗口的版本号经 s.version 传给 newWindowBackend，
+// NewServer 必须填上，否则所有非默认窗口上报空版本
+func TestNewServerVersion(t *testing.T) {
+	s, _ := newTestServer(t, &fakeBackend{})
+	if s.version != Version {
+		t.Fatalf("server version = %q, want %q", s.version, Version)
+	}
+}
