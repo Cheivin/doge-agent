@@ -167,11 +167,10 @@ type model struct {
 	streaming   *ai.Message       // partial assistant message
 	toolOutputs map[string]string // toolCallID → accumulated output
 
-	input    *inputBox
-	status   string
-	width    int
-	height   int
-	quitting bool
+	input  *inputBox
+	status string
+	width  int
+	height int
 
 	// Thinking display state: collapsed by default; while the model thinks,
 	// show a live timer.
@@ -627,8 +626,11 @@ func (m *model) toggleAllThinking() {
 			}
 		}
 	}
+	// 活 partial 由适配器边写边推，取快照再遍历
+	var streaming []ai.ContentBlock
 	if m.streaming != nil {
-		for bi, b := range m.streaming.Content {
+		streaming = m.streaming.Blocks()
+		for bi, b := range streaming {
 			if b.Type == ai.ContentTypeThinking && !m.expandedThinking[thinkingKey(m.streaming, bi)] {
 				anyCollapsed = true
 			}
@@ -641,11 +643,9 @@ func (m *model) toggleAllThinking() {
 			}
 		}
 	}
-	if m.streaming != nil {
-		for bi, b := range m.streaming.Content {
-			if b.Type == ai.ContentTypeThinking {
-				m.expandedThinking[thinkingKey(m.streaming, bi)] = anyCollapsed
-			}
+	for bi, b := range streaming {
+		if b.Type == ai.ContentTypeThinking {
+			m.expandedThinking[thinkingKey(m.streaming, bi)] = anyCollapsed
 		}
 	}
 	m.invalidateMsgCache()
@@ -1901,7 +1901,9 @@ func (m *model) renderMessage(msg *ai.Message) (string, map[string]int) {
 		}
 		var out strings.Builder
 		folds := map[string]int{}
-		for bi, b := range msg.Content {
+		// 下标循环：合并连续 thinking 块后要跳过整段，range 循环改 bi 无效
+		for bi := 0; bi < len(msg.Content); bi++ {
+			b := msg.Content[bi]
 			switch b.Type {
 			case ai.ContentTypeText:
 				if b.Text != "" {
@@ -2003,8 +2005,10 @@ func (m *model) renderStreaming(msg *ai.Message) (string, map[string]int) {
 	if msg == nil {
 		return "", nil
 	}
+	// 活 partial 由适配器边写边推，取快照再遍历
+	blocks := msg.Blocks()
 	textLen := 0
-	for _, b := range msg.Content {
+	for _, b := range blocks {
 		if b.Type == ai.ContentTypeText {
 			textLen += len(b.Text)
 		}
@@ -2015,17 +2019,19 @@ func (m *model) renderStreaming(msg *ai.Message) (string, map[string]int) {
 		textLen-c.textLen < streamRenderBurst {
 		return c.out, c.folds
 	}
-	out, folds := m.renderStreamingFull(msg)
+	out, folds := m.renderStreamingFull(msg, blocks)
 	m.streamCache = streamingCache{msg: msg, textLen: textLen, rendered: time.Now(), out: out, folds: folds}
 	return out, folds
 }
 
 // renderStreamingFull renders the in-progress assistant message without
-// throttling (see renderStreaming).
-func (m *model) renderStreamingFull(msg *ai.Message) (string, map[string]int) {
+// throttling (see renderStreaming). blocks is the caller's snapshot.
+func (m *model) renderStreamingFull(msg *ai.Message, blocks []ai.ContentBlock) (string, map[string]int) {
 	var out strings.Builder
 	folds := map[string]int{}
-	for bi, b := range msg.Content {
+	// 下标循环：合并连续 thinking 块后要跳过整段，range 循环改 bi 无效
+	for bi := 0; bi < len(blocks); bi++ {
+		b := blocks[bi]
 		switch b.Type {
 		case ai.ContentTypeText:
 			out.WriteString("\n" + renderMarkdown(b.Text))
@@ -2034,9 +2040,9 @@ func (m *model) renderStreamingFull(msg *ai.Message) (string, map[string]int) {
 				end := bi
 				var combined strings.Builder
 				anyExpanded := false
-				for ; end < len(msg.Content) && msg.Content[end].Type == ai.ContentTypeThinking; end++ {
-					if msg.Content[end].Thinking != "" {
-						combined.WriteString(msg.Content[end].Thinking)
+				for ; end < len(blocks) && blocks[end].Type == ai.ContentTypeThinking; end++ {
+					if blocks[end].Thinking != "" {
+						combined.WriteString(blocks[end].Thinking)
 					}
 					if m.expandedThinking[thinkingKey(msg, end)] {
 						anyExpanded = true
