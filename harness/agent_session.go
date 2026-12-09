@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/compaction"
 	"github.com/Cheivin/agentkit/logging"
 	"github.com/Cheivin/agentkit/loop/agent"
@@ -109,12 +110,21 @@ type AgentSession struct {
 	// mesh_forward and only get the default tool set.
 	customTools []*agent.AgentTool
 	extraTools  []*agent.AgentTool
-	// extraToolsBuilder builds PER-SESSION injected tools (e.g. the mesh
-	// remote_agent tool) bound to the session being constructed. The shared
-	// session installs it via SetExtraToolsBuilder; every fork inherits it and
-	// builds its own instance bound to itself, so async results route back to
-	// the session that dispatched instead of the shared one.
-	extraToolsBuilder func(*AgentSession) []*agent.AgentTool
+	// extraToolsBuilders builds PER-SESSION injected tools (e.g. the mesh
+	// remote_agent tool, the advisor tool) bound to the session being
+	// constructed. Each capability registers its own factory via
+	// AddSessionToolsBuilder; every fork inherits them all and builds its own
+	// instance bound to itself, so async results route back to the session
+	// that dispatched instead of the shared one.
+	extraToolsBuilders []func(*AgentSession) []*agent.AgentTool
+	// periodicAdvisorBuilder 构建会话级定期审阅控制器（不挂载 advisor() 工具）；
+	// fork 各自重建，切换会话时卸载旧实例并重绑新会话。
+	periodicAdvisorBuilder func(*AgentSession) *advisor.Periodic
+	periodicAdvisor        *advisor.Periodic
+	periodicDetach         func()
+	// advisorStatsFn 按需顾问的用量统计源（nil = 未启用）；app 装配时注入，
+	// fork 的工具工厂各自重建时同样注入各自实例
+	advisorStatsFn func() advisor.Stats
 	// toolGroups 可整体挂载/卸载的工具组（如 mcp 代理 + direct 提升），
 	// 启动时注入一次。会话级启停记录 desired，由 ReloadConfig 落地。
 	toolGroups map[string]*toolGroup
@@ -264,6 +274,7 @@ func NewAgentSession(opts AgentSessionOptions) (*AgentSession, error) {
 		BeforeToolCall:  s.checkToolPermission,
 		PrepareNextTurn: s.prepareNextTurn,
 		BeforeRequest:   s.beforeRequest,
+		Guardrails:      &agent.GuardrailsOptions{},
 		SystemPrompt:    buildSystemPromptWithTools(opts.CustomPrompt, toolSet, opts.Cwd, loaded, opts.Paths, opts.Identity),
 		Model:           opts.Model,
 		ThinkingLevel:   opts.ThinkingLevel,
@@ -435,18 +446,120 @@ func (s *AgentSession) addSessionTools(tools []*agent.AgentTool) {
 	s.Agent.SetSystemPrompt(s.buildSystemPrompt(s.customPrompt))
 }
 
-// SetExtraToolsBuilder registers a per-session tool factory and applies it to
-// this session immediately. The built tools are added to the live agent and
-// system prompt but NOT to extraTools; every fork (ForkNew/ForkSession)
-// rebuilds its own instance via the inherited builder. The mesh layer uses it
-// so remote_agent dispatches from a web-forked session route async results
-// back to that same session instead of the shared one.
+// SetExtraToolsBuilder 追加一个会话级工具工厂（等价于 AddSessionToolsBuilder）。
+// 保留这个名字是为了兼容既有调用方；它**不再清空**已注册的工厂——多个可选能力
+// （mesh、advisor）必须共存，后注册的不能顶掉先注册的，否则 fork 会静默丢工具。
 func (s *AgentSession) SetExtraToolsBuilder(fn func(*AgentSession) []*agent.AgentTool) {
+	s.AddSessionToolsBuilder(fn)
+}
+
+// AddSessionToolsBuilder 追加一个会话级工具工厂并立即应用到本会话；fork 会各自
+// 重建。工厂产出的工具进 live agent 与系统提示词，但不进 extraTools——绑定会话
+// 自身的工具（remote_agent、advisor）必须每个 fork 各建一份。
+func (s *AgentSession) AddSessionToolsBuilder(fn func(*AgentSession) []*agent.AgentTool) {
+	if fn == nil {
+		return
+	}
 	s.mu.Lock()
-	s.extraToolsBuilder = fn
+	s.extraToolsBuilders = append(s.extraToolsBuilders, fn)
 	s.mu.Unlock()
-	if fn != nil {
-		s.addSessionTools(fn(s))
+	s.addSessionTools(fn(s))
+}
+
+// SetPeriodicAdvisorBuilder 注册会话级定期审阅控制器工厂并立即安装到本会话。
+// 定期模式不挂载 advisor() 工具；fork 各自重建，切换会话（/new、/open）时
+// 卸载旧控制器并绑定到新会话。
+func (s *AgentSession) SetPeriodicAdvisorBuilder(fn func(*AgentSession) *advisor.Periodic) {
+	s.mu.Lock()
+	s.periodicAdvisorBuilder = fn
+	s.mu.Unlock()
+	s.installPeriodicAdvisor()
+}
+
+// PeriodicAdvisor 返回当前会话绑定的定期审阅控制器（未启用返回 nil）
+func (s *AgentSession) PeriodicAdvisor() *advisor.Periodic {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.periodicAdvisor
+}
+
+// SetAdvisorStats 注入按需顾问的用量统计源（UI 用量面板读这里）
+func (s *AgentSession) SetAdvisorStats(fn func() advisor.Stats) {
+	s.mu.Lock()
+	s.advisorStatsFn = fn
+	s.mu.Unlock()
+}
+
+// AdvisorStats 返回按需顾问的用量统计；第二返回值 false = 本会话未启用按需顾问
+func (s *AgentSession) AdvisorStats() (advisor.Stats, bool) {
+	s.mu.Lock()
+	fn := s.advisorStatsFn
+	s.mu.Unlock()
+	if fn == nil {
+		return advisor.Stats{}, false
+	}
+	return fn(), true
+}
+
+// AdvisorUsage 返回本会话顾问的独立用量（定期模式经 PeriodicAdvisor 取，
+// 按需模式走注入的统计源）；false = 未启用任何形态的顾问
+func (s *AgentSession) AdvisorUsage() (advisor.Stats, bool) {
+	if p := s.PeriodicAdvisor(); p != nil {
+		return p.Advisor().Stats(), true
+	}
+	return s.AdvisorStats()
+}
+
+// AdvisorEnabled 报告本会话是否启用了任何形态的顾问（定期或按需）
+func (s *AgentSession) AdvisorEnabled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.periodicAdvisor != nil || s.advisorStatsFn != nil
+}
+
+// installPeriodicAdvisor 卸载旧定期顾问并按当前会话重建安装
+func (s *AgentSession) installPeriodicAdvisor() {
+	s.mu.Lock()
+	oldDetach := s.periodicDetach
+	builder := s.periodicAdvisorBuilder
+	s.periodicDetach = nil
+	s.periodicAdvisor = nil
+	s.mu.Unlock()
+
+	if oldDetach != nil {
+		oldDetach()
+	}
+	if builder == nil {
+		return
+	}
+	p := builder(s)
+	if p == nil {
+		return
+	}
+	detach := p.Install()
+	s.mu.Lock()
+	s.periodicAdvisor = p
+	s.periodicDetach = detach
+	s.mu.Unlock()
+}
+
+// RecordAdvisorReview 处理定期顾问的审阅回调：触及熔断的未解决意见不会经
+// pending 注入主循环，必须在此直接落盘为 EntryCustomMessage 留存，可回放。
+func (s *AgentSession) RecordAdvisorReview(r *advisor.Review) {
+	if r == nil || !r.CircuitBroken {
+		return
+	}
+	entry := &session.SessionEntry{
+		Type:       session.EntryCustomMessage,
+		CustomType: advisor.CustomMessageType,
+		Display:    "circuit_broken",
+		Content:    []ai.ContentBlock{ai.TextBlock(r.Text)},
+		Data:       r,
+		Timestamp:  time.Now().UnixMilli(),
+	}
+	if err := s.CurrentSession().AppendCustomEntry(entry); err != nil {
+		s.log().Warn("advisor circuit-broken review persist failed",
+			"session", s.CurrentSession().Header.ID, "err", err)
 	}
 }
 
@@ -460,15 +573,28 @@ func (s *AgentSession) handleAgentEvent(ev agent.AgentEvent) error {
 			return nil
 		}
 		switch msg.Role {
-		case ai.RoleUser, ai.RoleAssistant, ai.RoleToolResult:
-			persistErr = s.Session.AppendMessage(msg)
-			if persistErr != nil {
-				// A failed append aborts the run (the error propagates
-				// through the emit chain); log it — this is the one failure
-				// that otherwise ends a run silently.
-				s.log().Error("session persist failed (run will stop)",
-					"session", s.Session.Header.ID, "role", msg.Role, "err", persistErr)
+		case ai.RoleUser:
+			// 顾问短评不伪装成普通用户消息：以 EntryCustomMessage 落盘，重载可回放
+			if advisor.IsReviewMessage(msg) {
+				persistErr = s.CurrentSession().AppendCustomEntry(&session.SessionEntry{
+					Type:       session.EntryCustomMessage,
+					CustomType: advisor.CustomMessageType,
+					Content:    msg.Blocks(),
+					Data:       msg.Details,
+					Timestamp:  msg.Timestamp,
+				})
+			} else {
+				persistErr = s.CurrentSession().AppendMessage(msg)
 			}
+		case ai.RoleAssistant, ai.RoleToolResult:
+			persistErr = s.CurrentSession().AppendMessage(msg)
+		}
+		if persistErr != nil {
+			// A failed append aborts the run (the error propagates
+			// through the emit chain); log it — this is the one failure
+			// that otherwise ends a run silently.
+			s.log().Error("session persist failed (run will stop)",
+				"session", s.CurrentSession().Header.ID, "role", msg.Role, "err", persistErr)
 		}
 	case agent.EventAgentEnd:
 		// Compaction check after the run finishes.
@@ -585,13 +711,13 @@ func (s *AgentSession) AgentRuntime() *agent.Agent {
 // skills — never against arbitrary paths the model might write into the
 // block. The other invocation paths (the "skill" tool, and /skill: inline
 // content) do not produce blocks, so they never land here.
-func (s *AgentSession) prepareNextTurn(ctx *agent.TurnContext) (*agent.TurnUpdate, error) {
+func (s *AgentSession) prepareNextTurn(_ context.Context, c *agent.TurnContext) (*agent.TurnUpdate, error) {
 	loadedSkills := s.loadedSkills()
-	if len(loadedSkills) == 0 || ctx.Message == nil {
+	if len(loadedSkills) == 0 || c.Message == nil {
 		return nil, nil
 	}
 	var loaded []string
-	for _, b := range ctx.Message.Content {
+	for _, b := range c.Message.Content {
 		if b.Type != ai.ContentTypeText {
 			continue
 		}
@@ -729,12 +855,18 @@ func (s *AgentSession) SwitchModel(spec string) error {
 	if thinking != "" {
 		s.Agent.SetThinkingLevel(thinking)
 	}
+	if p := s.PeriodicAdvisor(); p != nil {
+		p.OnBoundary(advisor.BoundaryModel)
+	}
 	return nil
 }
 
 // SetThinkingLevel 调整推理级别并落 thinking_level_change entry（TUI /model、Web /api/thinking 共用）
 func (s *AgentSession) SetThinkingLevel(level string) error {
 	s.Agent.SetThinkingLevel(level)
+	if p := s.PeriodicAdvisor(); p != nil {
+		p.OnBoundary(advisor.BoundaryModel)
+	}
 	return s.CurrentSession().AppendCustomEntry(&session.SessionEntry{
 		Type:          session.EntryThinkingLevelChange,
 		ThinkingLevel: level,
@@ -1120,6 +1252,8 @@ func (s *AgentSession) activateSession(sess *session.Session) error {
 	s.overflowRecoveryAttempted = false
 	s.compactInProgress = false
 	s.mu.Unlock()
+	// 切换会话后重绑定期顾问（刷新会话 id、证据包路径与 loop 计数）
+	s.installPeriodicAdvisor()
 	return nil
 }
 
@@ -1190,13 +1324,20 @@ func (s *AgentSession) forkTo(sess *session.Session) (*AgentSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Per-session tools (e.g. remote_agent) are rebuilt for the fork, bound to
-	// the fork itself, so async results return to this session. The builder is
-	// also inherited, so a fork-of-a-fork keeps building its own instance
-	// instead of silently losing the tool.
-	if s.extraToolsBuilder != nil {
-		fork.extraToolsBuilder = s.extraToolsBuilder
-		fork.addSessionTools(s.extraToolsBuilder(fork))
+	// Per-session tools (e.g. remote_agent, advisor) are rebuilt for the fork,
+	// bound to the fork itself, so async results return to this session. The
+	// factories are also inherited, so a fork-of-a-fork keeps building its own
+	// instance instead of silently losing the tool.
+	s.mu.Lock()
+	builders := append([]func(*AgentSession) []*agent.AgentTool{}, s.extraToolsBuilders...)
+	periodicBuilder := s.periodicAdvisorBuilder
+	s.mu.Unlock()
+	fork.extraToolsBuilders = builders
+	for _, build := range builders {
+		fork.addSessionTools(build(fork))
+	}
+	if periodicBuilder != nil {
+		fork.SetPeriodicAdvisorBuilder(periodicBuilder)
 	}
 	// 工具组引用与挂载状态随 fork 继承：extraTools 已按挂载态复制，这里补上
 	// 组引用与状态，fork 内的启停同样走 pending → Reload 生效。
@@ -1540,6 +1681,9 @@ func (s *AgentSession) Compact() error {
 	s.mu.Lock()
 	s.remindGoal = true
 	s.mu.Unlock()
+	if p := s.PeriodicAdvisor(); p != nil {
+		p.OnBoundary(advisor.BoundaryCompaction)
+	}
 	return nil
 }
 

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/compaction"
 	"github.com/Cheivin/doge-agent/components/uploads"
 )
@@ -49,6 +51,77 @@ type AutomationSettings struct {
 	MaxAutomations       int   `json:"maxAutomations,omitempty"`
 }
 
+// AdvisorSettings 顾问模式配置（settings.json "advisor" 节）。Model 非空即启用：
+// - on-demand（默认）：挂载无参数 advisor() 工具，由主模型自决何时咨询；
+// - periodic（兼容 proactive）：不挂载工具，运行时按 loop 计数定期审阅 + 回复前终审。
+// 顾问请求不传工具、不进主转录，但会把完整对话（含工具结果与图片）发给顾问
+// 模型供应商并按其计费——开启即视为接受这一点。
+type AdvisorSettings struct {
+	Model           string   `json:"model,omitempty"`           // provider/model[:thinking]
+	Mode            string   `json:"mode,omitempty"`            // on-demand（默认）| periodic（兼容 proactive）
+	Form            string   `json:"form,omitempty"`            // 形态：evidence（默认，快照+证据包）| snapshot（① 快照）| verifiable（③ 可查证，只读 ReAct）
+	EveryNLoops     int      `json:"everyNLoops,omitempty"`     // 定期模式每 N 个 loop 审一次，0 = 5
+	SegmentSize     int      `json:"segmentSize,omitempty"`     // 定期模式分段兜底值，0 = 10
+	ReadWeight      *float64 `json:"readWeight,omitempty"`      // 定期模式只读动作权重；nil = 护栏启用时取 0
+	MaxFinalRejects int      `json:"maxFinalRejects,omitempty"` // 同一回合终审未通过熔断上限，0 = 4
+	MaxTokens       int      `json:"maxTokens,omitempty"`       // 顾问输出上限，0 = 适配器按窗口推导
+	TimeoutSeconds  int      `json:"timeoutSeconds,omitempty"`  // 单次咨询上限，0 = 5 分钟
+	// Evidence 是否附带证据包（改动台账 + 最近命令输出，从会话文件派生）。
+	// 指针：nil（未写）= 启用，显式 false 才关掉以省顾问输入 token。
+	// form=snapshot 时忽略证据包（① 形态无地面真值）。
+	Evidence *bool `json:"evidence,omitempty"`
+	// MaxSteps ③ 形态步数闸（顾问自查的工具轮次上限），0 = 8
+	MaxSteps int `json:"maxSteps,omitempty"`
+}
+
+// 顾问形态取值
+const (
+	// AdvisorFormSnapshot ① 快照评审（无工具，成本最低）
+	AdvisorFormSnapshot = "snapshot"
+	// AdvisorFormEvidence ② 快照 + 证据包（默认，按需模式的地面真值来源）
+	AdvisorFormEvidence = "evidence"
+	// AdvisorFormVerifiable ③ 可查证（只读 ReAct 循环，编码宿主定期/终审可作默认）
+	AdvisorFormVerifiable = "verifiable"
+)
+
+// EffectiveForm 归一化顾问形态：verifiable / snapshot / evidence（默认）
+func (a *AdvisorSettings) EffectiveForm() string {
+	if a == nil {
+		return AdvisorFormEvidence
+	}
+	switch strings.ToLower(strings.TrimSpace(a.Form)) {
+	case AdvisorFormSnapshot:
+		return AdvisorFormSnapshot
+	case AdvisorFormVerifiable:
+		return AdvisorFormVerifiable
+	default:
+		return AdvisorFormEvidence
+	}
+}
+
+// EffectiveMode 归一化顾问介入方式：periodic / proactive → periodic，其余 → on-demand
+func (a *AdvisorSettings) EffectiveMode() string {
+	if a == nil {
+		return advisor.ModeOnDemand
+	}
+	return NormalizeAdvisorMode(a.Mode)
+}
+
+// NormalizeAdvisorMode 归一化顾问模式字符串（CLI 与 settings 共用）
+func NormalizeAdvisorMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case advisor.ModePeriodic, "proactive":
+		return advisor.ModePeriodic
+	default:
+		return advisor.ModeOnDemand
+	}
+}
+
+// EvidenceEnabled 返回证据包开关：nil = 启用
+func (a *AdvisorSettings) EvidenceEnabled() bool {
+	return a == nil || a.Evidence == nil || *a.Evidence
+}
+
 // AutomationEnabled 返回调度开关：nil = 启用
 func (a *AutomationSettings) AutomationEnabled() bool {
 	return a == nil || a.Enabled == nil || *a.Enabled
@@ -80,6 +153,9 @@ type Settings struct {
 	Uploads *UploadSettings `json:"uploads,omitempty"`
 
 	Automation *AutomationSettings `json:"automation,omitempty"`
+
+	// Advisor 顾问模式；nil 或 Model 为空 = 不启用
+	Advisor *AdvisorSettings `json:"advisor,omitempty"`
 }
 
 // SettingsManager loads global + project settings with deep merge (project
@@ -156,6 +232,9 @@ func mergeSettings(global, project Settings) Settings {
 	if project.Automation != nil {
 		global.Automation = project.Automation
 	}
+	if project.Advisor != nil {
+		global.Advisor = project.Advisor
+	}
 	return global
 }
 
@@ -190,6 +269,14 @@ func (s *SettingsManager) AutomationConfig() *AutomationSettings {
 		return nil
 	}
 	return s.Settings.Automation
+}
+
+// AdvisorConfig 返回生效的顾问设置（未配置或未指定模型时为 nil = 不启用）
+func (s *SettingsManager) AdvisorConfig() *AdvisorSettings {
+	if s == nil || s.Settings.Advisor == nil || s.Settings.Advisor.Model == "" {
+		return nil
+	}
+	return s.Settings.Advisor
 }
 
 // Compaction returns the effective compaction settings with defaults.

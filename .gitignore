@@ -23,6 +23,7 @@ research/
 
 # internal notes & third-party extracted assets (not part of the open-source tree)
 /docs/internal/
+/.workbuddy/
 
 # IDE
 /.idea/

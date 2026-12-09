@@ -25,21 +25,23 @@ var colorEnabled = detectColor()
 // theme is the default dark palette:
 // 24-bit colors for message backgrounds, tool states, and text accents.
 const (
-	colText        = "#d4d4d4"
-	colGray        = "#808080"
-	colDimGray     = "#666666"
-	colDarkGray    = "#505050"
-	colAccent      = "#8abeb7"
-	colGreen       = "#b5bd68"
-	colRed         = "#cc6666"
-	colYellow      = "#ffff00"
-	colBlue        = "#5f87ff"
-	colCyan        = "#00d7ff"
-	colUserMsgBg   = "#343541"
-	colToolPending = "#282832"
-	colToolSuccess = "#283228"
-	colToolError   = "#3c2828"
-	colThinking    = "#6e6e6e"
+	colText      = "#d4d4d4"
+	colGray      = "#808080"
+	colDimGray   = "#666666"
+	colDarkGray  = "#505050"
+	colAccent    = "#8abeb7"
+	colGreen     = "#b5bd68"
+	colRed       = "#cc6666"
+	colYellow    = "#ffff00"
+	colBlue      = "#5f87ff"
+	colCyan      = "#00d7ff"
+	colUserMsgBg = "#343541"
+	// 顾问短评卡片底色（与用户消息框区分的淡蓝调）
+	colAdvisorReviewBg = "#2a3040"
+	colToolPending     = "#282832"
+	colToolSuccess     = "#283228"
+	colToolError       = "#3c2828"
+	colThinking        = "#6e6e6e"
 )
 
 func fg(code, s string) string {
@@ -99,3 +101,6 @@ func toolBg(state string, s string) string {
 		return bg(colToolPending, s)
 	}
 }
+
+// advisorReviewBg colors one line as the advisor review card body.
+func advisorReviewBg(s string) string { return bg(colAdvisorReviewBg, " "+s+" ") }

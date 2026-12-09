@@ -11,12 +11,14 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/loop/agent"
 	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/agentkit/models"
 	"github.com/Cheivin/agentkit/prompts"
 	"github.com/Cheivin/agentkit/session"
 	"github.com/Cheivin/agentkit/skills"
+	"github.com/Cheivin/agentkit/tools"
 	"github.com/Cheivin/doge-agent/app/internal/dogepaths"
 	"github.com/Cheivin/doge-agent/app/internal/guide"
 	"github.com/Cheivin/doge-agent/app/internal/logx"
@@ -54,6 +56,8 @@ type (
 		Mesh         bool   // 启动 P2P mesh（需 -tags mesh 构建）
 		MeshToken    string // mesh 网络令牌，覆盖 mesh.json
 		Scheduler    bool   // 启动定时任务调度器（常驻进程形态：TUI/Web/桌面；print 即退不挂）
+		Advisor      string // 顾问模型 provider/model[:thinking]，空则用设置里的 advisor.model
+		AdvisorMode  string // 顾问介入方式 on-demand|periodic，空则用设置里的 advisor.mode
 	}
 
 	// App 装配产物：会话与各运行时组件
@@ -175,6 +179,9 @@ func Assemble(e *Env, opts Options) (*App, error) {
 	case opts.SessionID != "":
 		if filepath.IsAbs(opts.SessionID) {
 			session, err = manager.LoadSession(opts.SessionID)
+		} else if p := manager.FindSessionFile(opts.SessionID); p != "" {
+			// 会话按 cwd 分子目录存放：纯 id 要走文件名反查，不能直接拼 sessions 根
+			session, err = manager.LoadSession(p)
 		} else {
 			session, err = manager.LoadSession(filepath.Join(dogepaths.SessionsDir(), opts.SessionID))
 		}
@@ -257,6 +264,122 @@ func Assemble(e *Env, opts Options) (*App, error) {
 		closeMesh(meshNode, meshCancel)
 		sweepCancel()
 		return nil, err
+	}
+
+	// 顾问模式：支持按需咨询（挂载 advisor() 工具）与定期审阅（隐藏工具，按 loop 计数
+	// 周期审阅 + 回复前终审）。两者均绑定会话自身的 agent 与会话 id（保前缀缓存亲和），
+	// fork 各自重建；顾问请求不传工具、不进主转录。
+	// 形态三档（settings advisor.form）：evidence（默认，快照+证据包）/
+	// snapshot（① 快照）/ verifiable（③ 可查证：只读 subagent 的 ReAct 循环，
+	// 步数 + token 双闸封顶单次成本，③ 的收益与成本必须自测）。
+	advSpec := opts.Advisor
+	advCfg := e.Settings.AdvisorConfig()
+	if advSpec == "" && advCfg != nil {
+		advSpec = advCfg.Model
+	}
+	if advSpec != "" {
+		// CLI --advisor 启用而 settings 只配了参数没配模型时（AdvisorConfig 因
+		// Model 为空返回 nil），参数节仍要生效——form/间隔/步数闸不能被丢弃
+		advParams := advCfg
+		if advParams == nil {
+			advParams = e.Settings.Settings.Advisor
+		}
+		advModel, advThinking, advErr := runtime.ResolveModel(advSpec)
+		if advErr != nil {
+			logger.Warn("advisor 装配失败", "spec", advSpec, "err", advErr)
+		} else {
+			advMode := advParams.EffectiveMode()
+			if opts.AdvisorMode != "" {
+				advMode = settings.NormalizeAdvisorMode(opts.AdvisorMode)
+			}
+			advForm := advParams.EffectiveForm()
+			advTimeout := advisor.DefaultTimeout
+			advMaxTokens := 0
+			var advTrigger advisor.Trigger
+			advMaxRejects := 0
+			advMaxSteps := 0
+			if advParams != nil {
+				if advParams.TimeoutSeconds > 0 {
+					advTimeout = time.Duration(advParams.TimeoutSeconds) * time.Second
+				}
+				advMaxTokens = advParams.MaxTokens
+				advTrigger = advisor.Trigger{
+					EveryNLoops: advParams.EveryNLoops,
+					SegmentSize: advParams.SegmentSize,
+					ReadWeight:  advParams.ReadWeight,
+				}
+				advMaxRejects = advParams.MaxFinalRejects
+				advMaxSteps = advParams.MaxSteps
+			}
+			advEvidence := advParams.EvidenceEnabled() && advForm == settings.AdvisorFormEvidence
+			// ③ 只读工具工厂：绑定会话 cwd 的只读集（read/grep/find/ls，绝无
+			// write/edit/bash/code），subagent 侧再兜底排除递归工具；其余形态无工具
+			advTools := func(s *harness.AgentSession) func() []*agent.AgentTool {
+				if advForm != settings.AdvisorFormVerifiable {
+					return nil
+				}
+				return func() []*agent.AgentTool {
+					ops := tools.WithCwd(tools.LocalOperations(), tools.NewCwdCell(s.GetCwd()))
+					return tools.ReadOnlyTools(ops)
+				}
+			}
+			buildAdvisor := func(s *harness.AgentSession) *advisor.Advisor {
+				// 材料 = 转录快照 + 证据包（改动台账与最近命令输出，从当前会话文件
+				// 动态派生，压缩掉的历史与 /new 切换后的会话都能准确覆盖）
+				material := advisor.DefaultMaterial(advModel, advisor.DefaultReserveTokens)
+				if advEvidence {
+					material = harness.EvidenceMaterialFunc(material, func() string {
+						return s.CurrentSession().FilePath
+					}, harness.EvidenceOptions{})
+				}
+				adv, err := advisor.New(advisor.Options{
+					Agent:         s.Agent,
+					Model:         advModel,
+					Models:        runtime.Models,
+					APIKey:        opts.APIKey, // --api-key 对顾问请求同样生效（与主会话同语义）
+					SessionID:     s.CurrentSession().Header.ID,
+					SessionIDFunc: func() string { return s.CurrentSession().Header.ID },
+					Material:      material,
+					ThinkingLevel: advThinking,
+					MaxTokens:     advMaxTokens,
+					Timeout:       advTimeout,
+					Logger:        logger,
+					Tools:         advTools(s),
+					MaxSteps:      advMaxSteps,
+				})
+				if err != nil {
+					logger.Warn("advisor 装配失败", "session", s.CurrentSession().Header.ID, "err", err)
+					return nil
+				}
+				// 用量面板的数据源（定期模式经 PeriodicAdvisor 取，按需模式走这里）
+				s.SetAdvisorStats(func() advisor.Stats { return adv.Stats() })
+				return adv
+			}
+			if advMode == advisor.ModePeriodic {
+				// 定期模式不挂载 advisor() 工具（对模型隐藏），经轮后/收尾钩子与护栏信号驱动
+				sess.SetPeriodicAdvisorBuilder(func(s *harness.AgentSession) *advisor.Periodic {
+					adv := buildAdvisor(s)
+					if adv == nil {
+						return nil
+					}
+					return advisor.NewPeriodic(adv, advisor.PeriodicOptions{
+						Trigger:         advTrigger,
+						MaxFinalRejects: advMaxRejects,
+						OnReview:        s.RecordAdvisorReview,
+					})
+				})
+				logger.Info("advisor 已启用", "model", advModel.Provider+"/"+advModel.ID, "mode", advMode, "form", advForm)
+			} else {
+				sess.AddSessionToolsBuilder(func(s *harness.AgentSession) []*agent.AgentTool {
+					adv := buildAdvisor(s)
+					if adv == nil {
+						return nil
+					}
+					return []*agent.AgentTool{adv.Tool()}
+				})
+				logger.Info("advisor 已启用", "model", advModel.Provider+"/"+advModel.ID, "mode", advMode, "form", advForm)
+			}
+		}
 	}
 
 	// P3/P4：挂载 agent 协作层，注入远程工具，暴露 mesh 视图

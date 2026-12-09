@@ -2110,3 +2110,80 @@ pre.remote-task-out.error { border-left-color: var(--danger); }
 .settings-body select:focus,
 .modal select:focus,
 #setup select:focus { border-color: var(--accent); outline: none; }
+
+/* 顾问：设置表单与短评卡片 */
+.advisor-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.advisor-field-label {
+  flex: 0 0 220px;
+  color: var(--muted, #888);
+  font-size: 12px;
+}
+.advisor-field input[type="text"],
+.advisor-field input[type="number"],
+.advisor-field select {
+  flex: 1;
+  min-width: 0;
+}
+.advisor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0 16px;
+}
+.advisor-check {
+  align-items: flex-start;
+}
+.advisor-billing-note {
+  border: 1px solid rgba(255, 170, 60, 0.35);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.advisor-stats {
+  margin: 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #333);
+  border-radius: 6px;
+}
+.advisor-stats-head {
+  font-size: 12px;
+  color: var(--muted, #888);
+  margin-bottom: 4px;
+}
+.advisor-stats-line {
+  font-size: 12px;
+}
+.advisor-review-card {
+  border: 1px solid var(--border, #333);
+  border-left: 3px solid var(--accent, #7aa2f7);
+  border-radius: 8px;
+  margin: 6px 0;
+  overflow: hidden;
+}
+.advisor-review-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted, #888);
+}
+.advisor-review-head .role {
+  color: var(--accent, #7aa2f7);
+  font-weight: 600;
+}
+.advisor-review-meta {
+  color: var(--muted, #888);
+}
+.advisor-review-body {
+  padding: 4px 12px 10px;
+  max-height: 320px;
+  overflow: auto;
+}
+.advisor-menu-row span {
+  color: var(--muted, #888);
+}

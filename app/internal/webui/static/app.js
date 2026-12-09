@@ -61,6 +61,7 @@ const state = {
   msgOffset: 0,
   loadingEarlier: false,
   userOffset: 0,
+  advisorView: null,  // /api/status 的顾问视图（enabled/mode/stats），null = 未启用
 };
 
 /* ---------------- auth ---------------- */
@@ -1514,6 +1515,31 @@ function openModelMenu(anchor) {
       pop.appendChild(item);
     }
   }
+  // 顾问行：当前顾问模型与介入方式（只读展示；配置在 设置 → 顾问）
+  const adv = state.advisorView;
+  const advHead = document.createElement("div");
+  advHead.className = "menu-head";
+  advHead.textContent = "顾问";
+  pop.appendChild(advHead);
+  const advItem = document.createElement("button");
+  advItem.className = "menu-item advisor-menu-row";
+  if (adv && adv.enabled) {
+    const label = document.createElement("span");
+    label.textContent = (adv.mode === "periodic" ? "定期审阅中" : "按需咨询中") + " · 点此配置";
+    advItem.appendChild(label);
+    advItem.title = "顾问用量独立统计，可在 设置 → 顾问 查看；开启即把完整对话发给顾问模型供应商计费";
+  } else {
+    const label = document.createElement("span");
+    label.textContent = "未启用 · 点此开启";
+    advItem.appendChild(label);
+    advItem.title = "第二模型把关：按需咨询或定期审阅；会把完整对话发给顾问模型供应商计费";
+  }
+  advItem.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closePopovers();
+    openSettings("advisor");
+  });
+  pop.appendChild(advItem);
   positionPop(pop, anchor);
 }
 
@@ -1873,6 +1899,10 @@ function fetchStatus() {
       state.sessionId = st.sessionId || "";
       state.cwd = st.cwd || "";
       state.globalCwd = st.globalCwd || "";
+      state.advisorView = st.advisor || null;
+      // 设置页顾问用量随状态轮询刷新（打开期间咨询次数/缓存值要能实时看到）
+      const advBox = document.querySelector(".advisor-stats");
+      if (advBox) fillAdvisorStats(advBox, state.advisorView);
       if (st.model) {
         state.modelSpec = st.model;
         updateModelBtn();
@@ -2306,8 +2336,82 @@ const remoteTaskStatusLabels = {
   completed: "完成", error: "错误", aborted: "已中断", timeout: "超时", recovered: "已恢复", running: "运行中",
 };
 
+/* ---------------- 顾问短评卡片 ---------------- */
+// 顾问短评有两种落盘形态：在线注入的正文带 <advisor_review reason=…> 头；
+// 熔断未解决意见经 RecordAdvisorReview 直接以 EntryCustomMessage 落盘（正文
+// 无头，Review 元信息只在 data 里）。两种都必须识别成卡片，不能伪装用户消息
+function advisorReviewDetails(msg) {
+  const d = msg && msg.details;
+  if (!d || typeof d !== "object") return null;
+  if (d.customType === "advisor_review") return d;
+  if (d.Model && d.Reason) return d;
+  return null;
+}
+
+// fmtReviewDuration 把 Review.Duration（纳秒）格式化成与后端短评头一致的文本
+function fmtReviewDuration(ns) {
+  const ms = Math.round(ns / 1e6);
+  if (ms < 1000) return ms + "ms";
+  const s = ms / 1000;
+  return (Number.isInteger(s) ? s.toFixed(0) : s.toFixed(1)) + "s";
+}
+
+function isAdvisorReviewMsg(msg) {
+  const t = plainText(normalizeContent(msg.content || []));
+  if (/^<advisor_review[\s>]/.test((t || "").trimStart())) return true;
+  return !!advisorReviewDetails(msg);
+}
+
+function renderAdvisorReviewCard(msg) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg advisor-review";
+  const card = document.createElement("details");
+  card.className = "advisor-review-card";
+  const sum = document.createElement("summary");
+  sum.className = "advisor-review-head";
+  const role = document.createElement("span");
+  role.className = "role";
+  role.textContent = "✧ 顾问短评";
+  sum.appendChild(role);
+  // <advisor_review reason="periodic" loop="3" model="…" duration="…"> 头部元信息；
+  // 熔断落盘无头，回落到 details 里的 Review 字段
+  const t = plainText(normalizeContent(msg.content || [])) || "";
+  const attrs = {};
+  const meta = /^<advisor_review([^>]*)>/.exec(t.trimStart());
+  if (meta) {
+    for (const m of meta[1].matchAll(/(\w+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+  }
+  const d = advisorReviewDetails(msg);
+  if (d) {
+    if (d.Reason) attrs.reason = attrs.reason || d.Reason;
+    if (d.Model) attrs.model = attrs.model || d.Model;
+    if (d.Duration > 0) attrs.duration = attrs.duration || fmtReviewDuration(d.Duration);
+  }
+  const bits = [];
+  if (attrs.reason) bits.push({ final: "终审", periodic: "定期", guardrail: "护栏" }[attrs.reason] || attrs.reason);
+  if (d && d.CircuitBroken) bits.push("熔断");
+  if (attrs.model) bits.push(attrs.model);
+  if (attrs.duration) bits.push(attrs.duration);
+  if (bits.length > 0) {
+    const metaEl = document.createElement("span");
+    metaEl.className = "advisor-review-meta";
+    metaEl.textContent = bits.join(" · ");
+    sum.appendChild(metaEl);
+  }
+  card.appendChild(sum);
+  const body = t.replace(/^\s*<advisor_review[^>]*>/, "").replace(/<\/advisor_review>\s*$/, "").trim();
+  const pre = document.createElement("div");
+  pre.className = "md advisor-review-body";
+  pre.innerHTML = mdToHtml(body);
+  card.appendChild(pre);
+  wrap.appendChild(card);
+  return wrap;
+}
+
 function renderMessage(msg, allMsgs, noUsage) {
   if (msg.role === "toolResult") return null; // handled by the paired fold
+  // 顾问短评（EntryCustomMessage 回放的 user 形态）：独立卡片，不伪装用户消息
+  if (msg.role === "user" && isAdvisorReviewMsg(msg)) return renderAdvisorReviewCard(msg);
   const wrap = document.createElement("div");
   wrap.className = "msg " + msg.role;
 
@@ -3107,7 +3211,7 @@ function skillRow(sk, installed) {
 
 /* ---------------- 设置中心：模型 / MCP / 技能 ---------------- */
 const settingsTabs = Object.assign(
-  { models: "模型", keys: "密钥", auto: "定时任务", mcp: "MCP 服务器", skills: "技能", mesh: "Mesh 网络" },
+  { models: "模型", keys: "密钥", advisor: "顾问", auto: "定时任务", mcp: "MCP 服务器", skills: "技能", mesh: "Mesh 网络" },
   caps.permPolicy ? { perm: "权限策略" } : {} // ⛨ 权限策略（桌面能力）
 );
 let settingsModelProvider = ""; // 模型 tab 当前选中的 provider
@@ -3123,6 +3227,7 @@ function openSettings(tab) {
   $("#settings-title").textContent = settingsTabs[tab];
   if (tab === "models") loadSettingsModels();
   else if (tab === "keys") loadSettingsKeys();
+  else if (tab === "advisor") loadSettingsAdvisor();
   else if (tab === "auto") loadSettingsAuto();
   else if (tab === "mcp") openMcp();
   else if (tab === "mesh") {
@@ -3818,6 +3923,203 @@ function setupField(labelText, placeholder, onInput) {
 
 // loadSettingsKeys 密钥 tab：provider 行（名称 + baseUrl + 打码 key + 更新/
 // 删除 + 可用模型数徽标）+ 添加密钥
+/* ---------------- 顾问（advisor）设置与用量 ---------------- */
+// 完整配置在 settings.json 的 advisor 节（GET/PUT /api/config/settings 全文档
+// 往返，保存后需要重启生效）；运行状态与用量摘要来自 /api/status 的 advisor 视图
+function loadSettingsAdvisor() {
+  const body = $("#settings-body");
+  const tab = state.settingsTab;
+  body.textContent = "";
+  const loading = document.createElement("div");
+  loading.className = "mesh-muted";
+  loading.textContent = "加载中…";
+  body.appendChild(loading);
+  api("/api/config/settings", { credentials: "same-origin" })
+    .then((r) => (r.ok ? r.json() : { settings: {} }))
+    .then((j) => {
+      if (state.settingsTab !== tab) return;
+      renderSettingsAdvisor((j.settings && j.settings.advisor) || null, j.settings || {});
+    })
+    .catch((e) => {
+      if (state.settingsTab !== tab) return;
+      body.textContent = "加载顾问设置失败：" + (e.message || e);
+    });
+}
+
+// fillAdvisorStats 填充顾问用量摘要（设置页与状态轮询共用；顾问用量独立统计，
+// 不与主模型混算）
+function fillAdvisorStats(box, adv) {
+  box.textContent = "";
+  if (adv && adv.enabled) {
+    const line1 = document.createElement("div");
+    line1.className = "advisor-stats-head";
+    line1.textContent = "顾问用量（本会话：" + (adv.mode === "periodic" ? "定期审阅" : "按需咨询") + "）";
+    box.appendChild(line1);
+    const s = adv.stats || {};
+    const line2 = document.createElement("div");
+    line2.className = "advisor-stats-line";
+    line2.textContent = "次数 " + (s.calls || 0) + " · 输入(不含缓存) " + fmtTokens(s.inputFresh || 0) + " · 输出 " + fmtTokens(s.output || 0) + " · 缓存命中 " + fmtTokens(s.cacheRead || 0) + (s.cost ? " · " + (Math.round(s.cost * 10000) / 10000) : "");
+    box.appendChild(line2);
+    return;
+  }
+  const off = document.createElement("div");
+  off.className = "advisor-stats-line";
+  off.textContent = "顾问未启用（本进程未配置顾问模型）——保存后重启生效。";
+  box.appendChild(off);
+}
+
+function renderSettingsAdvisor(cfg, fullSettings) {
+  const body = $("#settings-body");
+  body.textContent = "";
+  cfg = cfg || {};
+  const wrap = document.createElement("div");
+  wrap.className = "keys-panel";
+
+  const title = document.createElement("div");
+  title.className = "mesh-section-title";
+  title.textContent = "顾问模式（第二模型把关）";
+  wrap.appendChild(title);
+
+  const desc = document.createElement("p");
+  desc.className = "muted setup-note";
+  desc.textContent = "主模型干活、顾问模型把关：按需咨询（挂载 advisor() 工具由主模型自决）或定期审阅（按 loop 计数周期评审 + 回复前终审）。留空模型 = 不启用。";
+  wrap.appendChild(desc);
+
+  // 计费与合规提示（开启即视为接受，必须可见）
+  const warn = document.createElement("p");
+  warn.className = "muted setup-note advisor-billing-note";
+  warn.textContent = "⚠ 计费提示：每次咨询都会把完整对话（含工具结果与图片）发给顾问模型供应商并按其计费。";
+  wrap.appendChild(warn);
+
+  const field = (labelText, input) => {
+    const row = document.createElement("label");
+    row.className = "advisor-field";
+    const lab = document.createElement("span");
+    lab.className = "advisor-field-label";
+    lab.textContent = labelText;
+    row.appendChild(lab);
+    row.appendChild(input);
+    return row;
+  };
+  const textInput = (value, placeholder) => {
+    const i = document.createElement("input");
+    i.type = "text";
+    i.value = value || "";
+    i.placeholder = placeholder || "";
+    return i;
+  };
+  const numInput = (value, min) => {
+    const i = document.createElement("input");
+    i.type = "number";
+    i.value = value || "";
+    i.min = min == null ? 0 : min;
+    return i;
+  };
+  const select = (value, options) => {
+    const s = document.createElement("select");
+    for (const o of options) {
+      const opt = document.createElement("option");
+      opt.value = o.v;
+      opt.textContent = o.t;
+      s.appendChild(opt);
+    }
+    s.value = value || options[0].v;
+    return s;
+  };
+
+  const modelIn = textInput(cfg.model, "provider/model[:thinking]，如 openai/gpt-5.2:medium");
+  wrap.appendChild(field("顾问模型", modelIn));
+
+  const modeSel = select(cfg.mode || "on-demand", [
+    { v: "on-demand", t: "按需咨询（默认：挂载 advisor() 工具，主模型自决）" },
+    { v: "periodic", t: "定期审阅（隐藏工具，按 loop 计数周期评审 + 终审）" },
+  ]);
+  wrap.appendChild(field("介入方式", modeSel));
+
+  const formSel = select(cfg.form || "evidence", [
+    { v: "evidence", t: "快照 + 证据包（默认：转录 + 会话文件派生的改动台账）" },
+    { v: "snapshot", t: "快照（① 最省：只看转录）" },
+    { v: "verifiable", t: "可查证（③ 只读工具自查工作区，步数/token 双闸封顶）" },
+  ]);
+  wrap.appendChild(field("顾问形态", formSel));
+
+  const grid = document.createElement("div");
+  grid.className = "advisor-grid";
+  const everyN = numInput(cfg.everyNLoops);
+  const segment = numInput(cfg.segmentSize);
+  const maxSteps = numInput(cfg.maxSteps);
+  const timeout = numInput(cfg.timeoutSeconds);
+  const maxTokens = numInput(cfg.maxTokens);
+  grid.appendChild(field("每 N 个 loop 审一次（定期，0=5）", everyN));
+  grid.appendChild(field("分段兜底动作数（定期，0=10）", segment));
+  grid.appendChild(field("可查证步数闸（0=8）", maxSteps));
+  grid.appendChild(field("单次上限秒数（0=300）", timeout));
+  grid.appendChild(field("输出 token 上限（0=自动）", maxTokens));
+  wrap.appendChild(grid);
+
+  const evRow = document.createElement("label");
+  evRow.className = "advisor-field advisor-check";
+  const ev = document.createElement("input");
+  ev.type = "checkbox";
+  ev.checked = cfg.evidence !== false;
+  evRow.appendChild(ev);
+  const evLab = document.createElement("span");
+  evLab.textContent = "附带证据包（改动台账 + 最近命令输出；快照形态下无效）";
+  evRow.appendChild(evLab);
+  wrap.appendChild(evRow);
+
+  // 用量摘要（来自 /api/status 的 advisor 视图；顾问用量独立统计，不与主模型混算）
+  const statsBox = document.createElement("div");
+  statsBox.className = "advisor-stats";
+  fillAdvisorStats(statsBox, state.advisorView || null);
+  wrap.appendChild(statsBox);
+
+  const save = document.createElement("button");
+  save.className = "primary";
+  save.textContent = "保存顾问设置";
+  save.addEventListener("click", () => {
+    const next = JSON.parse(JSON.stringify(fullSettings));
+    const model = modelIn.value.trim();
+    if (!model) {
+      delete next.advisor; // 留空 = 关闭顾问
+    } else {
+      next.advisor = { model };
+      if (modeSel.value !== "on-demand") next.advisor.mode = modeSel.value;
+      if (formSel.value !== "evidence") next.advisor.form = formSel.value;
+      if (parseInt(everyN.value, 10) > 0) next.advisor.everyNLoops = parseInt(everyN.value, 10);
+      if (parseInt(segment.value, 10) > 0) next.advisor.segmentSize = parseInt(segment.value, 10);
+      if (parseInt(maxSteps.value, 10) > 0) next.advisor.maxSteps = parseInt(maxSteps.value, 10);
+      if (parseInt(timeout.value, 10) > 0) next.advisor.timeoutSeconds = parseInt(timeout.value, 10);
+      if (parseInt(maxTokens.value, 10) > 0) next.advisor.maxTokens = parseInt(maxTokens.value, 10);
+      if (!ev.checked) next.advisor.evidence = false;
+    }
+    save.disabled = true;
+    api("/api/config/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(next),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("保存失败"))))
+      .then(() => setStatusText("顾问设置已保存，重启 doge 后生效"))
+      .catch((e) => setStatusText(e.message || "保存失败", true))
+      .finally(() => (save.disabled = false));
+  });
+  wrap.appendChild(save);
+
+  const note = document.createElement("p");
+  note.className = "muted setup-note";
+  note.textContent = "顾问看的是转录不是工作区（可查证形态可用只读工具弥补一部分）；顾问不能替代测试与人工验收；工具空转由循环护栏负责。";
+  wrap.appendChild(note);
+  body.appendChild(wrap);
+}
+
+function fmtTokens(n) {
+  if (n >= 1e6) return (Math.round(n / 1e5) / 10) + "M";
+  if (n >= 1000) return (Math.round(n / 100) / 10) + "k";
+  return String(n || 0);
+}
+
 function loadSettingsKeys() {
   const body = $("#settings-body");
   const tab = state.settingsTab;

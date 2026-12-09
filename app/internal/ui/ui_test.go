@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/loop/agent"
 	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/agentkit/permissions"
@@ -999,5 +1000,62 @@ func TestStatsCommand(t *testing.T) {
 	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStats || m.statsText != "" {
 		t.Fatal("esc did not close stats")
+	}
+}
+
+func (f *fakeSession) AdvisorUsage() (advisor.Stats, bool) { return advisor.Stats{}, false }
+
+// fakeSessionAdvisor 在 fakeSession 基础上带顾问用量，验证 /stats 追加顾问行
+type fakeSessionAdvisor struct{ *fakeSession }
+
+func (f *fakeSessionAdvisor) AdvisorUsage() (advisor.Stats, bool) {
+	return advisor.Stats{
+		Calls: 2, Failures: 1, InputFresh: 1200, Output: 340,
+		CacheRead: 8000, CacheWrite: 100, TotalTokens: 9640,
+		Duration: 13 * time.Second,
+	}, true
+}
+
+func TestStatsCommandAdvisorUsage(t *testing.T) {
+	m := &model{expandedThinking: map[string]bool{}, sess: &fakeSessionAdvisor{fakeSession: &fakeSession{}}, input: newInputBox()}
+	if cmd := m.runSlashCommand("/stats"); cmd != nil {
+		t.Fatal("unexpected cmd")
+	}
+	for _, want := range []string{"✧ 顾问（独立统计，不与主模型混算）", "咨询次数: 2（失败 1）", "缓存", "9.6k", "13s"} {
+		if !strings.Contains(m.statsText, want) {
+			t.Errorf("stats missing %q:\n%s", want, m.statsText)
+		}
+	}
+}
+
+// TestRenderAdvisorReviewCards 覆盖两种短评落盘形态的卡片渲染：带 XML 头的
+// 在线注入短评，以及正文无头、元信息只在 Details 里的熔断短评（不能伪装用户消息）
+func TestRenderAdvisorReviewCards(t *testing.T) {
+	m := &model{expandedThinking: map[string]bool{}}
+	wrapped := &ai.Message{
+		Role: ai.RoleUser,
+		Content: []ai.ContentBlock{ai.TextBlock(
+			"<advisor_review reason=\"periodic\" loop=2 model=\"model/deepseek-v4.1-flash\" duration=\"13.2s\">\nVerdict — unverified.\n</advisor_review>")},
+	}
+	out, _ := m.renderMessage(wrapped)
+	for _, want := range []string{"顾问短评", "定期", "model/deepseek-v4.1-flash", "13.2s", "Verdict — unverified."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("wrapped review missing %q:\n%s", want, out)
+		}
+	}
+
+	circuitBroken := &ai.Message{
+		Role:    ai.RoleUser,
+		Content: []ai.ContentBlock{ai.TextBlock("still unverified after 4 rounds")},
+		Details: map[string]any{
+			"Model": "model/deepseek-v4.1-flash", "Reason": "final",
+			"Duration": float64(9 * time.Second), "CircuitBroken": true,
+		},
+	}
+	out, _ = m.renderMessage(circuitBroken)
+	for _, want := range []string{"顾问短评", "终审", "熔断", "model/deepseek-v4.1-flash", "9s", "still unverified after 4 rounds"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("circuit-broken review missing %q:\n%s", want, out)
+		}
 	}
 }

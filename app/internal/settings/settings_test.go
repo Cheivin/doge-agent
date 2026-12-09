@@ -37,3 +37,47 @@ func TestSetSkillEnabled(t *testing.T) {
 		t.Fatal("demo still disabled after enable")
 	}
 }
+
+// TestAdvisorSettingsModeAndDefaults 校验顾问模式归一化（含 proactive 兼容）与零值默认
+func TestAdvisorSettingsModeAndDefaults(t *testing.T) {
+	var nilCfg *AdvisorSettings
+	if nilCfg.EffectiveMode() != "on-demand" || !nilCfg.EvidenceEnabled() {
+		t.Fatalf("nil advisor settings defaults wrong")
+	}
+	cases := map[string]string{
+		"":          "on-demand",
+		"on-demand": "on-demand",
+		"periodic":  "periodic",
+		"proactive": "periodic",
+		"PROACTIVE": "periodic",
+		"unknown":   "on-demand",
+	}
+	for in, want := range cases {
+		cfg := &AdvisorSettings{Mode: in}
+		if got := cfg.EffectiveMode(); got != want {
+			t.Fatalf("EffectiveMode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestAdvisorSettingsFormAndDefaults 校验顾问形态归一化与 ③ 形态默认值
+func TestAdvisorSettingsFormAndDefaults(t *testing.T) {
+	var nilCfg *AdvisorSettings
+	if nilCfg.EffectiveForm() != AdvisorFormEvidence {
+		t.Fatalf("nil advisor settings must default to the evidence form")
+	}
+	cases := map[string]string{
+		"":             AdvisorFormEvidence,
+		"evidence":     AdvisorFormEvidence,
+		"snapshot":     AdvisorFormSnapshot,
+		"verifiable":   AdvisorFormVerifiable,
+		" Verifiable ": AdvisorFormVerifiable,
+		"unknown":      AdvisorFormEvidence,
+	}
+	for in, want := range cases {
+		cfg := &AdvisorSettings{Form: in}
+		if got := cfg.EffectiveForm(); got != want {
+			t.Fatalf("EffectiveForm(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

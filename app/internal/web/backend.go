@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/agentkit/permissions"
 	"github.com/Cheivin/agentkit/session"
@@ -128,6 +129,16 @@ type Status struct {
 	Writable bool `json:"writable"`
 	// Owner is the current write-holder's id ("" when uncontended).
 	Owner string `json:"owner,omitempty"`
+	// Advisor 是本窗口会话的顾问状态与用量摘要；nil = 未启用。完整配置
+	// （模型/形态/参数）在 settings.json 的 advisor 节（/api/config/settings）
+	Advisor *AdvisorView `json:"advisor,omitempty"`
+}
+
+// AdvisorView 是顾问的运行状态与独立用量摘要（不与主模型混算）
+type AdvisorView struct {
+	Enabled bool          `json:"enabled"`
+	Mode    string        `json:"mode,omitempty"` // periodic | on-demand
+	Stats   *advisor.Stats `json:"stats,omitempty"`
 }
 
 // ModelInfo is the API representation of an ai.Model.
@@ -592,6 +603,13 @@ func (b *sessionBackend) Status() Status {
 	}
 	if state.Model != nil {
 		st.Model = state.Model.Provider + "/" + state.Model.ID
+	}
+	// 顾问状态与独立用量摘要（nil = 未启用；配置本体在 settings.json advisor 节）
+	if p := cur.PeriodicAdvisor(); p != nil {
+		s := p.Advisor().Stats()
+		st.Advisor = &AdvisorView{Enabled: true, Mode: "periodic", Stats: &s}
+	} else if v, ok := cur.AdvisorStats(); ok {
+		st.Advisor = &AdvisorView{Enabled: true, Mode: "on-demand", Stats: &v}
 	}
 	for id := range state.PendingToolCalls {
 		st.PendingTools = append(st.PendingTools, id)

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/Cheivin/agentkit/advisor"
 )
 
 // recordingSession wraps agentSessionStub and records abort/prompt calls.
@@ -156,3 +158,5 @@ func TestModelShiftEnterInsertsNewline(t *testing.T) {
 		t.Fatalf("shift+enter did not insert a newline: %q", m.input.Value())
 	}
 }
+
+func (s *agentSessionStub) AdvisorUsage() (advisor.Stats, bool) { return advisor.Stats{}, false }

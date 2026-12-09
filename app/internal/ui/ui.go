@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	glamour "charm.land/glamour/v2"
 	"golang.org/x/text/width"
 
+	"github.com/Cheivin/agentkit/advisor"
 	"github.com/Cheivin/agentkit/loop/agent"
 	"github.com/Cheivin/agentkit/loop/ai"
 	"github.com/Cheivin/agentkit/permissions"
@@ -119,6 +121,8 @@ type sessionLike interface {
 	AgentRuntime() *agent.Agent
 	CostPolicyFor(provider, model string) harness.CostPolicy
 	ReloadConfig() error
+	// AdvisorUsage 顾问独立用量（false = 未启用；/stats 覆盖层追加两行）
+	AdvisorUsage() (advisor.Stats, bool)
 	// AnswerQuestion writes a human's answer to a pending mesh question
 	// out-of-band (never through the agent loop).
 	AnswerQuestion(id, text string) bool
@@ -801,7 +805,12 @@ func (m *model) runSlashCommand(line string) tea.Cmd {
 		st := harness.ComputeSessionStats(m.messages, m.sess.CostPolicyFor)
 		st.SessionID = m.sess.CurrentSessionID()
 		m.showStats = true
-		m.statsText = renderStats(st)
+		// 顾问独立用量（启用时追加两行；不与主模型混算）
+		var advText string
+		if adv, ok := m.sess.AdvisorUsage(); ok {
+			advText = renderAdvisorUsage(adv)
+		}
+		m.statsText = renderStats(st) + advText
 	default:
 		m.status = "未知命令: " + name + "（/help 查看）"
 	}
@@ -855,6 +864,23 @@ func renderStats(st harness.SessionStats) string {
 		cost += "（models.json 未配置单价）"
 	}
 	kv("花费", cost)
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// renderAdvisorUsage 渲染顾问的独立用量两行（/stats 覆盖层尾部）
+func renderAdvisorUsage(a advisor.Stats) string {
+	var b strings.Builder
+	b.WriteString("\n" + dimText("✧ 顾问（独立统计，不与主模型混算）") + "\n")
+	kv := func(k, v string) { b.WriteString(dimText(k+": ") + v + "\n") }
+	b.WriteString(dimText("咨询次数: ") + fmt.Sprintf("%d（失败 %d）", a.Calls, a.Failures) + "\n")
+	kv("输入(不含缓存)", formatTokens(a.InputFresh)+"   输出 "+formatTokens(a.Output))
+	if a.CacheRead > 0 || a.CacheWrite > 0 {
+		kv("缓存", fmt.Sprintf("命中 %s   写入 %s", formatTokens(a.CacheRead), formatTokens(a.CacheWrite)))
+	}
+	kv("合计", formatTokens(a.TotalTokens)+" tokens   耗时 "+a.Duration.Round(time.Second).String())
+	if a.Cost > 0 {
+		kv("花费", fmt.Sprintf("$%.4f", a.Cost))
+	}
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
@@ -1883,9 +1909,100 @@ func (m *model) lastAssistantText() string {
 // renderMessage renders one completed message. Returns the text and a map
 // from each collapsed thinking entry's key to its content line (relative to
 // this message); the map is nil when there are no folded entries.
+// renderAdvisorReview 渲染顾问短评卡片：标题带触发原因/模型/耗时，正文去
+// XML 头尾后走 markdown 渲染（与 web 端卡片同一信息结构）
+func (m *model) renderAdvisorReview(msg *ai.Message) string {
+	text := msg.Text()
+	reason, model, duration, circuit := "", "", time.Duration(0), false
+	if meta := advisorReviewMeta(text); meta != nil {
+		reason = meta["reason"]
+		model = meta["model"]
+		duration, _ = time.ParseDuration(meta["duration"])
+	} else {
+		// 熔断短评直接以 EntryCustomMessage 落盘，正文无 XML 头，元信息只在
+		// Details 里的 Review 字段
+		reason, model, duration, circuit = advisorReviewDetails(msg)
+	}
+	var bits []string
+	switch reason {
+	case "final":
+		bits = append(bits, "终审")
+	case "periodic":
+		bits = append(bits, "定期")
+	case "guardrail":
+		bits = append(bits, "护栏")
+	}
+	if circuit {
+		bits = append(bits, "熔断")
+	}
+	if model != "" {
+		bits = append(bits, model)
+	}
+	if duration > 0 {
+		bits = append(bits, duration.Round(time.Millisecond).String())
+	}
+	head := dimText("✧ 顾问短评")
+	if len(bits) > 0 {
+		head += dimText("（" + strings.Join(bits, " · ") + "）")
+	}
+	body := advisorReviewBody(text)
+	lines := strings.Split(wrapLine(body, 80), "\n")
+	for i, l := range lines {
+		lines[i] = advisorReviewBg(l)
+	}
+	return "\n" + head + "\n" + strings.Join(lines, "\n")
+}
+
+// advisorReviewDetails 从消息 Details 提取短评元信息（内存态 *Review 与
+// 会话重载后的 JSON map 两种形态）
+func advisorReviewDetails(msg *ai.Message) (reason, model string, duration time.Duration, circuitBroken bool) {
+	switch d := msg.Details.(type) {
+	case *advisor.Review:
+		if d != nil {
+			return d.Reason, d.Model, d.Duration, d.CircuitBroken
+		}
+	case advisor.Review:
+		return d.Reason, d.Model, d.Duration, d.CircuitBroken
+	case map[string]any:
+		reason, _ = d["Reason"].(string)
+		model, _ = d["Model"].(string)
+		circuitBroken, _ = d["CircuitBroken"].(bool)
+		if v, ok := d["Duration"].(float64); ok {
+			duration = time.Duration(v)
+		}
+	}
+	return
+}
+
+// advisorReviewMeta 从 <advisor_review reason="…" …> 头部解析属性
+func advisorReviewMeta(text string) map[string]string {
+	m := regexp.MustCompile(`<advisor_review([^>]*)>`).FindStringSubmatch(strings.TrimLeft(text, " \n\t"))
+	if m == nil {
+		return nil
+	}
+	attrs := map[string]string{}
+	for _, p := range regexp.MustCompile(`(\w+)="([^"]*)"`).FindAllStringSubmatch(m[1], -1) {
+		attrs[p[1]] = p[2]
+	}
+	return attrs
+}
+
+// advisorReviewBody 去掉短评的 XML 头尾
+func advisorReviewBody(text string) string {
+	s := strings.TrimLeft(text, " \n\t")
+	if i := strings.Index(s, ">"); strings.HasPrefix(s, "<advisor_review") && i >= 0 {
+		s = s[i+1:]
+	}
+	return strings.TrimSpace(strings.TrimSuffix(s, "</advisor_review>"))
+}
+
 func (m *model) renderMessage(msg *ai.Message) (string, map[string]int) {
 	switch msg.Role {
 	case ai.RoleUser:
+		// 顾问短评不伪装用户消息：以独立卡片渲染（去掉 XML 头尾，标题带元信息）
+		if advisor.IsReviewMessage(msg) {
+			return m.renderAdvisorReview(msg), nil
+		}
 		// User messages render as a highlighted box. The leading newline
 		// mirrors the other block types so the box starts on its own line
 		// instead of being glued to the previous assistant/tool message.

@@ -144,6 +144,7 @@ mesh 会话（`doge --mesh`）的 agent 侧工具：`mesh_forward`（管理本�
 | `--prompts <dir>` | 额外 prompt 模板目录（替换默认发现目录） |
 | `--approve` | 自动批准项目信任 |
 | `--log-level <level>` | 日志级别 debug\|info\|warn\|error\|off（默认 settings `logLevel`，再默认 info） |
+| `--advisor <provider/model[:thinking]>` | 启用顾问模式并指定顾问模型（覆盖 settings `advisor.model`，见「4.10 顾问模式」） |
 | `--version` / `--help` | 版本 / 帮助 |
 
 ## 3. 配置目录与优先级
@@ -280,7 +281,7 @@ JSON 数组，每个元素一个模型：
 | `input` | `["text"]` 或 `["text", "image"]`（多模态） |
 | `reasoning` | 启用思维模式；`thinkingLevelMap` 把 doge 思维级别（minimal/low/medium/high/xhigh/max）映射到模型参数——anthropic 系为 token 预算（数字），openai 系为级别字符串（如 `"high"`） |
 | `headers` | 随请求附加的 HTTP 头，键名大小写不敏感。值为 `null`（或 `""`）表示**抑制**该头（含请求层的默认头）。同名头请求级设置优先于模型级 |
-| `sessionAffinity` | 缓存亲和头开关：`"openai"` 发 `session_id` + `x-client-request-id` + `x-session-affinity`；`"openrouter"` 发 `x-session-id`；其他非空值发 `x-client-request-id` + `x-session-affinity`；缺省关闭 |
+| `sessionAffinity` | 缓存亲和头开关：`"openai"` 发 `session_id` + `x-client-request-id` + `x-session-affinity` + `x-session-id` + `x-opencode-session`（五头超集，缓存网关按各自命名识别会话 id，服务端忽略不认识的头）；`"openrouter"` 发 `x-session-id`；其他非空值发 `x-client-request-id` + `x-session-affinity`；缺省关闭 |
 | `impersonate` | 客户端身份声明：部分按客户端工具限制/计费的网关只认请求头标识，设置后自动注入对应客户端的 User-Agent 与署名头（见下表）；不设则以 doge 自己的 UA 直连。仅改写请求头、不绕过任何鉴权，是否允许以特定客户端身份接入由网关条款判定。显式 headers 优先级更高，值大小写不敏感，未知值忽略 |
 
 `impersonate` 支持值（版本号为代表性值，会随上游漂移）：
@@ -345,6 +346,17 @@ Web 控制台/桌面端编辑模型后立即热生效：保存即重写 models.j
     "runTimeoutMinutes": 60,
     "historyRetentionDays": 30,
     "maxAutomations": 50
+  },
+  "advisor": {
+    "model": "anthropic/claude-opus-4-5:high",
+    "mode": "on-demand",
+    "everyNLoops": 5,
+    "segmentSize": 10,
+    "readWeight": 0,
+    "maxFinalRejects": 4,
+    "maxTokens": 0,
+    "timeoutSeconds": 300,
+    "evidence": true
   }
 }
 ```
@@ -363,6 +375,15 @@ Web 控制台/桌面端编辑模型后立即热生效：保存即重写 models.j
 | `web.corsOrigins` | 允许跨域的 WebUI 来源（`--web-cors` 覆盖，可重复） |
 | `uploads.*` | 文件上传限制（零值取默认）：单请求/单文件 100MiB、暂存区配额 512MiB、保留 7 天（`~/.doge/agent/uploads`，后台周期清理）、图片直接注入对话上限 5MiB、文本全文注入上限 64KiB |
 | `automation.*` | 定时任务调度（零值取默认，仅全局生效）：并发 1、单次超时 60 分钟、台账保留 30 天、上限 50 条；`enabled` 未写（或只写其他字段）= 启用，显式 `false` 才整体停用（见「4.9 定时任务」） |
+| `advisor.model` | 顾问模型 `provider/model[:thinking]`；非空即启用顾问模式（`--advisor` 覆盖）。**开启即把完整对话（含工具结果与图片）发给顾问模型供应商并按其计费**（见「4.10 顾问模式」） |
+| `advisor.mode` | 介入方式：`on-demand`（默认，挂载 `advisor()` 工具由主模型自决）或 `periodic`（兼容 `proactive`；隐藏工具，按 loop 周期审阅 + 回复前终审；`--advisor-mode` 覆盖） |
+| `advisor.everyNLoops` | 定期模式每 N 个 loop 审一次，0 = 5（连续 `NO_CONCERNS` 时自适应翻倍降频，有意见回基础值） |
+| `advisor.segmentSize` | 定期模式分段兜底值，0 = 10（单 loop 内加权动作数达此值即硬性 +1 并清零；退化场景间隔 = `everyNLoops × segmentSize`） |
+| `advisor.readWeight` | 定期模式只读动作（`read`/`grep`/`find`/`ls`）权重；未写 = 0（由循环护栏负责只读空转检测），`bash`/`write`/`edit` 按 1 计、`code` 按 2 计 |
+| `advisor.maxFinalRejects` | 定期模式同一用户回合终审累计未通过熔断上限，0 = 4（候选与证据未变仍被否决也会立即熔断） |
+| `advisor.maxTokens` | 顾问单次输出上限，0 = 由适配器按窗口推导 |
+| `advisor.timeoutSeconds` | 单次咨询上限，0 = 300 秒（5 分钟） |
+| `advisor.evidence` | 是否附带证据包（改动台账 + 最近命令输出）；未写 = 启用，显式 `false` 关掉以省顾问输入 token |
 
 Web 参数优先级：**CLI 参数 > settings `web` 节 > 内置默认**。
 
@@ -648,6 +669,38 @@ cwd/模型/密钥类错误直接转 failed 终态。
 → 技能清单 → cwd/平台/日期。全局在前、项目在后，项目的细节约定可以覆盖全局。
 `--system-prompt` 是另一条路：整体替换内置提示词（连操作规则与工具清单一起去掉），
 只适合实验性场景，日常分层配置用这两层文件。
+
+### 4.10 顾问模式（advisor）
+<!-- module: advisor | 顾问模式：按需咨询或定期审阅+回复前终审，第二模型把关；配置、边界与计费 -->
+
+主模型干活、顾问模型把关。配置入口：settings `advisor` 节、CLI `--advisor` /
+`--advisor-mode`、Web/桌面设置中心「顾问」tab（模型/介入方式/形态/参数 + 计费提示，
+保存后重启生效）。两种介入方式（`advisor.mode` 或 `--advisor-mode`）：
+
+- **按需咨询（`on-demand`，默认）**：给主模型挂载一个**无参数**工具 `advisor()`，由主模型自己决定何时咨询；顾问读当前转录快照回一段 ≤300 词的三段式验收短评（结论 / 逐条核对 / 下一步），不自动终审。
+- **定期审阅（`periodic`，兼容 `proactive`）**：**不挂载** `advisor()` 工具（对模型隐藏）；运行时按 **loop** 计数周期触发运行中评审（默认沉默，只在方向跑偏时开口），并在主模型准备回复用户前终审一次（可否决停止让主模型在同一轮补做；周期与终审重合只审一次）。
+
+| 项 | 行为 |
+|---|---|
+| 启用 | settings `advisor.model` 或 `--advisor <provider/model[:thinking]>`；模型解析失败只记日志、不拒绝启动 |
+| 按需触发时机 | 由主模型自决：探索完准备动手前 / 调试反复碰壁 / 准备换思路 / 看起来做完即将交付 |
+| 形态 | `advisor.form` 三档：`evidence`（默认，快照+证据包）/ `snapshot`（① 快照，最省）/ `verifiable`（③ 可查证：顾问以只读工具 read/grep/find/ls 自查工作区后给短评，多轮 ReAct，步数闸 `advisor.maxSteps` 默认 8 + token 闸封顶单次成本；绝无 write/edit/bash）。③ 公开实测数据缺失，收益与成本以实际会话为准 |
+| 定期计数 | 按 **loop** 计（硬边界：用户消息/压缩/切模型/评审自身 ∪ 软边界：无工具回复 ∪ 兜底：段内加权动作达 `segmentSize`）。默认 `everyNLoops=5`、`segmentSize=10`（退化自主运行每 50 动作一次）；连续 `NO_CONCERNS` 自适应翻倍降频，有意见即回基础值 |
+| 只读权重与护栏 | `read`/`grep`/`find`/`ls` 默认权重 `0`（不推进分段），`write`/`edit`/`bash` 及未知工具按 `1`、`code` 按 `2`。循环护栏默认启用（同参数失败/同工具失败/幂等空转/同调用连击/全局无产出，默认只提醒不阻断），定期顾问订阅护栏信号而不重复检测 |
+| 终审熔断 | 定期模式下同一用户回合终审累计 4 次（`maxFinalRejects`）未通过即停；候选回复与证据未变仍被否决也立即停，并留下未解决意见 |
+| 顾问请求 | 独立请求，**不传工具**、不进主转录、不递归；与主会话共享 session id 以保住前缀缓存 |
+| 材料 | 主系统提示 + 转录（工具调用参数与结果，工具结果单条截断）+ 省略标注；按顾问窗口裁剪，超出部分在标注里写明。**默认再附证据包**：`advisor.evidence: false` 可关（`form: snapshot` 时证据包不生效） |
+| 证据包 | 从**会话文件**派生的改动台账（`write` 整文件重写 / `edit` 的真实 diff，按最后改动时间倒序，最多 20 个文件）+ 最近 5 条 `bash` 命令与输出。台账在会话文件里，**上下文被压缩掉之后仍可重建** |
+| 顾问看不到 | 从未读过的文件、工具输出被截断的部分、工作区当前真实状态（如 `sed`/格式化/git 之后的实际内容）、私有推理。`form: verifiable` 时顾问可自行打开文件弥补一部分（仍只读、不能写） |
+| 上限 | 单次 5 分钟（`advisor.timeoutSeconds`）；等待期间新消息可打断；超时或失败**不自动重试**，主模型照常继续 |
+| 用量 | 单独统计，不与主模型混算 |
+| 落盘 | 按需短评作为 `advisor` 工具结果落盘；定期短评与熔断未解决意见以 `custom_message`（`customType: "advisor_review"`）落盘，不伪装成用户消息，重载可回放，两端渲染为独立卡片 |
+| 用量面板 | Web `/api/status` 的 `advisor` 视图与设置「顾问」tab、TUI `/stats` 覆盖层尾部两行：顾问用量独立统计（次数 / 输入不含缓存 / 输出 / 耗时），不与主模型混算 |
+
+**计费与合规**：每次咨询都会把完整对话（含工具结果、模型支持时的图片）发给
+顾问模型供应商并按其计费。开启即视为接受。
+
+**它不能替代什么**：顾问看的是转录不是工作区（`verifiable` 形态可用只读工具弥补一部分，漏改调用点仍要靠主模型自己 grep）；工具空转与 doom loop 由循环护栏负责，不归顾问。
 
 ## 5. TUI 命令速查
 <!-- module: tui | TUI 斜杠命令与快捷键速查 -->

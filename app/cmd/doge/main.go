@@ -67,6 +67,9 @@ type cliOptions struct {
 	mesh      bool   // 启动 P2P mesh
 	meshToken string // mesh 网络令牌
 
+	advisor     string // 顾问模型：provider/model[:thinking]
+	advisorMode string // 顾问介入方式：on-demand|periodic
+
 	logLevel string // 日志级别
 
 	// args 位置参数；第一个是消息内容，或 "mesh" 子命令
@@ -185,7 +188,9 @@ func main() {
 		McpTrace:     opts.mcpTrace,
 		Mesh:         opts.mesh,
 		MeshToken:    opts.meshToken,
-		Scheduler:    interactive || webEnabled,
+		Scheduler:   interactive || webEnabled,
+		Advisor:     opts.advisor,
+		AdvisorMode: opts.advisorMode,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)
@@ -242,6 +247,8 @@ Options:
       --mcp-trace         trace MCP requests/responses in the diagnostic log
       --mesh              start the P2P mesh (join the mesh.json network)
       --mesh-token <tok>  mesh token to join (overrides the mesh.json token)
+      --advisor <model>      advisor model provider/model[:thinking] (overrides settings advisor.model)
+      --advisor-mode <mode>  advisor mode: on-demand (default) or periodic (overrides settings advisor.mode)
       --version           print version
       --help              show this help
 
@@ -302,6 +309,8 @@ func parseArgs(args []string) cliOptions {
 	fs.BoolVar(&opts.mesh, "mesh", false, "start the P2P mesh (join the mesh.json network)")
 	fs.StringVar(&opts.logLevel, "log-level", "", "diagnostic log level: debug|info|warn|error|off (default info; settings logLevel)")
 	fs.StringVar(&opts.meshToken, "mesh-token", "", "mesh token to join (overrides the mesh.json token)")
+	fs.StringVar(&opts.advisor, "advisor", "", "advisor model provider/model[:thinking] (overrides settings advisor.model)")
+	fs.StringVar(&opts.advisorMode, "advisor-mode", "", "advisor mode: on-demand|periodic (overrides settings advisor.mode)")
 	fs.BoolVar(&opts.noMcp, "no-mcp", false, "disable MCP servers even if configured")
 	fs.StringVar(&opts.mcpConfig, "mcp-config", "", "MCP config file to use instead of ~/.doge/agent/mcp.json (project files still merge)")
 	fs.BoolVar(&opts.mcpTrace, "mcp-trace", false, "trace MCP requests/responses in the diagnostic log")
