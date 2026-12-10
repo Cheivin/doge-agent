@@ -2,7 +2,7 @@ module github.com/Cheivin/doge-agent
 
 go 1.26.1
 
-require github.com/Cheivin/agentkit v0.3.0
+require github.com/Cheivin/agentkit v0.3.1
 
 require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 // indirect

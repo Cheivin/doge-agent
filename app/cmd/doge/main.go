@@ -188,9 +188,9 @@ func main() {
 		McpTrace:     opts.mcpTrace,
 		Mesh:         opts.mesh,
 		MeshToken:    opts.meshToken,
-		Scheduler:   interactive || webEnabled,
-		Advisor:     opts.advisor,
-		AdvisorMode: opts.advisorMode,
+		Scheduler:    interactive || webEnabled,
+		Advisor:      opts.advisor,
+		AdvisorMode:  opts.advisorMode,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doge: %v\n", err)

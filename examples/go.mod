@@ -3,7 +3,7 @@ module github.com/Cheivin/doge-agent/examples
 go 1.26.1
 
 require (
-	github.com/Cheivin/agentkit v0.3.0
+	github.com/Cheivin/agentkit v0.3.1
 	github.com/Cheivin/doge-agent v0.0.0
 	github.com/Cheivin/doge-agent/mcp v0.0.0
 )

@@ -14,8 +14,8 @@ dmitri.shuralyov.com/service/change v0.0.0-20181023043359-a85b471d5412/go.mod h1
 dmitri.shuralyov.com/state v0.0.0-20180228185332-28bcc343414c/go.mod h1:0PRwlb0D6DFvNNtx+9ybjezNCa8XF0xaYcETyp6rHWU=
 git.apache.org/thrift.git v0.0.0-20180902110319-2566ecd5d999/go.mod h1:fPE2ZNJGynbRyZ4dJvy6G277gSllfV2HJqblrnkyeyg=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
-github.com/Cheivin/agentkit v0.3.0 h1:gi9OHupjp0OYlZFkDqUnyT+mOhBezHOFnngoE+6MICE=
-github.com/Cheivin/agentkit v0.3.0/go.mod h1:rQWPY0gsMz7W03J8I0ZOStFR2VDxC64aZEbrhynIi10=
+github.com/Cheivin/agentkit v0.3.1 h1:X2YVX+hH3kaj1N7iNUfI9o19DOJW8lG/+dgEJ9TPNoA=
+github.com/Cheivin/agentkit v0.3.1/go.mod h1:rQWPY0gsMz7W03J8I0ZOStFR2VDxC64aZEbrhynIi10=
 github.com/alecthomas/assert/v2 v2.7.0 h1:QtqSACNS3tF7oasA8CU6A6sXZSBDqnm7RfpLl9bZqbE=
 github.com/alecthomas/assert/v2 v2.7.0/go.mod h1:Bze95FyfUr7x34QZrjL+XP+0qgp/zg8yS+TtBj1WA3k=
 github.com/alecthomas/chroma/v2 v2.14.0 h1:R3+wzpnUArGcQz7fCETQBzO5n9IMNi13iIs46aU4V9E=

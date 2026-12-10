@@ -136,8 +136,8 @@ type Status struct {
 
 // AdvisorView 是顾问的运行状态与独立用量摘要（不与主模型混算）
 type AdvisorView struct {
-	Enabled bool          `json:"enabled"`
-	Mode    string        `json:"mode,omitempty"` // periodic | on-demand
+	Enabled bool           `json:"enabled"`
+	Mode    string         `json:"mode,omitempty"` // periodic | on-demand
 	Stats   *advisor.Stats `json:"stats,omitempty"`
 }
 
