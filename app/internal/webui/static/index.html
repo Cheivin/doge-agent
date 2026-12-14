@@ -108,6 +108,17 @@
   </div>
 </div>
 
+<!-- 添加供应商向导：目录选厂商 → 凭据/模型 → 完成（设置中心入口，与首跑向导同风格） -->
+<div id="provider-wizard" class="modal hidden">
+  <div class="modal-box provider-wizard-box">
+    <div class="stats-head">
+      <h3 id="pw-title">添加供应商</h3>
+      <button id="pw-close" class="ghost" title="关闭">✕</button>
+    </div>
+    <div id="pw-body"></div>
+  </div>
+</div>
+
 <!-- 添加/编辑模型弹窗 -->
 <div id="model-form" class="modal hidden">
   <div class="modal-box model-form-box">
@@ -116,15 +127,11 @@
       <button id="model-form-close" class="ghost" title="关闭">✕</button>
     </div>
     <div class="form-grid">
-      <label>供应商 provider<input id="mf-provider" placeholder="如 my-provider" spellcheck="false"></label>
-      <label>模型 ID<input id="mf-id" placeholder="如 deepseek-v4" spellcheck="false"></label>
+      <label>供应商标识（provider）<input id="mf-provider" placeholder="如 deepseek；目录内厂商自动带入" spellcheck="false"></label>
+      <label>模型 ID<input id="mf-id" placeholder="服务商标明的模型名，如 deepseek-v4" spellcheck="false"></label>
       <label>Base URL<input id="mf-baseurl" placeholder="https://api.example.com/v1" spellcheck="false"></label>
       <label>API 格式
-        <select id="mf-api">
-          <option value="openai-completions">Chat Completions (/chat/completions)</option>
-          <option value="openai-responses">OpenAI Responses (/responses)</option>
-          <option value="anthropic-messages">Anthropic Messages (/messages)</option>
-        </select>
+        <div id="mf-api"></div>
       </label>
       <label>上下文窗口（tokens）<input id="mf-ctx" type="number" min="1024" placeholder="128000"></label>
       <label>最大输出（tokens）<input id="mf-max" type="number" min="256" placeholder="8192"></label>
@@ -135,6 +142,7 @@
       <label class="form-check"><input type="checkbox" id="mf-in-image"> 图片（视觉）</label>
       <label class="form-check"><input type="checkbox" id="mf-reasoning"> 推理模型</label>
     </div>
+    <p id="mf-hint" class="form-hint hidden"></p>
     <div class="modal-actions">
       <button id="mf-cancel">取消</button>
       <button id="mf-save" class="primary">保存</button>

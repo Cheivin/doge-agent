@@ -252,6 +252,8 @@ Options:
       --version           print version
       --help              show this help
 
+Web console: 'doge --web --help' shows web-only options and details.
+
 Mesh subcommands (see 'doge mesh --help'):
   doge mesh new            create a new network token
   doge mesh peers          list connected nodes
@@ -273,6 +275,32 @@ the browser login cookie; /ws also accepts ?token=.
 Full usage/config guide is BUILT IN: ask the agent any usage question and it
 queries the embedded "guide" tool (module list + per-module content) — no
 external docs needed.
+`, version)
+}
+
+func printWebUsage() {
+	fmt.Fprintf(os.Stderr, `doge %s - Web console
+
+Usage:
+  doge --web [options] [message...]
+
+Web options:
+      --web               start the Web console (shares the TUI session)
+      --no-web            disable the Web console even if enabled in settings
+      --port <n>          Web console port (default from settings or 8080)
+      --web-host <host>   Web console bind address (default from settings or 127.0.0.1)
+      --no-tui            headless web console (implies --web); logs print to the console too
+      --web-token <tok>   fixed access token (default from settings or random)
+      --web-cors <origin> allow cross-origin API/browser access (repeatable, or '*')
+
+Notes:
+  Web host/port/token can be set in settings.json under
+  "web": {"enabled":true,"host":"127.0.0.1","port":8080,"token":"...",
+  "noTui":false,"corsOrigins":["https://ui.example.com"]}. Command line
+  flags override settings.
+  The console requires the access token shown on startup, also written to
+  ~/.doge/agent/web-token. API clients authenticate with
+  "Authorization: Bearer <token>"; /ws also accepts ?token=.
 `, version)
 }
 
@@ -325,7 +353,19 @@ func parseArgs(args []string) cliOptions {
 		os.Exit(0)
 	}
 	if *help {
-		printUsage()
+		// 帮助随场景分流：带 web 相关 flag 时打印 Web 专属帮助（对齐 zcode --web --help）
+		webScoped := false
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "web", "no-web", "no-tui", "port", "web-host", "web-token", "web-cors":
+				webScoped = true
+			}
+		})
+		if webScoped {
+			printWebUsage()
+		} else {
+			printUsage()
+		}
 		os.Exit(0)
 	}
 	if *pFlag && opts.mode == "" {

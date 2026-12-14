@@ -191,6 +191,7 @@ type providerInfo struct {
 	RequiresKey   bool     `json:"requiresKey"`
 	EnvKeys       []string `json:"envKeys,omitempty"`
 	KeyConfigured bool     `json:"keyConfigured"`
+	Builtin       bool     `json:"builtin"` // 内置目录条目（自定义 provider 为 false，添加向导只展示内置）
 }
 
 // providerRequiresKey 判定 provider 是否需要密钥：本地端点（local 或
@@ -254,6 +255,7 @@ func Providers() (map[string]any, *Error) {
 			RequiresKey:   providerRequiresKey(p),
 			EnvKeys:       p.EnvKeys,
 			KeyConfigured: providerKeyReady(p, keys),
+			Builtin:       true,
 		})
 	}
 	for id := range extra {

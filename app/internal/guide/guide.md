@@ -55,8 +55,8 @@ doge --export <session-id>
 <!-- module: model-selection | --model 语法（provider/model[:thinking]）、--list-models 查看可用模型 -->
 
 ```bash
-doge --model deepseek/deepseek-chat                      # provider/model
-doge --model anthropic/claude-sonnet-4-5:high            # 追加思维级别
+doge --model deepseek/deepseek-v4-pro                    # provider/model
+doge --model anthropic/claude-sonnet-5-5:high            # 追加思维级别
 doge --list-models                                       # 列出当前可用的模型（未配密钥的目录条目隐藏并计数提示）
 doge --api-key sk-...                                    # 覆盖 auth.json / 环境变量
 ```
@@ -89,7 +89,8 @@ doge --web-cors https://ui.example.com   # 允许跨域（可重复，或 '*'）
 doge --web-token my-secret          # 固定访问 token
 ```
 
-Web 参数完整说明与 settings `web` 节的对应关系见 §4.3。
+Web 参数完整说明与 settings `web` 节的对应关系见 §4.3；`doge --web --help`
+直接打印 Web 专属帮助（Web 相关 flag 与 --help 同用即触发）。
 
 ### 2.5 MCP
 <!-- module: mcp-flags | --no-mcp/--mcp-config/--mcp-trace 等 MCP 启动参数 -->
@@ -226,6 +227,9 @@ MCP 共享配置。
 - 无需手工编辑：Web/桌面端首跑向导自动引导配置；设置 → 密钥面板可随时
   增删改（保存即热生效，显示只保留末 4 位）。密钥缺失时的报错也会指路
   设置 → 密钥 / 环境变量 / auth.json。
+- 添加内置厂商走设置 → 模型 → 「添加供应商」向导：从厂商目录选择后只需
+  粘贴 API key（端点与内置模型自动带出），保存即热生效；自定义 OpenAI
+  兼容服务在同一向导里一次填完 Base URL、API 格式、模型 ID 与密钥。
 
 ### 4.2 models.json —— 自定义模型目录
 <!-- module: models-json | 自定义模型定义：provider、模型、上下文窗口、thinking、单价 -->
@@ -279,7 +283,7 @@ JSON 数组，每个元素一个模型：
 | `baseUrl` | API 端点 |
 | `contextWindow` / `maxTokens` | 上下文窗口 / 单次最大输出 token |
 | `input` | `["text"]` 或 `["text", "image"]`（多模态） |
-| `reasoning` | 启用思维模式；`thinkingLevelMap` 把 doge 思维级别（minimal/low/medium/high/xhigh/max）映射到模型参数——anthropic 系为 token 预算（数字），openai 系为级别字符串（如 `"high"`） |
+| `reasoning` | 启用思维模式；`thinkingLevelMap` 把 doge 思维级别（off/minimal/low/medium/high/xhigh）映射到模型参数——anthropic 系数字为 token 预算（4.x 手动模式），对象为合并进请求体的 merge patch（5.x 自适应思考用 `{"output_config":{"effort":"high"}}`）；openai-responses 系为级别字符串（如 `"high"`）；openai-completions 系为 merge patch 对象（如 `{"reasoning_effort":"high"}`、`{"enable_thinking":false}`）；Web 思考菜单按声明档位动态生成（未声明沿用 low/medium/high/xhigh） |
 | `headers` | 随请求附加的 HTTP 头，键名大小写不敏感。值为 `null`（或 `""`）表示**抑制**该头（含请求层的默认头）。同名头请求级设置优先于模型级 |
 | `sessionAffinity` | 缓存亲和头开关：`"openai"` 发 `session_id` + `x-client-request-id` + `x-session-affinity` + `x-session-id` + `x-opencode-session`（五头超集，缓存网关按各自命名识别会话 id，服务端忽略不认识的头）；`"openrouter"` 发 `x-session-id`；其他非空值发 `x-client-request-id` + `x-session-affinity`；缺省关闭 |
 | `impersonate` | 客户端身份声明：部分按客户端工具限制/计费的网关只认请求头标识，设置后自动注入对应客户端的 User-Agent 与署名头（见下表）；不设则以 doge 自己的 UA 直连。仅改写请求头、不绕过任何鉴权，是否允许以特定客户端身份接入由网关条款判定。显式 headers 优先级更高，值大小写不敏感，未知值忽略 |
@@ -309,6 +313,8 @@ Web 控制台/桌面端编辑模型后立即热生效：保存即重写 models.j
 活跃会话（含 TUI 与其他窗口），新 turn 用新配置，无需新建会话或重启；改名
 编辑替换原条目（0.11 及更早是纯追加，遗留的同 key 重复条目在下次保存时
 自动去重治愈），settings 默认指向随改名/删除自动跟随（全局与项目两层都查）。
+「添加模型」表单里供应商标识命中内置目录时自动带入 Base URL 与 API 格式
+（可手动覆盖）；目录外供应商必须填 Base URL。
 设置界面未覆盖的扩展字段（`headers`/`sessionAffinity`/`impersonate`/
 `thinkingLevelMap`/`cost`）编辑后保留不丢，要改这些字段直接编辑 models.json
 后点「重载」。
@@ -710,7 +716,8 @@ cwd/模型/密钥类错误直接转 failed 终态。
 | `/` | 命令菜单（边输边过滤，Tab 补全） |
 | `/new` | 立即开始全新会话 |
 | `/skill:name` | 显式注入技能正文 |
-| `/model <provider/model[:thinking]>` | 切换模型 |
+| `/model` | 模型选择器（Enter 切换；也可 `/model <provider/model[:thinking]>` 直达） |
+| `/thinking` | 思考级别选择器（声明档位优先，未声明兜底 low/medium/high/xhigh；也可 `/thinking <级别>` 直达） |
 | `/sessions` | 历史会话选择器（Enter 打开、d 按两次删除、Esc 关闭） |
 | `/open <id>` | 按 id 切换会话 |
 | `/stats` | token 统计覆盖层（消息数、输入/输出/推理、缓存命中、花费） |

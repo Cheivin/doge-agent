@@ -2,11 +2,25 @@
    同一份 UI，传输差异（api / 事件流 / confirm / prompt / 能力开关）收敛在
    /platform.js：web 服务 app/internal/webui/static/platform-web.js，desktop 服务
    其 overlay 的 platform-desktop.js（同一 interface）。 */
-import { answerPermission, api, caps, confirmDialog, connect, promptDialog } from "/platform.js";
+import { answerPermission, api, caps, confirmDialog, connect } from "/platform.js";
+import { attachMenu, closeSelects, createSelect } from "/widgets.js";
 
 window.__booted = true; // 桌面端启动诊断标记（platform-desktop.js 3s 兜底检查用）
 
 const $ = (sel) => document.querySelector(sel);
+
+// 模型表单的 API 格式下拉：静态占位换成自绘组件，#mf-api 保留供读写
+const mfApi = createSelect({
+  options: [
+    ["openai-completions", "Chat Completions (/chat/completions)"],
+    ["openai-responses", "OpenAI Responses (/responses)"],
+    ["anthropic-messages", "Anthropic Messages (/messages)"],
+  ],
+  value: "openai-completions",
+  searchable: false,
+});
+mfApi.id = "mf-api";
+$("#mf-api").replaceWith(mfApi);
 
 // Per-window identity: this tab follows its own session. sessionStorage is
 // per-tab and survives reloads, so a refresh keeps the same id (and the same
@@ -233,7 +247,11 @@ function bindEvents() {
   // 设置导航底部：Mesh / 重载 / 登出
   $("#nav-reload").addEventListener("click", () => {
     api("/api/reload", { method: "POST" })
-      .then((r) => setStatusText(r.ok ? "已重载 models/auth/permission 配置" : "重载失败", !r.ok))
+      .then((r) => {
+        setStatusText(r.ok ? "已重载 models/auth/permission 配置" : "重载失败", !r.ok);
+        // models.json 变更后同步选择器数据源（思考档位菜单按 thinkingLevels 动态）
+        if (r.ok) loadModels();
+      })
       .catch(() => setStatusText("重载配置失败", true));
   });
   if (caps.auth) {
@@ -248,15 +266,24 @@ function bindEvents() {
   $("#model-form").addEventListener("click", (e) => {
     if (e.target === $("#model-form")) $("#model-form").classList.add("hidden");
   });
-  // Composer 底行：思考级别 / 模型选择浮层；顶行：项目目录
-  $("#thinking-btn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openThinkingMenu(e.currentTarget);
+  // 添加供应商向导：右上关闭与点击遮罩关闭
+  $("#pw-close").addEventListener("click", closeProviderWizard);
+  $("#provider-wizard").addEventListener("click", (e) => {
+    if (e.target === $("#provider-wizard")) closeProviderWizard();
   });
-  $("#model-btn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openModelMenu(e.currentTarget);
+  // 模型表单：供应商标识失焦按目录带入；API 格式手动改动后不再覆盖；
+  // 任何控件输入即清除错误态
+  $("#mf-provider").addEventListener("blur", () => {
+    if (!$("#model-form").classList.contains("hidden") && !mfEditing) maybePrefillFromCatalog();
   });
+  $("#mf-api").addEventListener("change", () => (mfApiTouched = true));
+  for (const el of document.querySelectorAll("#model-form input, #model-form .ui-select")) {
+    el.addEventListener("input", () => setFieldError(el, false));
+    el.addEventListener("change", () => setFieldError(el, false));
+  }
+  // Composer 底行：思考级别 / 模型选择菜单，触发器交给共享控件层接管
+  attachMenu($("#thinking-btn"), thinkingMenuOpts());
+  attachMenu($("#model-btn"), modelMenuOpts());
   // 点击浮层外任意处关闭
   document.addEventListener("click", closePopovers);
   // Session sidebar: collapse/expand, new session, item open/delete.
@@ -274,7 +301,7 @@ function bindEvents() {
     const del = e.target.closest(".si-del");
     if (del) {
       const id = del.dataset.id;
-      if (!(await confirmDialog("确定删除该会话？此操作不可恢复。"))) return;
+      if (!(await confirmDialog("确定删除该会话？此操作不可恢复。", { danger: true, confirmText: "删除" }))) return;
       api("/api/session/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -430,6 +457,33 @@ function populateSessions() {
       });
       const folderSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
       const plusSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+      const trashSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
+      // 清空指定工作目录下的全部会话（当前会话除外），逐条走既有删除接口
+      const clearGroup = async (cwd) => {
+        const label = cwd ? cwd.split("/").filter(Boolean).pop() : "未知目录";
+        const ok = await confirmDialog(`确定清空「${label}」目录下的全部会话？当前会话会保留，此操作不可恢复。`, { danger: true, confirmText: "清空" });
+        if (!ok) return;
+        try {
+          const r = await api("/api/sessions", { credentials: "same-origin" });
+          const j = await r.json();
+          const ids = (j.sessions || [])
+            .filter((s) => (s.cwd || "") === cwd && s.kind !== "remote" && s.kind !== "automation" && s.id !== state.sessionId)
+            .map((s) => s.id);
+          let failed = 0;
+          for (const id of ids) {
+            const dr = await api("/api/session/delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id }),
+            });
+            if (!dr.ok) failed++;
+          }
+          setStatusText(failed ? `已清空，${failed} 个会话删除失败` : `已清空「${label}」目录会话`);
+          populateSessions();
+        } catch (err) {
+          setStatusText(String(err.message || err), true);
+        }
+      };
       for (const [cwd, items] of entries) {
         const proj = document.createElement("details");
         proj.className = "proj-group" + (cwd === state.cwd ? " current" : "");
@@ -457,6 +511,19 @@ function populateSessions() {
           newSessionIn(cwd);
         });
         actions.appendChild(add);
+        if (items.some((s) => s.id !== state.sessionId)) {
+          const clear = document.createElement("button");
+          clear.className = "proj-add proj-clear";
+          clear.title = "清空该目录全部会话";
+          clear.innerHTML = trashSvg;
+          clear.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSidebar();
+            clearGroup(cwd);
+          });
+          actions.appendChild(clear);
+        }
         sum.appendChild(actions);
         proj.appendChild(sum);
         for (const s of items) proj.appendChild(makeItem(s));
@@ -795,7 +862,7 @@ function openMesh() {
   const body = $("#settings-body");
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   api("/api/mesh", { credentials: "same-origin" })
@@ -996,7 +1063,7 @@ function openMcp() {
   const body = $("#settings-body");
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   Promise.all([
@@ -1081,7 +1148,7 @@ async function onMcpAction(e) {
         break;
       }
       case "server-remove": {
-        if (!(await confirmDialog("从项目 .doge/mcp.json 删除服务器 " + btn.dataset.server + "？（全局/共享配置里的定义不受影响）"))) {
+        if (!(await confirmDialog("从项目 .doge/mcp.json 删除服务器 " + btn.dataset.server + "？（全局/共享配置里的定义不受影响）", { danger: true, confirmText: "删除" }))) {
           btn.disabled = false;
           return;
         }
@@ -1395,6 +1462,7 @@ function closePopovers() {
 // 内容填充后必须再调 positionPop，否则按空容器高度定位会被视口底部裁掉。
 function anchorPop(anchor, className) {
   closePopovers();
+  closeSelects();
   const pop = document.createElement("div");
   pop.className = "menu-pop" + (className ? " " + className : "");
   document.body.appendChild(pop);
@@ -1412,45 +1480,48 @@ function positionPop(pop, anchor) {
   pop.style.left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8) + "px";
 }
 
+// currentModelInfo 当前模型条目（spec 匹配 /api/models 列表）
+function currentModelInfo() {
+  return state.models.find((m) => m.spec === state.modelSpec) || null;
+}
+
 // thinkingLabel 把后端级别映射为中文档位（minimal/low→低，medium→中…）
 function thinkingLabel(level) {
-  return { minimal: "低", low: "低", medium: "中", high: "高", xhigh: "最高", max: "最高" }[level] || level || "最高";
+  return { off: "关", minimal: "极低", low: "低", medium: "中", high: "高", xhigh: "最高", max: "最高" }[level] || level || "最高";
 }
 
 function updateThinkingBtn() {
-  $("#thinking-btn").textContent = "⊕ " + thinkingLabel(state.thinking) + " ▾";
+  const text = "⊕ " + thinkingLabel(state.thinking) + " ▾";
+  $("#thinking-btn").textContent = text;
+  $("#nt-thinking").textContent = text;
 }
 
 function updateModelBtn() {
   const spec = state.modelSpec || "";
-  $("#model-btn").textContent = "◇ " + (spec ? spec.split("/").pop() : "模型") + " ▾";
+  const text = "◇ " + (spec ? spec.split("/").pop() : "模型") + " ▾";
+  $("#model-btn").textContent = text;
+  $("#nt-model").textContent = text;
 }
 
-function openThinkingMenu(anchor) {
-  // max 与 xhigh 同为"最高"档：settings 里默认级别可能是 max
-  const curRaw = state.thinking || "xhigh";
-  const cur = curRaw === "max" ? "xhigh" : curRaw;
-  const pop = anchorPop(anchor);
-  for (const [lv, label] of [["low", "低"], ["medium", "中"], ["high", "高"], ["xhigh", "最高"]]) {
-    const item = document.createElement("button");
-    item.className = "menu-item" + (lv === cur ? " current" : "");
-    const name = document.createElement("span");
-    name.textContent = label;
-    item.appendChild(name);
-    if (lv === cur) {
-      const check = document.createElement("span");
-      check.className = "check";
-      check.textContent = "✓";
-      item.appendChild(check);
-    }
-    item.addEventListener("click", (e) => {
-      e.stopPropagation();
-      closePopovers();
-      setThinkingLevel(lv);
-    });
-    pop.appendChild(item);
-  }
-  positionPop(pop, anchor);
+// thinkingMenuOpts 思考级别菜单配置：模型声明了档位（thinkingLevels）时按声明
+// 生成，否则沿用内置 low/medium/high/xhigh；当前档位每次展开前重读
+function thinkingMenuOpts() {
+  return {
+    getOptions: () => {
+      const model = currentModelInfo();
+      const label = { off: "关", minimal: "极低", low: "低", medium: "中", high: "高", xhigh: "最高", max: "最高" };
+      const declared = model && Array.isArray(model.thinkingLevels) ? model.thinkingLevels : [];
+      const levels = declared.length ? declared : ["low", "medium", "high", "xhigh"];
+      // 关固定在首位：档位关闭由适配器兜底（anthropic budget=0、responses 不带字段）
+      return [["off", "关"], ...levels.filter((l) => l !== "off").map((l) => [l, label[l] || l])];
+    },
+    // max 与 xhigh 同为"最高"档：settings 里默认级别可能是 max
+    getValue: () => (state.thinking === "max" ? "xhigh" : state.thinking || "xhigh"),
+    searchable: false,
+    align: "right",
+    onOpen: closePopovers,
+    onChange: (v) => setThinkingLevel(v),
+  };
 }
 
 function setThinkingLevel(level) {
@@ -1468,79 +1539,53 @@ function setThinkingLevel(level) {
     .catch(() => setStatusText("思考级别设置失败", true));
 }
 
-function openModelMenu(anchor) {
-  const pop = anchorPop(anchor, "model-menu");
-  // 按 provider 分组，组头小字；自定义模型与内置模型自然分区
-  const groups = new Map();
-  for (const m of state.models) {
-    if (!groups.has(m.provider)) groups.set(m.provider, []);
-    groups.get(m.provider).push(m);
-  }
-  if (!groups.size) {
-    const empty = document.createElement("div");
-    empty.className = "menu-note";
-    empty.textContent = "未加载模型列表";
-    pop.appendChild(empty);
-  }
-  for (const [provider, models] of groups) {
-    const head = document.createElement("div");
-    head.className = "menu-head";
-    head.textContent = provider;
-    pop.appendChild(head);
-    for (const m of models) {
+// modelMenuOpts 模型菜单配置：按 provider 分组，底部挂顾问入口（只读展示；
+// 配置在 设置 → 顾问）
+function modelMenuOpts() {
+  return {
+    // 按 provider 分组，组头小字；自定义模型与内置模型自然分区
+    getOptions: () =>
+      state.models.map((m) => {
+        const badges = [];
+        if ((m.input || []).includes("image")) badges.push("视觉");
+        if (m.reasoning) badges.push("推理");
+        if (m.contextWindow >= 1e6) badges.push("1M");
+        // 兜底追加的当前模型实际不可用（无密钥）：标注而非误导"有模型"
+        if (m.available === false) badges.push("未配置密钥");
+        return { value: m.spec, label: m.id, group: m.provider, badges };
+      }),
+    getValue: () => state.modelSpec || "",
+    emptyText: "未加载模型列表",
+    popClass: "model-menu",
+    align: "right",
+    onOpen: closePopovers,
+    onChange: (v) => switchModel(v),
+    renderFooter: (foot, { close }) => {
+      const adv = state.advisorView;
+      const head = document.createElement("div");
+      head.className = "ui-select-group";
+      head.textContent = "顾问";
+      foot.appendChild(head);
       const item = document.createElement("button");
-      item.className = "menu-item" + (m.spec === state.modelSpec ? " current" : "");
-      const name = document.createElement("span");
-      name.textContent = m.id;
-      item.appendChild(name);
-      const badges = document.createElement("span");
-      badges.className = "menu-badges";
-      if ((m.input || []).includes("image")) badges.appendChild(menuBadge("视觉"));
-      if (m.reasoning) badges.appendChild(menuBadge("推理"));
-      if (m.contextWindow >= 1e6) badges.appendChild(menuBadge("1M"));
-      // 兜底追加的当前模型实际不可用（无密钥）：标注而非误导"有模型"
-      if (m.available === false) badges.appendChild(menuBadge("未配置密钥"));
-      if (badges.childNodes.length) item.appendChild(badges);
-      if (m.spec === state.modelSpec) {
-        const check = document.createElement("span");
-        check.className = "check";
-        check.textContent = "✓";
-        item.appendChild(check);
+      item.type = "button";
+      item.className = "menu-item advisor-menu-row";
+      const label = document.createElement("span");
+      if (adv && adv.enabled) {
+        label.textContent = (adv.mode === "periodic" ? "定期审阅中" : "按需咨询中") + " · 点此配置";
+        item.title = "顾问用量独立统计，可在 设置 → 顾问 查看；开启即把完整对话发给顾问模型供应商计费";
+      } else {
+        label.textContent = "未启用 · 点此开启";
+        item.title = "第二模型把关：按需咨询或定期审阅；会把完整对话发给顾问模型供应商计费";
       }
+      item.appendChild(label);
       item.addEventListener("click", (e) => {
         e.stopPropagation();
-        closePopovers();
-        switchModel(m.spec);
+        close();
+        openSettings("advisor");
       });
-      pop.appendChild(item);
-    }
-  }
-  // 顾问行：当前顾问模型与介入方式（只读展示；配置在 设置 → 顾问）
-  const adv = state.advisorView;
-  const advHead = document.createElement("div");
-  advHead.className = "menu-head";
-  advHead.textContent = "顾问";
-  pop.appendChild(advHead);
-  const advItem = document.createElement("button");
-  advItem.className = "menu-item advisor-menu-row";
-  if (adv && adv.enabled) {
-    const label = document.createElement("span");
-    label.textContent = (adv.mode === "periodic" ? "定期审阅中" : "按需咨询中") + " · 点此配置";
-    advItem.appendChild(label);
-    advItem.title = "顾问用量独立统计，可在 设置 → 顾问 查看；开启即把完整对话发给顾问模型供应商计费";
-  } else {
-    const label = document.createElement("span");
-    label.textContent = "未启用 · 点此开启";
-    advItem.appendChild(label);
-    advItem.title = "第二模型把关：按需咨询或定期审阅；会把完整对话发给顾问模型供应商计费";
-  }
-  advItem.addEventListener("click", (e) => {
-    e.stopPropagation();
-    closePopovers();
-    openSettings("advisor");
-  });
-  pop.appendChild(advItem);
-  positionPop(pop, anchor);
+      foot.appendChild(item);
+    },
+  };
 }
 
 function menuBadge(text) {
@@ -1671,14 +1716,8 @@ function bindNewTask() {
     e.stopPropagation();
     openProjectMenu(e.currentTarget);
   });
-  $("#nt-model").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openModelMenu(e.currentTarget);
-  });
-  $("#nt-thinking").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openThinkingMenu(e.currentTarget);
-  });
+  attachMenu($("#nt-model"), modelMenuOpts());
+  attachMenu($("#nt-thinking"), thinkingMenuOpts());
   $("#nt-send").addEventListener("click", submitNewTask);
   $("#nt-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
@@ -3015,7 +3054,7 @@ function setReadOnly(readOnly) {
 // a window that is blocked/queued does not have to hunt down which window
 // holds the lock.
 async function takeoverControl() {
-  if (!(await confirmDialog("强制夺取将立即释放当前持有窗口对本会话的控制权，由本窗口接管。确定？"))) {
+  if (!(await confirmDialog("强制夺取将立即释放当前持有窗口对本会话的控制权，由本窗口接管。确定？", { danger: true, confirmText: "夺取" }))) {
     return;
   }
   api("/api/session/takeover", { method: "POST" })
@@ -3070,7 +3109,7 @@ function openSkills() {
   const body = $("#settings-body");
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   Promise.all([
@@ -3193,7 +3232,7 @@ function skillRow(sk, installed) {
     del.textContent = "✕";
     del.title = "删除该技能目录（不可恢复）";
     del.addEventListener("click", async () => {
-      if (!(await confirmDialog("删除技能 " + sk.name + "？其目录将被移除，不可恢复。"))) return;
+      if (!(await confirmDialog("删除技能 " + sk.name + "？其目录将被移除，不可恢复。", { danger: true, confirmText: "删除" }))) return;
       del.disabled = true;
       try {
         const r = await api("/api/skills/" + encodeURIComponent(sk.name), { method: "DELETE" });
@@ -3243,7 +3282,7 @@ function loadSettingsModels() {
   const body = $("#settings-body");
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   // 只展示 models.json 里配置过的供应商；内置未配置的不出现
@@ -3281,9 +3320,8 @@ function renderSettingsModels(custom) {
   const defLabel = document.createElement("span");
   defLabel.textContent = "默认模型";
   defBar.appendChild(defLabel);
-  const defSel = document.createElement("select");
+  const defSel = createSelect({ placeholder: "未设置默认模型", searchable: false });
   const defFill = () => {
-    defSel.textContent = "";
     api("/api/config/settings", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
       .then((doc) => {
@@ -3294,13 +3332,8 @@ function renderSettingsModels(custom) {
         for (const m of state.models) {
           if (m.available !== false && !opts.includes(m.spec)) opts.push(m.spec);
         }
-        for (const spec of opts) {
-          const opt = document.createElement("option");
-          opt.value = spec;
-          opt.textContent = spec;
-          if (spec === cur) opt.selected = true;
-          defSel.appendChild(opt);
-        }
+        defSel.setOptions(opts);
+        defSel.value = cur;
       })
       .catch(() => {});
   };
@@ -3322,17 +3355,12 @@ function renderSettingsModels(custom) {
     });
     nav.appendChild(b);
   }
-  // 单独的"添加供应商"入口：命名后直接进添加模型表单
+  // 单独的"添加供应商"入口：进目录向导（选厂商 → 凭据 → 完成）
   const addProv = document.createElement("button");
   addProv.className = "model-provider add";
   addProv.textContent = "＋ 添加供应商";
-  addProv.title = "新增一个自定义供应商，随第一个模型一起保存";
-  addProv.addEventListener("click", async () => {
-    const name = await promptDialog("新供应商名称（provider 标识）");
-    if (!name || !name.trim()) return;
-    settingsModelProvider = name.trim();
-    openModelForm(null, customMap, name.trim());
-  });
+  addProv.title = "从内置厂商目录选择，或添加自定义 OpenAI 兼容服务";
+  addProv.addEventListener("click", () => openProviderWizard());
   nav.appendChild(addProv);
 
   const list = document.createElement("div");
@@ -3349,13 +3377,35 @@ function renderSettingsModels(custom) {
   const add = document.createElement("button");
   add.className = "primary";
   add.textContent = "＋ 添加模型";
-  add.addEventListener("click", () => openModelForm(null, customMap));
+  add.addEventListener("click", () => openModelForm(null));
   head.appendChild(add);
   list.appendChild(head);
 
   for (const m of custom) {
     if (m.provider !== settingsModelProvider) continue;
     list.appendChild(modelRow(m, customMap.get(m.provider + "/" + m.id) || null));
+  }
+  // 空状态：说明自定义模型与内置厂商的分工，给出向导入口
+  if (!custom.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    const icon = document.createElement("div");
+    icon.className = "empty-state-icon";
+    icon.textContent = "◇";
+    empty.appendChild(icon);
+    const line1 = document.createElement("p");
+    line1.textContent = "还没有自定义供应商";
+    empty.appendChild(line1);
+    const line2 = document.createElement("p");
+    line2.className = "muted";
+    line2.textContent = "从内置厂商目录添加（只需粘贴 API key），或手动录入自定义 OpenAI 兼容服务。内置厂商配好密钥后即可直接使用，无需在此出现。";
+    empty.appendChild(line2);
+    const cta = document.createElement("button");
+    cta.className = "primary";
+    cta.textContent = "从目录添加供应商";
+    cta.addEventListener("click", () => openProviderWizard());
+    empty.appendChild(cta);
+    list.appendChild(empty);
   }
   body.appendChild(defBar);
   wrap.appendChild(nav);
@@ -3391,7 +3441,7 @@ function modelRow(m, custom) {
   const edit = document.createElement("button");
   edit.textContent = "编辑";
   if (custom) {
-    edit.addEventListener("click", () => openModelForm(custom, new Map([[m.provider + "/" + m.id, custom]])));
+    edit.addEventListener("click", () => openModelForm(custom));
   } else {
     edit.disabled = true;
     edit.title = "内置模型不可编辑";
@@ -3401,7 +3451,7 @@ function modelRow(m, custom) {
   del.textContent = "删除";
   if (custom) {
     del.addEventListener("click", async () => {
-      if (!(await confirmDialog("删除模型 " + m.provider + "/" + m.id + "？"))) return;
+      if (!(await confirmDialog("删除模型 " + m.provider + "/" + m.id + "？", { danger: true, confirmText: "删除" }))) return;
       del.disabled = true;
       api("/api/config/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.id), { method: "DELETE" })
         .then(async (r) => {
@@ -3423,10 +3473,16 @@ function modelRow(m, custom) {
   return row;
 }
 
-// 添加/编辑模型弹窗：编辑时用自定义模型的完整字段预填（含 baseUrl）
-function openModelForm(m, customMap, presetProvider) {
+// 添加/编辑模型弹窗：编辑时用自定义模型的完整字段预填（含 baseUrl）；
+// 添加模式下供应商标识命中目录时自动带入端点与 API 格式
+let mfEditing = false;    // 本轮是编辑还是添加（决定目录带入是否生效）
+let mfApiTouched = false; // 用户是否手动改过 API 格式（带入只补默认值）
+
+function openModelForm(m) {
+  mfEditing = !!m;
+  mfApiTouched = false;
   $("#model-form-title").textContent = m ? "编辑模型" : "添加模型";
-  $("#mf-provider").value = m ? m.provider : (presetProvider || settingsModelProvider || "");
+  $("#mf-provider").value = m ? m.provider : (settingsModelProvider || "");
   $("#mf-id").value = m ? m.id : "";
   $("#mf-baseurl").value = m && m.baseUrl ? m.baseUrl : "";
   $("#mf-api").value = (m && m.api) || "openai-completions";
@@ -3434,6 +3490,9 @@ function openModelForm(m, customMap, presetProvider) {
   $("#mf-max").value = m && m.maxTokens ? m.maxTokens : "";
   $("#mf-in-image").checked = !!(m && (m.input || []).includes("image"));
   $("#mf-reasoning").checked = !!(m && m.reasoning);
+  setModelFormHint("");
+  clearFormErrors($("#model-form"));
+  if (!m) maybePrefillFromCatalog();
   $("#model-form").classList.remove("hidden");
   // 保存按钮按本轮打开的模型重绑，避免闭包串味
   const save = $("#mf-save");
@@ -3442,13 +3501,85 @@ function openModelForm(m, customMap, presetProvider) {
   clone.addEventListener("click", () => saveModelForm(m));
 }
 
+// setModelFormHint 表单提示行：目录带入说明或校验摘要
+function setModelFormHint(text) {
+  const hint = $("#mf-hint");
+  if (!text) {
+    hint.textContent = "";
+    hint.classList.add("hidden");
+    return;
+  }
+  hint.textContent = text;
+  hint.classList.remove("hidden");
+}
+
+// setFieldError 控件级错误态：.is-error + aria-invalid（输入时由监听清除）
+function setFieldError(el, on) {
+  if (!el) return;
+  el.classList.toggle("is-error", !!on);
+  if (on) el.setAttribute("aria-invalid", "true");
+  else el.removeAttribute("aria-invalid");
+}
+
+// clearFormErrors 清空容器内全部错误态
+function clearFormErrors(root) {
+  root.querySelectorAll(".is-error").forEach((el) => setFieldError(el, false));
+}
+
+// maybePrefillFromCatalog 添加模式下供应商标识命中内置目录时自动带入 Base URL
+// 与 API 格式：只补空缺，不覆盖已填内容，带入情况写进提示行
+async function maybePrefillFromCatalog() {
+  const provider = $("#mf-provider").value.trim().toLowerCase();
+  if (!provider) return;
+  let providers;
+  try {
+    providers = await loadProvidersCatalog();
+  } catch (_) {
+    return;
+  }
+  const p = providers.find((x) => x.id.toLowerCase() === provider);
+  const bits = [];
+  if (p && p.baseUrl && !$("#mf-baseurl").value.trim()) {
+    $("#mf-baseurl").value = p.baseUrl;
+    bits.push("Base URL 已按目录带入");
+  }
+  if (p && !mfApiTouched) {
+    try {
+      const models = await loadAllModelsCatalog();
+      const mine = models.find((x) => x.provider === p.id && x.api);
+      if (mine && $("#mf-api").value !== mine.api) {
+        $("#mf-api").value = mine.api;
+        bits.push("API 格式已按目录带入");
+      }
+    } catch (_) { /* 目录拉取失败不影响手填 */ }
+  }
+  if (bits.length) setModelFormHint(bits.join("，") + "；仍可手动修改。");
+}
+
 function saveModelForm(orig) {
   const provider = $("#mf-provider").value.trim();
   const id = $("#mf-id").value.trim();
-  if (!provider || !id) {
-    setStatusText("provider 和模型 ID 不能为空", true);
+  const baseUrl = $("#mf-baseurl").value.trim();
+  // 内联校验：缺啥标啥，首个错误控件聚焦
+  let bad = null;
+  if (!provider) bad = $("#mf-provider");
+  else if (/[\s/]/.test(provider)) bad = $("#mf-provider");
+  if (!bad && !id) bad = $("#mf-id");
+  if (bad) {
+    setFieldError(bad, true);
+    bad.focus();
+    setModelFormHint(/[\s/]/.test(provider) ? "供应商标识不能包含空格或斜杠。" : "请填写供应商标识与模型 ID。");
     return;
   }
+  // 目录外的自定义供应商必须有端点；目录内厂商可留空走默认端点
+  const known = providersCatalogCache.some((p) => p.id.toLowerCase() === provider.toLowerCase());
+  if (!orig && !known && !baseUrl) {
+    setFieldError($("#mf-baseurl"), true);
+    $("#mf-baseurl").focus();
+    setModelFormHint("自定义供应商需要填写 Base URL（目录内厂商可留空，自动使用默认端点）。");
+    return;
+  }
+  setModelFormHint("");
   const input = [];
   if ($("#mf-in-text").checked) input.push("text");
   if ($("#mf-in-image").checked) input.push("image");
@@ -3457,7 +3588,7 @@ function saveModelForm(orig) {
     name: id,
     api: $("#mf-api").value,
     provider: provider,
-    baseUrl: $("#mf-baseurl").value.trim(),
+    baseUrl: baseUrl,
     contextWindow: parseInt($("#mf-ctx").value, 10) || 0,
     maxTokens: parseInt($("#mf-max").value, 10) || 0,
     input: input,
@@ -3484,6 +3615,454 @@ function saveModelForm(orig) {
       fetchStatus();
     })
     .catch((e) => setStatusText(String(e.message || e), true));
+}
+
+/* ---------------- 添加供应商向导（设置 → 模型 tab 入口） ----------------
+   目录选厂商 → 凭据与模型 → 完成，与首跑向导同一交互骨架：内置厂商只补 key
+   （目录模型自动可用），自定义厂商单列紧凑表单一次填完；写路径复用
+   auth/models API，保存即热生效。 */
+
+const pwState = {
+  step: 1, provider: null, custom: false, name: "", key: "",
+  baseUrl: "", modelId: "", apiType: "openai-completions",
+  ctx: "", max: "", vision: false, reasoning: false, modelSpec: "",
+  elName: null, elBaseUrl: null, elModelId: null, elKey: null,
+};
+
+function openProviderWizard() {
+  Object.assign(pwState, {
+    step: 1, provider: null, custom: false, name: "", key: "",
+    baseUrl: "", modelId: "", apiType: "openai-completions",
+    ctx: "", max: "", vision: false, reasoning: false, modelSpec: "",
+    elName: null, elBaseUrl: null, elModelId: null, elKey: null,
+  });
+  renderProviderWizard();
+  $("#provider-wizard").classList.remove("hidden");
+}
+
+function closeProviderWizard() {
+  $("#provider-wizard").classList.add("hidden");
+}
+
+function renderProviderWizard() {
+  const body = $("#pw-body");
+  body.textContent = "";
+  body.appendChild(pwStepBar(pwState.step));
+  const pane = document.createElement("div");
+  pane.className = "pw-pane";
+  body.appendChild(pane);
+  if (pwState.step === 1) renderPwProviders(pane);
+  else if (pwState.step === 2) renderPwCredentials(pane);
+  else renderPwDone(pane);
+}
+
+// pwStepBar 步骤指示条（三步：选厂商 / 凭据与模型 / 完成）
+function pwStepBar(cur) {
+  const bar = document.createElement("div");
+  bar.className = "setup-steps";
+  for (const [i, label] of ["选厂商", "凭据与模型", "完成"].entries()) {
+    const s = document.createElement("span");
+    s.className = "setup-step" + (i + 1 === cur ? " current" : "") + (i + 1 < cur ? " done" : "");
+    s.textContent = i + 1 + ". " + label;
+    bar.appendChild(s);
+  }
+  return bar;
+}
+
+// pwField 单行输入字段：写入 pwState 并暴露元素引用（校验时标错误态）
+function pwField(labelText, placeholder, onInput, type) {
+  const field = document.createElement("label");
+  field.className = "setup-field";
+  const span = document.createElement("span");
+  span.textContent = labelText;
+  const input = document.createElement("input");
+  input.type = type || "text";
+  input.placeholder = placeholder;
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  input.addEventListener("input", () => {
+    onInput(input.value);
+    setFieldError(input, false);
+  });
+  field.appendChild(span);
+  field.appendChild(input);
+  return { field, input };
+}
+
+// pwKeyField API key 输入行（password，等宽点阵）
+function pwKeyField() {
+  const f = pwField("API key", "sk-…", (v) => (pwState.key = v.trim()), "password");
+  pwState.elKey = f.input;
+  return f.field;
+}
+
+// renderPwProviders 第①步：内置厂商宫格（已配密钥排前）+ 自定义入口
+function renderPwProviders(pane) {
+  const hint = document.createElement("p");
+  hint.className = "muted";
+  hint.textContent = "从内置厂商目录选择（只需粘贴 API key），或添加自定义 OpenAI 兼容服务。";
+  pane.appendChild(hint);
+  const grid = document.createElement("div");
+  grid.className = "setup-providers";
+  const loading = document.createElement("div");
+  loading.className = "loading-line";
+  loading.textContent = "加载厂商目录…";
+  grid.appendChild(loading);
+  pane.appendChild(grid);
+  loadProvidersCatalog()
+    .then((providers) => {
+      if ($("#provider-wizard").classList.contains("hidden")) return; // 向导已关闭
+      grid.textContent = "";
+      const sorted = providers.slice().sort((a, b) => (b.keyConfigured ? 1 : 0) - (a.keyConfigured ? 1 : 0));
+      for (const p of sorted) {
+        if (p.id === "local" || p.builtin === false) continue; // 向导只列内置厂商，自定义条目走下方入口
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "setup-provider";
+        if (p.keyConfigured) {
+          const ok = document.createElement("span");
+          ok.className = "menu-badge";
+          ok.textContent = "已配密钥";
+          btn.appendChild(ok);
+        }
+        const name = document.createElement("span");
+        name.textContent = p.name || p.id;
+        btn.appendChild(name);
+        btn.addEventListener("click", () => {
+          pwState.provider = p;
+          pwState.custom = false;
+          pwState.step = 2;
+          renderProviderWizard();
+        });
+        grid.appendChild(btn);
+      }
+      const custom = document.createElement("button");
+      custom.type = "button";
+      custom.className = "setup-provider setup-provider-custom";
+      custom.textContent = "自定义 OpenAI 兼容服务";
+      custom.title = "聚合站 / 自建网关：Base URL、模型与密钥一次配完";
+      custom.addEventListener("click", () => {
+        pwState.custom = true;
+        pwState.provider = null;
+        pwState.step = 2;
+        renderProviderWizard();
+      });
+      grid.appendChild(custom);
+    })
+    .catch((e) => {
+      grid.textContent = "";
+      const err = document.createElement("p");
+      err.className = "error";
+      err.textContent = "加载厂商目录失败：" + (e.message || e);
+      grid.appendChild(err);
+    });
+}
+
+// renderPwCredentials 第②步：内置厂商补 key（附端点提示、模型预览与目录外
+// 模型入口）；自定义厂商走单列紧凑表单
+function renderPwCredentials(pane) {
+  if (pwState.custom) return renderPwCustomForm(pane);
+  const p = pwState.provider;
+  const sub = document.createElement("p");
+  sub.className = "muted";
+  sub.textContent = "粘贴 " + (p.name || p.id) + " 的 API key，保存后立即热生效。";
+  pane.appendChild(sub);
+
+  const form = document.createElement("div");
+  form.className = "setup-form";
+  form.appendChild(pwKeyField());
+  pane.appendChild(form);
+
+  // 端点与环境变量兜底提示
+  const note = document.createElement("p");
+  note.className = "muted setup-note";
+  const bits = [];
+  if (p.baseUrl) bits.push("端点 " + p.baseUrl + " 已按厂商自动使用，无需填写");
+  if ((p.envKeys || []).length) bits.push("也可改用环境变量 " + p.envKeys.join(" / "));
+  note.textContent = bits.join("；");
+  pane.appendChild(note);
+
+  // 该厂商的内置模型预览：保存 key 后即可用的清单
+  const preview = document.createElement("div");
+  preview.className = "pw-preview";
+  const pvTitle = document.createElement("div");
+  pvTitle.className = "mesh-section-title";
+  pvTitle.textContent = "将启用的内置模型";
+  preview.appendChild(pvTitle);
+  const pvLoading = document.createElement("div");
+  pvLoading.className = "loading-line";
+  pvLoading.textContent = "加载模型目录…";
+  preview.appendChild(pvLoading);
+  pane.appendChild(preview);
+  loadAllModelsCatalog()
+    .then((models) => {
+      if ($("#provider-wizard").classList.contains("hidden")) return;
+      pvLoading.remove();
+      const mine = models.filter((m) => m.provider === p.id);
+      if (!mine.length) {
+        const none = document.createElement("p");
+        none.className = "muted";
+        none.textContent = "该厂商暂无内置模型，保存密钥后可在「添加模型」里手动录入。";
+        preview.appendChild(none);
+        return;
+      }
+      const chips = document.createElement("div");
+      chips.className = "pw-model-chips";
+      for (const m of mine) {
+        const chip = document.createElement("span");
+        chip.className = "pw-model-chip";
+        chip.textContent = m.id;
+        chips.appendChild(chip);
+      }
+      preview.appendChild(chips);
+    })
+    .catch(() => pvLoading.remove());
+
+  // 目录里没有要用的模型 → 直接进添加模型表单（供应商标识已预填）
+  const extra = document.createElement("button");
+  extra.type = "button";
+  extra.className = "ghost-btn pw-extra";
+  extra.textContent = "目录里没有要用的模型？手动添加 →";
+  extra.addEventListener("click", () => {
+    closeProviderWizard();
+    settingsModelProvider = p.id;
+    openModelForm(null);
+  });
+  pane.appendChild(extra);
+  const warn = document.createElement("p");
+  warn.className = "pw-warn hidden";
+  pane.appendChild(warn);
+  pane.appendChild(pwNav("保存密钥并启用", applyProviderWizard));
+}
+
+// renderPwCustomForm 自定义厂商单列表单：标识 / Base URL / API 格式 / 模型 ID
+// + 折叠高级项（合理默认），密钥一并保存；字段即时校验
+function renderPwCustomForm(pane) {
+  const sub = document.createElement("p");
+  sub.className = "muted";
+  sub.textContent = "聚合站 / 自建网关：Base URL 与模型 ID 一次配完，保存即热生效。";
+  pane.appendChild(sub);
+  const form = document.createElement("div");
+  form.className = "setup-form";
+  const nameF = pwField("供应商标识（provider）", "如 my-gateway，字母数字与连字符", (v) => (pwState.name = v.trim().toLowerCase()));
+  pwState.elName = nameF.input;
+  form.appendChild(nameF.field);
+  const urlF = pwField("Base URL", "https://api.example.com/v1", (v) => (pwState.baseUrl = v.trim()));
+  pwState.elBaseUrl = urlF.input;
+  form.appendChild(urlF.field);
+  const apiRow = document.createElement("label");
+  apiRow.className = "setup-field";
+  const apiSpan = document.createElement("span");
+  apiSpan.textContent = "API 格式";
+  const apiSel = createSelect({
+    options: [
+      ["openai-completions", "Chat Completions（最常见）"],
+      ["openai-responses", "OpenAI Responses"],
+      ["anthropic-messages", "Anthropic Messages"],
+    ],
+    value: pwState.apiType,
+    searchable: false,
+  });
+  apiSel.addEventListener("change", () => {
+    pwState.apiType = apiSel.value;
+    setFieldError(apiSel, false);
+  });
+  apiRow.appendChild(apiSpan);
+  apiRow.appendChild(apiSel);
+  form.appendChild(apiRow);
+  const idF = pwField("模型 ID", "服务商标明的模型名，如 deepseek-v4", (v) => (pwState.modelId = v.trim()));
+  pwState.elModelId = idF.input;
+  form.appendChild(idF.field);
+  // 高级项折叠：上下文 / 最大输出 / 视觉 / 推理（有合理默认，多数场景不用动）
+  const adv = document.createElement("details");
+  adv.className = "pw-advanced";
+  const advSummary = document.createElement("summary");
+  advSummary.textContent = "高级选项（可选）";
+  adv.appendChild(advSummary);
+  const advGrid = document.createElement("div");
+  advGrid.className = "pw-adv-grid";
+  advGrid.appendChild(pwField("上下文窗口（tokens）", "默认 128000", (v) => (pwState.ctx = v.trim())).field);
+  advGrid.appendChild(pwField("最大输出（tokens）", "默认 8192", (v) => (pwState.max = v.trim())).field);
+  const checks = document.createElement("div");
+  checks.className = "form-row";
+  const img = document.createElement("label");
+  img.className = "form-check";
+  const imgCk = document.createElement("input");
+  imgCk.type = "checkbox";
+  imgCk.checked = pwState.vision;
+  imgCk.addEventListener("change", () => (pwState.vision = imgCk.checked));
+  img.appendChild(imgCk);
+  img.appendChild(document.createTextNode(" 支持图片（视觉）"));
+  const rsn = document.createElement("label");
+  rsn.className = "form-check";
+  const rsnCk = document.createElement("input");
+  rsnCk.type = "checkbox";
+  rsnCk.checked = pwState.reasoning;
+  rsnCk.addEventListener("change", () => (pwState.reasoning = rsnCk.checked));
+  rsn.appendChild(rsnCk);
+  rsn.appendChild(document.createTextNode(" 推理模型"));
+  checks.append(img, rsn);
+  advGrid.appendChild(checks);
+  adv.appendChild(advGrid);
+  form.appendChild(adv);
+  form.appendChild(pwKeyField());
+  pane.appendChild(form);
+  const warn = document.createElement("p");
+  warn.className = "pw-warn hidden";
+  pane.appendChild(warn);
+  pane.appendChild(pwNav("保存并启用", applyProviderWizard));
+}
+
+// pwNav 向导底部按钮行（返回 / 主按钮，保存期间主按钮转加载态）
+function pwNav(primaryText, onPrimary) {
+  const row = document.createElement("div");
+  row.className = "setup-nav";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.textContent = "上一步";
+  back.addEventListener("click", () => {
+    pwState.step = 1;
+    renderProviderWizard();
+  });
+  row.appendChild(back);
+  const next = document.createElement("button");
+  next.type = "button";
+  next.className = "primary";
+  next.textContent = primaryText;
+  next.addEventListener("click", () => onPrimary(next));
+  row.appendChild(next);
+  return row;
+}
+
+// applyProviderWizard 校验并写入：内置只写 auth，自定义先写模型再写 auth；
+// 保存期间按钮转加载态，失败内联提示
+async function applyProviderWizard(btn) {
+  const warn = $("#pw-body .pw-warn");
+  const showWarn = (msg) => {
+    if (!warn) {
+      setStatusText(msg, true);
+      return;
+    }
+    warn.textContent = msg;
+    warn.classList.remove("hidden");
+  };
+  if (pwState.custom) {
+    if (!pwState.name || /[^\w-]/.test(pwState.name)) {
+      setFieldError(pwState.elName, true);
+      pwState.elName && pwState.elName.focus();
+      return showWarn("供应商标识只能包含字母、数字、下划线与连字符。");
+    }
+    if (!/^https?:\/\//.test(pwState.baseUrl)) {
+      setFieldError(pwState.elBaseUrl, true);
+      pwState.elBaseUrl && pwState.elBaseUrl.focus();
+      return showWarn("Base URL 需以 http:// 或 https:// 开头。");
+    }
+    if (!pwState.modelId) {
+      setFieldError(pwState.elModelId, true);
+      pwState.elModelId && pwState.elModelId.focus();
+      return showWarn("请填写模型 ID。");
+    }
+  }
+  if (!pwState.key) {
+    setFieldError(pwState.elKey, true);
+    pwState.elKey && pwState.elKey.focus();
+    return showWarn("请先粘贴 API key。");
+  }
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = "保存中…";
+  try {
+    if (pwState.custom) {
+      const def = {
+        id: pwState.modelId, name: pwState.modelId, api: pwState.apiType,
+        provider: pwState.name, baseUrl: pwState.baseUrl,
+        contextWindow: parseInt(pwState.ctx, 10) || 128000,
+        maxTokens: parseInt(pwState.max, 10) || 8192,
+        input: pwState.vision ? ["text", "image"] : ["text"],
+        reasoning: pwState.reasoning,
+      };
+      const r = await api("/api/config/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(def),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || "保存模型失败");
+      pwState.modelSpec = pwState.name + "/" + pwState.modelId;
+      settingsModelProvider = pwState.name; // 保存后模型 tab 聚焦新供应商
+    }
+    const provider = pwState.custom ? pwState.name : pwState.provider.id;
+    const ar = await api("/api/config/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider, key: pwState.key }),
+    });
+    if (!ar.ok) throw new Error((await ar.json()).error || "保存密钥失败");
+    pwState.step = 3;
+    renderProviderWizard();
+    loadSettingsModels();
+    loadModels();
+    fetchStatus();
+    setStatusText("供应商已启用：" + provider);
+  } catch (e) {
+    showWarn("保存失败：" + (e.message || e));
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+// renderPwDone 第③步：结果摘要 + 可选设为默认模型（从新可用模型里选）
+function renderPwDone(pane) {
+  const name = pwState.custom ? pwState.name : (pwState.provider.name || pwState.provider.id);
+  const ok = document.createElement("p");
+  ok.textContent = "✅ 供应商已启用：" + name;
+  pane.appendChild(ok);
+  const sub = document.createElement("p");
+  sub.className = "muted setup-note";
+  sub.textContent = pwState.custom
+    ? "模型已写入 models.json，密钥已存入 auth.json，即刻可用。"
+    : "密钥已保存；目录内置模型即刻可用，无需单独添加。可在「密钥」页随时管理。";
+  pane.appendChild(sub);
+  // 可选：设为默认模型
+  const row = document.createElement("div");
+  row.className = "pw-default-row";
+  const label = document.createElement("span");
+  label.textContent = "设为默认模型（可选）";
+  row.appendChild(label);
+  const sel = createSelect({ placeholder: "选择模型…", searchable: true });
+  loadAllModelsCatalog()
+    .then((models) => {
+      const prov = pwState.custom ? pwState.name : pwState.provider.id;
+      const opts = models
+        .filter((m) => m.available !== false && m.provider === prov)
+        .map((m) => [m.spec, m.spec]);
+      sel.setOptions(opts);
+      if (pwState.modelSpec && opts.some((o) => o[0] === pwState.modelSpec)) sel.value = pwState.modelSpec;
+    })
+    .catch(() => {});
+  row.appendChild(sel);
+  pane.appendChild(row);
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+  const done = document.createElement("button");
+  done.type = "button";
+  done.textContent = "完成";
+  done.addEventListener("click", closeProviderWizard);
+  const apply = document.createElement("button");
+  apply.type = "button";
+  apply.className = "primary";
+  apply.textContent = "设为默认并完成";
+  apply.addEventListener("click", async () => {
+    if (!sel.value) return;
+    try {
+      await applyDefaultModel(sel.value, true);
+      loadSettingsModels(); // 默认模型条即时回显，不等下次渲染
+      closeProviderWizard();
+    } catch (e) {
+      setStatusText(String(e.message || e), true);
+    }
+  });
+  actions.append(done, apply);
+  pane.appendChild(actions);
 }
 
 /* ---------------- 首跑配置向导与密钥管理 ---------------- */
@@ -3525,11 +4104,16 @@ function closeSetup() {
   $("#setup").textContent = "";
 }
 
-// loadProvidersCatalog 内置 provider 目录（含密钥就绪态与环境变量名）
+// loadProvidersCatalog 内置 provider 目录（含密钥就绪态与环境变量名）；
+// 最近一次快照同时留在 providersCatalogCache 供模型表单校验/预填复用
+let providersCatalogCache = [];
 function loadProvidersCatalog() {
   return api("/api/config/providers", { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : { providers: [] }))
-    .then((j) => j.providers || []);
+    .then((j) => {
+      providersCatalogCache = j.providers || [];
+      return providersCatalogCache;
+    });
 }
 
 // loadAllModelsCatalog 全模型目录（?all=1，向导选默认模型用）
@@ -3586,7 +4170,7 @@ function renderWizardProviders(body) {
     // 有 key 的排前面且默认选中（用户已备好钥匙的服务商优先）
     const sorted = providers.slice().sort((a, b) => (b.keyConfigured ? 1 : 0) - (a.keyConfigured ? 1 : 0));
     for (const p of sorted) {
-      if (p.id === "local") continue;
+      if (p.id === "local" || p.builtin === false) continue; // 首跑向导只列内置厂商
       const btn = document.createElement("button");
       btn.className = "setup-provider";
       if (p.keyConfigured) {
@@ -3638,13 +4222,15 @@ function renderWizardKey(body) {
     row.className = "setup-field";
     const span = document.createElement("span");
     span.textContent = "API 格式";
-    const sel = document.createElement("select");
-    for (const [v, t] of [["openai-completions", "Chat Completions"], ["openai-responses", "OpenAI Responses"], ["anthropic-messages", "Anthropic Messages"]]) {
-      const opt = document.createElement("option");
-      opt.value = v;
-      opt.textContent = t;
-      sel.appendChild(opt);
-    }
+    const sel = createSelect({
+      options: [
+        ["openai-completions", "Chat Completions"],
+        ["openai-responses", "OpenAI Responses"],
+        ["anthropic-messages", "Anthropic Messages"],
+      ],
+      value: wizardState.apiType,
+      searchable: false,
+    });
     sel.addEventListener("change", () => (wizardState.apiType = sel.value));
     row.appendChild(span);
     row.appendChild(sel);
@@ -3810,17 +4396,10 @@ function openDefaultModelBanner() {
   const text = document.createElement("span");
   text.textContent = "选一个默认模型，新会话将默认使用它";
   bar.appendChild(text);
-  const sel = document.createElement("select");
+  const sel = createSelect({ placeholder: "选择模型…" });
   const fill = () => {
-    sel.textContent = "";
     loadAllModelsCatalog().then((models) => {
-      for (const m of models) {
-        if (m.available === false) continue;
-        const opt = document.createElement("option");
-        opt.value = m.spec;
-        opt.textContent = m.spec;
-        sel.appendChild(opt);
-      }
+      sel.setOptions(models.filter((m) => m.available !== false).map((m) => m.spec));
     });
   };
   fill();
@@ -3931,7 +4510,7 @@ function loadSettingsAdvisor() {
   const tab = state.settingsTab;
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   api("/api/config/settings", { credentials: "same-origin" })
@@ -4015,17 +4594,8 @@ function renderSettingsAdvisor(cfg, fullSettings) {
     i.min = min == null ? 0 : min;
     return i;
   };
-  const select = (value, options) => {
-    const s = document.createElement("select");
-    for (const o of options) {
-      const opt = document.createElement("option");
-      opt.value = o.v;
-      opt.textContent = o.t;
-      s.appendChild(opt);
-    }
-    s.value = value || options[0].v;
-    return s;
-  };
+  const select = (value, options) =>
+    createSelect({ options: options.map((o) => [o.v, o.t]), value: value || options[0].v });
 
   const modelIn = textInput(cfg.model, "provider/model[:thinking]，如 openai/gpt-5.2:medium");
   wrap.appendChild(field("顾问模型", modelIn));
@@ -4125,7 +4695,7 @@ function loadSettingsKeys() {
   const tab = state.settingsTab;
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   Promise.all([
@@ -4229,7 +4799,7 @@ function keyRow(p, authEntry, count, models, providers) {
   del.textContent = "删除";
   if (authEntry) {
     del.addEventListener("click", async () => {
-      if (!(await confirmDialog("删除 " + (p.name || p.id) + " 的密钥？"))) return;
+      if (!(await confirmDialog("删除 " + (p.name || p.id) + " 的密钥？", { danger: true, confirmText: "删除" }))) return;
       del.disabled = true;
       api("/api/config/auth/" + encodeURIComponent(p.id), { method: "DELETE" })
         .then(async (r) => {
@@ -4257,19 +4827,12 @@ function openKeyForm(panel, providers, models, preset) {
   document.querySelectorAll(".key-form").forEach((f) => f.remove());
   const form = document.createElement("div");
   form.className = "key-form";
-  const provSel = document.createElement("select");
-  let customIdx = providers.length;
-  for (const [i, p] of providers.entries()) {
-    const opt = document.createElement("option");
-    opt.value = p.id;
-    opt.textContent = (p.name || p.id) + (p.keyConfigured ? "（已配置）" : "");
-    if (preset && preset.id === p.id) opt.selected = true;
-    provSel.appendChild(opt);
-  }
-  const customOpt = document.createElement("option");
-  customOpt.value = "__custom__";
-  customOpt.textContent = "自定义 provider…";
-  provSel.appendChild(customOpt);
+  const provSel = createSelect({
+    options: providers
+      .map((p) => [p.id, (p.name || p.id) + (p.keyConfigured ? "（已配置）" : "")])
+      .concat([["__custom__", "自定义 provider…"]]),
+    value: preset ? preset.id : "",
+  });
   const customName = document.createElement("input");
   customName.placeholder = "自定义 provider 标识（如 my-gateway）";
   customName.spellcheck = false;
@@ -4325,6 +4888,7 @@ function openKeyForm(panel, providers, models, preset) {
   form.appendChild(keyInput);
   form.appendChild(actions);
   panel.appendChild(form);
+  form.scrollIntoView({ block: "nearest" });
 }
 
 /* ---------------- 设置中心：定时任务面板 ---------------- */
@@ -4336,7 +4900,7 @@ function loadSettingsAuto() {
   const tab = state.settingsTab;
   body.textContent = "";
   const loading = document.createElement("div");
-  loading.className = "mesh-muted";
+  loading.className = "loading-line";
   loading.textContent = "加载中…";
   body.appendChild(loading);
   api("/api/automations", { credentials: "same-origin" })
@@ -4495,7 +5059,7 @@ function autoCard(c, reload) {
   const del = document.createElement("button");
   del.textContent = "删除";
   del.addEventListener("click", async () => {
-    if (!(await confirmDialog("删除定时任务「" + (c.title || c.id) + "」？"))) return;
+    if (!(await confirmDialog("删除定时任务「" + (c.title || c.id) + "」？", { danger: true, confirmText: "删除" }))) return;
     del.disabled = true;
     api("/api/automations/" + encodeURIComponent(c.id), { method: "DELETE" })
       .then(async (r) => {
@@ -4580,13 +5144,14 @@ function openAutoForm(panel, onSaved) {
   field("Prompt", promptInput);
 
   // 调度参数区：类型切换显示对应输入
-  const kindSel = document.createElement("select");
-  for (const [v, t] of [["interval", "固定间隔（每 N 分钟/小时/…）"], ["delay", "一次性延时（N 分钟后）"], ["cron", "cron（用户点名的墙钟时刻）"]]) {
-    const opt = document.createElement("option");
-    opt.value = v;
-    opt.textContent = t;
-    kindSel.appendChild(opt);
-  }
+  const kindSel = createSelect({
+    options: [
+      ["interval", "固定间隔（每 N 分钟/小时/…）"],
+      ["delay", "一次性延时（N 分钟后）"],
+      ["cron", "cron（用户点名的墙钟时刻）"],
+    ],
+    searchable: false,
+  });
   const kindRow = document.createElement("label");
   kindRow.className = "setup-field";
   const kindSpan = document.createElement("span");
@@ -4613,13 +5178,10 @@ function openAutoForm(panel, onSaved) {
       step.type = "number";
       step.min = 1;
       step.value = 20;
-      const unit = document.createElement("select");
-      for (const [v, t] of [["minute", "分钟"], ["hour", "小时"], ["day", "天"], ["week", "周"], ["month", "月"]]) {
-        const opt = document.createElement("option");
-        opt.value = v;
-        opt.textContent = t;
-        unit.appendChild(opt);
-      }
+      const unit = createSelect({
+        options: [["minute", "分钟"], ["hour", "小时"], ["day", "天"], ["week", "周"], ["month", "月"]],
+        searchable: false,
+      });
       const at = document.createElement("input");
       at.placeholder = "09:00（天/周/月级可选）";
       const row = document.createElement("div");
@@ -4653,27 +5215,16 @@ function openAutoForm(panel, onSaved) {
   adv.appendChild(advSum);
   const cwdInput = document.createElement("input");
   cwdInput.placeholder = "默认当前目录";
-  const modelSel = document.createElement("select");
-  const modelDefOpt = document.createElement("option");
-  modelDefOpt.value = "";
-  modelDefOpt.textContent = "跟随全局默认模型";
-  modelSel.appendChild(modelDefOpt);
+  const modelSel = createSelect({ options: [["", "跟随全局默认模型"]], searchable: false });
   loadAllModelsCatalog().then((models) => {
-    for (const m of models) {
-      if (m.available === false) continue;
-      const opt = document.createElement("option");
-      opt.value = m.spec;
-      opt.textContent = m.spec;
-      modelSel.appendChild(opt);
-    }
+    modelSel.setOptions(
+      [["", "跟随全局默认模型"]].concat(models.filter((m) => m.available !== false).map((m) => m.spec)),
+    );
   }).catch(() => {});
-  const levelSel = document.createElement("select");
-  for (const [v, t] of [["full", "full（全量工具）"], ["write", "write（无 bash）"], ["readonly", "readonly（只读）"]]) {
-    const opt = document.createElement("option");
-    opt.value = v;
-    opt.textContent = t;
-    levelSel.appendChild(opt);
-  }
+  const levelSel = createSelect({
+    options: [["full", "full（全量工具）"], ["write", "write（无 bash）"], ["readonly", "readonly（只读）"]],
+    searchable: false,
+  });
   const maxRunsInput = document.createElement("input");
   maxRunsInput.type = "number";
   maxRunsInput.min = 0;
@@ -5074,15 +5625,7 @@ const autoDecisionOpts = [
 ];
 
 function permSelect(cur, opts) {
-  const sel = document.createElement("select");
-  for (const [v, label] of opts || permDecisionOpts) {
-    const o = document.createElement("option");
-    o.value = v;
-    o.textContent = label;
-    if ((cur || "") === v) o.selected = true;
-    sel.appendChild(o);
-  }
-  return sel;
+  return createSelect({ options: opts || permDecisionOpts, value: cur || "", searchable: false });
 }
 
 function permRuleRows(list, isBash) {
@@ -5118,8 +5661,9 @@ function permRuleRows(list, isBash) {
     collect() {
       const out = [];
       for (const row of rows) {
-        const [pat, dec] = row.querySelectorAll("input, select");
-        if (pat.value.trim()) out.push({ pattern: pat.value.trim(), decision: dec.value || "" });
+        const pat = row.querySelector("input");
+        const dec = row.querySelector(".ui-select");
+        if (pat && pat.value.trim()) out.push({ pattern: pat.value.trim(), decision: (dec && dec.value) || "" });
       }
       return out;
     },
@@ -5182,16 +5726,11 @@ async function loadSettingsPerm() {
   }
   const llmSw = dswitch(llm.enabled);
   sec2.appendChild(drow("LLM 审批", "无人值守时用 LLM 审批 ask 决策", llmSw.el));
-  const llmModelSel = document.createElement("select");
-  llmModelSel.append(new Option("会话模型（默认）", ""));
-  let llmCurInList = llm.model === "" || llm.model == null;
-  for (const m of models) {
-    const label = m.name && m.name !== m.id ? m.name + " · " + m.spec : m.spec;
-    const o = new Option(label, m.spec);
-    if (llm.model === m.spec) { o.selected = true; llmCurInList = true; }
-    llmModelSel.append(o);
-  }
-  if (!llmCurInList && llm.model) llmModelSel.append(new Option(llm.model, llm.model, true, true));
+  const llmOpts = [["", "会话模型（默认）"]].concat(
+    models.map((m) => [m.spec, m.name && m.name !== m.id ? m.name + " · " + m.spec : m.spec]),
+  );
+  if (llm.model && !llmOpts.some((o) => o[0] === llm.model)) llmOpts.push([llm.model, llm.model]);
+  const llmModelSel = createSelect({ options: llmOpts, value: llm.model || "", searchable: false });
   sec2.appendChild(drow("审批模型", "无人值守 LLM 审批所用模型", llmModelSel));
   const humanOnly = document.createElement("textarea");
   humanOnly.className = "dtextarea";

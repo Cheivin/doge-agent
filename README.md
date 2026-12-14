@@ -73,11 +73,11 @@ make build && ./dist/doge --version
 
 # OpenAI 兼容服务（DeepSeek / Qwen / Moonshot / GLM 等）
 export DEEPSEEK_API_KEY=sk-...
-doge --model deepseek/deepseek-chat
+doge --model deepseek/deepseek-v4-pro
 
 # Anthropic
 export ANTHROPIC_API_KEY=sk-ant-...
-doge --model anthropic/claude-sonnet-4-5
+doge --model anthropic/claude-sonnet-5-5
 
 # 非交互模式（注意：-p 是 bool 开关，--model 等选项放在消息前面）
 doge --model openai/gpt-5.2 -p "介绍一下这个仓库"

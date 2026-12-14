@@ -70,17 +70,11 @@
 .drow-label { width: 260px; flex: none; font-size: 13px; color: var(--fg-dim); }
 .drow-label .dsub { display: block; font-size: 11px; color: var(--fg-faint); margin-top: 2px; font-family: var(--mono); }
 .drow-ctrl { flex: 1; display: flex; align-items: center; min-width: 0; }
-.drow-ctrl select,
-.drow-ctrl input[type="number"],
-.drow-ctrl input[type="text"] {
+/* 控件外观由共享控件层统一，这里只定尺寸 */
+.drow-ctrl input,
+.drow-ctrl .ui-select {
   width: 220px;
-  background: var(--bg-elev2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  color: var(--fg);
 }
-.drow-ctrl input:focus, .drow-ctrl select:focus { border-color: var(--accent-dim); }
 .drow-ctrl .dtextarea { width: 100%; }
 
 .dswitch { position: relative; width: 40px; height: 22px; flex: none; display: inline-block; }
@@ -108,16 +102,19 @@
   border-radius: 8px;
   padding: 8px 12px;
 }
+/* 规则行内编辑：无边框内联输入，聚焦才浮出控件底 */
 .drule-row input {
-  flex: 1; background: transparent; border: none; outline: none;
-  color: var(--fg); font-family: var(--mono); font-size: 12.5px; padding: 2px 4px;
+  flex: 1;
+  padding: 4px 6px;
+  background: transparent;
+  border-color: transparent;
+  font-family: var(--mono);
+  font-size: 12.5px;
 }
 .drule-row input::placeholder { color: var(--fg-faint); }
-.drule-row select {
-  width: 140px; flex: none; background: var(--bg-elev3);
-  border: 1px solid var(--border-2); border-radius: 6px;
-  padding: 5px 8px; color: var(--fg); font-size: 12.5px;
-}
+.drule-row input:hover:not(:disabled) { border-color: var(--ctl-border); }
+.drule-row input:focus { background: var(--ctl-bg); }
+.drule-row .ui-select { width: 140px; flex: none; }
 .drule-row button {
   flex: none; width: 26px; height: 26px; border-radius: 50%;
   background: transparent; border: none;
@@ -135,11 +132,6 @@
   min-height: 84px;
   font-family: var(--mono);
   font-size: 12px;
-  background: var(--bg-elev2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  color: var(--fg);
   resize: vertical;
 }
 

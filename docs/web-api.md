@@ -396,15 +396,16 @@ compaction/theme/shellPath/streamIdleSeconds/logLevel/web 等）。
 {
   "providers": [
     { "id": "openai", "name": "OpenAI", "baseUrl": "https://api.openai.com/v1",
-      "requiresKey": true, "envKeys": ["OPENAI_API_KEY"], "keyConfigured": false },
-    { "id": "local", "name": "Local", "requiresKey": false, "keyConfigured": true }
+      "requiresKey": true, "envKeys": ["OPENAI_API_KEY"], "keyConfigured": false, "builtin": true },
+    { "id": "local", "name": "Local", "requiresKey": false, "keyConfigured": true, "builtin": true }
   ]
 }
 ```
 
 `envKeys` 供向导展示"也可用环境变量 XXX"；`keyConfigured` = auth.json 有 key
-或环境变量已设（免密端点恒 true）。models.json 里出现过的自定义 provider
-也会追加在列表尾部。
+或环境变量已设（免密端点恒 true）；`builtin` 区分内置目录与 models.json 追加
+的自定义 provider（添加供应商向导只展示 `builtin: true`，密钥面板展示全部）。
+models.json 里出现过的自定义 provider 也会追加在列表尾部。
 
 #### GET /api/logs
 
@@ -937,9 +938,14 @@ error}`——完整转录即该 session 的会话 JSONL，台账只存摘要。
   "id": "deepseek-v4-flash",
   "api": "openai-completions",
   "contextWindow": 1000000,
-  "reasoning": true
+  "reasoning": true,
+  "thinkingLevels": ["low", "medium", "high"]
 }
 ```
+
+`thinkingLevels` 是模型 `thinkingLevelMap` 声明的档位（按规范序排列）；缺席表示
+未声明，UI 沿用内置 low/medium/high/xhigh。`POST /api/thinking` 白名单为
+`off|minimal|low|medium|high|xhigh`。
 
 ### 5.6 Message
 

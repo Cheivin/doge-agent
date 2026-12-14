@@ -2,6 +2,7 @@
    重连）。与 app/desktop/frontend/platform-desktop.js 导出同一 interface——共享
    UI 内核 app.js 经 /platform.js 引用本文件（app/internal/web 静态服务把
    /platform.js 改写到此处）。 */
+import { uiConfirm, uiPrompt } from "/widgets.js";
 
 // Per-window identity: this tab follows its own session. sessionStorage is
 // per-tab and survives reloads, so a refresh keeps the same id (and the same
@@ -77,9 +78,10 @@ export async function answerPermission(id, resp) {
   }
 }
 
-// confirm/prompt 走浏览器原生弹窗（对应桌面端 desktopModal 替身）
-export const confirmDialog = (msg) => Promise.resolve(window.confirm(msg));
-export const promptDialog = (msg, def) => Promise.resolve(window.prompt(msg, def == null ? "" : def));
+// confirm/prompt 走自绘模态（与桌面端 desktopModal 同一交互形态）；第二参
+// 传 { danger: true } 等选项，桌面端实现忽略未知参数
+export const confirmDialog = (msg, opts) => uiConfirm(msg, opts);
+export const promptDialog = (msg, def, opts) => uiPrompt(msg, def, opts);
 
 // caps 能力开关：web 端开放登录/多窗口仲裁；paging/permPolicy/meshControl
 // 的服务端端点已就绪，UI 侧待样式与信息架构对齐后再逐项打开（保持既有行为）

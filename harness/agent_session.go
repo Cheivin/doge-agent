@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -871,6 +872,56 @@ func (s *AgentSession) SetThinkingLevel(level string) error {
 		Type:          session.EntryThinkingLevelChange,
 		ThinkingLevel: level,
 	})
+}
+
+// ModelSummary 模型选择器条目（Web 端 ModelInfo 的终端子集）
+type ModelSummary struct {
+	Spec      string // provider/id 模型规格
+	Name      string // 展示名
+	Available bool   // 密钥或免密端点可用
+}
+
+// ListModels 可用模型列表（当前模型兜底追加），按 spec 排序；TUI /model 选择器与 Web /api/models 同口径
+func (s *AgentSession) ListModels() []ModelSummary {
+	seen := map[string]bool{}
+	var out []ModelSummary
+	for _, m := range s.ModelRuntime.Models.AvailableModels() {
+		spec := m.Provider + "/" + m.ID
+		seen[spec] = true
+		out = append(out, ModelSummary{Spec: spec, Name: m.Name, Available: true})
+	}
+	if cur := s.Agent.State().Model; cur != nil {
+		spec := cur.Provider + "/" + cur.ID
+		if !seen[spec] {
+			// 当前模型已不可用（如密钥被移除）时兜底追加，选择器不丢当前项
+			out = append(out, ModelSummary{Spec: spec, Name: cur.Name, Available: false})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Spec < out[j].Spec })
+	return out
+}
+
+// thinkingLevelOrder 规范档位顺序；未收录档位按字母序排在末尾
+var thinkingLevelOrder = map[string]int{"minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4}
+
+// DeclaredThinkingLevels 模型声明的思考档位（ThinkingLevelMap key，含 off），未声明返回 nil；
+// Web /api/models 与 TUI /thinking 选择器共用同一口径
+func DeclaredThinkingLevels(m *ai.Model) []string {
+	if len(m.ThinkingLevelMap) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(m.ThinkingLevelMap))
+	for k := range m.ThinkingLevelMap {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		oi, oj := thinkingLevelOrder[keys[i]], thinkingLevelOrder[keys[j]]
+		if oi != oj {
+			return oi < oj
+		}
+		return keys[i] < keys[j]
+	})
+	return keys
 }
 
 // ReloadConfig re-reads auth.json, models.json and permission.json from disk

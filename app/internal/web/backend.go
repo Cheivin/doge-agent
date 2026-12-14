@@ -152,6 +152,9 @@ type ModelInfo struct {
 	Reasoning     bool     `json:"reasoning"`
 	Input         []string `json:"input,omitempty"`     // 支持的输入类型 text/image
 	MaxTokens     int      `json:"maxTokens,omitempty"` // 单次输出上限
+	// ThinkingLevels 是模型声明的思考档位（ThinkingLevelMap 的 key，按规范序
+	// 排列）；nil 表示模型未声明档位，UI 沿用内置 low/medium/high/xhigh。
+	ThinkingLevels []string `json:"thinkingLevels,omitempty"`
 	// Available reports whether the model can stream right now (key resolved
 	// or keyless local). The active model appended as a fallback in ListModels
 	// carries false, so UIs can badge "未配置密钥" instead of pretending.
@@ -719,18 +722,24 @@ func (b *sessionBackend) HasUsableModel() bool {
 	return len(b.current().ModelRuntime.Models.AvailableModels()) > 0
 }
 
+// declaredThinkingLevels 模型声明的思考档位，口径在 harness 统一维护
+func declaredThinkingLevels(m *ai.Model) []string {
+	return harness.DeclaredThinkingLevels(m)
+}
+
 func modelInfo(m *ai.Model) ModelInfo {
 	return ModelInfo{
-		Spec:          m.Provider + "/" + m.ID,
-		Name:          m.Name,
-		Provider:      m.Provider,
-		ID:            m.ID,
-		API:           m.API,
-		ContextWindow: m.ContextWindow,
-		Reasoning:     m.Reasoning,
-		Input:         m.Input,
-		MaxTokens:     m.MaxTokens,
-		Available:     true,
+		Spec:           m.Provider + "/" + m.ID,
+		Name:           m.Name,
+		Provider:       m.Provider,
+		ID:             m.ID,
+		API:            m.API,
+		ContextWindow:  m.ContextWindow,
+		Reasoning:      m.Reasoning,
+		Input:          m.Input,
+		MaxTokens:      m.MaxTokens,
+		ThinkingLevels: declaredThinkingLevels(m),
+		Available:      true,
 	}
 }
 

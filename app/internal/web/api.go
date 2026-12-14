@@ -186,8 +186,9 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// thinkingLevels POST /api/thinking 接受的推理级别
-var thinkingLevels = map[string]bool{"minimal": true, "low": true, "medium": true, "high": true, "xhigh": true}
+// thinkingLevels POST /api/thinking 接受的推理级别（off 由模型 ThinkingLevelMap
+// 声明时才会出现在菜单，但白名单直接放行，档位生效与否由适配器判定）
+var thinkingLevels = map[string]bool{"off": true, "minimal": true, "low": true, "medium": true, "high": true, "xhigh": true}
 
 // handleThinking 调整推理级别（与 TUI /model spec:thinking 同一链路，会落
 // thinking_level_change entry）。
@@ -201,7 +202,7 @@ func (s *Server) handleThinking(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Level = strings.TrimSpace(req.Level)
 	if !thinkingLevels[req.Level] {
-		writeError(w, http.StatusBadRequest, "invalid thinking level (want minimal|low|medium|high|xhigh)")
+		writeError(w, http.StatusBadRequest, "invalid thinking level (want off|minimal|low|medium|high|xhigh)")
 		return
 	}
 	if err := s.backendFor(r).SetThinkingLevel(req.Level); err != nil {
