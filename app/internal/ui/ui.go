@@ -40,10 +40,26 @@ type sessItem struct {
 	label string
 }
 
+// pickModel is one entry of the /model picker.
+type pickModel struct {
+	spec      string // provider/id 模型规格
+	name      string // 展示名
+	available bool   // 密钥或免密端点可用
+	current   bool   // 当前激活模型
+}
+
+// pickLevel is one entry of the /thinking picker.
+type pickLevel struct {
+	level   string // 规范档位（off/low/…/xhigh）
+	label   string // 中文标签
+	current bool   // 当前生效档位
+}
+
 var cmdMenuItems = []cmdMenuItem{
 	{cmd: "/quit", desc: "退出"},
 	{cmd: "/exit", desc: "退出"},
-	{cmd: "/model", desc: "切换模型 provider/model[:级别]", needsArgs: true},
+	{cmd: "/model", desc: "切换模型（回车打开选择器）"},
+	{cmd: "/thinking", desc: "思考级别（回车打开档位菜单）"},
 	{cmd: "/compact", desc: "压缩上下文"},
 	{cmd: "/new", desc: "开始全新会话"},
 	{cmd: "/sessions", desc: "切换同目录历史会话"},
@@ -112,6 +128,9 @@ type sessionLike interface {
 	Abort()
 	Compact() error
 	SwitchModel(spec string) error
+	SetThinkingLevel(level string) error
+	// ListModels 可用模型列表（含兜底追加的当前模型），/model 选择器数据源
+	ListModels() []harness.ModelSummary
 	NewSession() error
 	OpenSession(id string) error // switch to a same-cwd historical session
 	DeleteSession(id string) error
@@ -200,6 +219,17 @@ type model struct {
 	// pendingDelete is the session id awaiting a second "d" press to confirm
 	// deletion in the picker.
 	pendingDelete string
+
+	// Model picker (/model): select a model to switch to.
+	modelPicker bool
+	modelItems  []pickModel
+	modelCursor int
+
+	// Thinking picker (/thinking): select a reasoning level for the current
+	// model.
+	thinkingPicker bool
+	thinkingItems  []pickLevel
+	thinkingCursor int
 
 	// showStats renders the /stats report as an overlay above the footer.
 	showStats bool
@@ -432,6 +462,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Toggle tool output expansion globally.
 			m.toggleAllTools()
 		case "enter":
+			if m.modelPicker {
+				m.applyModelPicker()
+				return m, nil
+			}
+			if m.thinkingPicker {
+				m.applyThinkingPicker()
+				return m, nil
+			}
 			if m.sessPicker {
 				m.applySessionPicker()
 				return m, nil
@@ -469,6 +507,30 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		case "up", "down":
+			if m.modelPicker {
+				if msg.String() == "up" {
+					m.modelCursor--
+				} else {
+					m.modelCursor++
+				}
+				n := len(m.modelItems)
+				if n > 0 {
+					m.modelCursor = (m.modelCursor + n) % n
+				}
+				return m, nil
+			}
+			if m.thinkingPicker {
+				if msg.String() == "up" {
+					m.thinkingCursor--
+				} else {
+					m.thinkingCursor++
+				}
+				n := len(m.thinkingItems)
+				if n > 0 {
+					m.thinkingCursor = (m.thinkingCursor + n) % n
+				}
+				return m, nil
+			}
 			if m.sessPicker {
 				m.pendingDelete = "" // moving on cancels the delete confirm
 				if msg.String() == "up" {
@@ -522,6 +584,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "esc":
 			// esc interrupts the current run (and closes the overlays).
+			if m.modelPicker {
+				m.modelPicker = false
+				return m, nil
+			}
+			if m.thinkingPicker {
+				m.thinkingPicker = false
+				return m, nil
+			}
 			if m.sessPicker {
 				m.sessPicker = false
 				m.pendingDelete = ""
@@ -748,7 +818,7 @@ func (m *model) runSlashCommand(line string) tea.Cmd {
 	case "/quit", "/exit":
 		return tea.Quit
 	case "/help":
-		m.status = "命令: /quit /exit /model <spec> /compact /new /sessions /open <id> /stats /reload /automations /help；/ 菜单内 Tab 补全；/sessions 内 d 删除"
+		m.status = "命令: /quit /exit /model /thinking /compact /new /sessions /open <id> /stats /reload /automations /help；/ 菜单内 Tab 补全；/sessions 内 d 删除；/model /thinking 也可带参数直达"
 	case "/reload":
 		if err := m.sess.ReloadConfig(); err != nil {
 			m.status = "✗ 重载配置失败: " + err.Error()
@@ -757,14 +827,43 @@ func (m *model) runSlashCommand(line string) tea.Cmd {
 		m.status = "✓ 已重载 models.json / auth.json / permission.json"
 	case "/model":
 		if args == "" {
-			m.status = "用法: /model <provider/model[:thinking]>"
+			if !m.loadModelPicker() {
+				m.status = "没有可用模型（先在设置里配置 provider/model）"
+			}
 			return nil
 		}
 		if err := m.sess.SwitchModel(args); err != nil {
 			m.status = "✗ " + err.Error()
 			return nil
 		}
-		m.status = "✓ 已切换模型"
+		m.status = "✓ 已切换模型 " + args
+	case "/thinking":
+		if args == "" {
+			m.loadThinkingPicker()
+			return nil
+		}
+		level := strings.ToLower(args)
+		items := m.thinkingLevelsFor()
+		valid := false
+		for _, it := range items {
+			if it.level == level {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			names := make([]string, len(items))
+			for i, it := range items {
+				names[i] = it.level
+			}
+			m.status = "✗ 未知思考级别 " + level + "（可用: " + strings.Join(names, " ") + "）"
+			return nil
+		}
+		if err := m.sess.SetThinkingLevel(level); err != nil {
+			m.status = "✗ " + err.Error()
+			return nil
+		}
+		m.status = "✓ 思考级别：" + thinkingLevelLabel(level)
 	case "/compact":
 		m.status = "压缩中…"
 		go func() {
@@ -966,6 +1065,119 @@ func (m *model) loadSessionPicker() bool {
 		m.status = fmt.Sprintf("远端任务会话 %d 个已隐藏（按 r 显示）", remoteHidden)
 	}
 	return true
+}
+
+// loadModelPicker (re)populates the /model picker; it reports whether any
+// model was listed. The cursor starts on the active model.
+func (m *model) loadModelPicker() bool {
+	summaries := m.sess.ListModels()
+	if len(summaries) == 0 {
+		return false
+	}
+	items := make([]pickModel, len(summaries))
+	cur := 0
+	for i, s := range summaries {
+		items[i] = pickModel{spec: s.Spec, name: s.Name, available: s.Available}
+		if rt := m.sess.AgentRuntime(); rt != nil {
+			if model := rt.State().Model; model != nil && model.Provider+"/"+model.ID == s.Spec {
+				items[i].current = true
+				cur = i
+			}
+		}
+	}
+	m.cmdMenu = false
+	m.modelItems = items
+	m.modelCursor = cur
+	m.modelPicker = true
+	return true
+}
+
+// applyModelPicker switches to the highlighted model.
+func (m *model) applyModelPicker() {
+	m.modelPicker = false
+	if m.modelCursor < 0 || m.modelCursor >= len(m.modelItems) {
+		return
+	}
+	selected := m.modelItems[m.modelCursor]
+	if err := m.sess.SwitchModel(selected.spec); err != nil {
+		m.status = "✗ " + err.Error()
+		return
+	}
+	m.status = "✓ 已切换模型 " + selected.spec
+}
+
+// loadThinkingPicker (re)populates the /thinking picker; the cursor starts on
+// the active level.
+func (m *model) loadThinkingPicker() {
+	m.cmdMenu = false
+	m.thinkingItems = m.thinkingLevelsFor()
+	cur := 0
+	for i, it := range m.thinkingItems {
+		if it.current {
+			cur = i
+			break
+		}
+	}
+	m.thinkingCursor = cur
+	m.thinkingPicker = true
+}
+
+// applyThinkingPicker applies the highlighted reasoning level.
+func (m *model) applyThinkingPicker() {
+	m.thinkingPicker = false
+	if m.thinkingCursor < 0 || m.thinkingCursor >= len(m.thinkingItems) {
+		return
+	}
+	selected := m.thinkingItems[m.thinkingCursor]
+	if err := m.sess.SetThinkingLevel(selected.level); err != nil {
+		m.status = "✗ " + err.Error()
+		return
+	}
+	m.status = "✓ 思考级别：" + selected.label
+}
+
+// thinkingLevelLabel 思考档位中文标签（与 Web 端 thinkingLabel 同口径）
+func thinkingLevelLabel(level string) string {
+	switch level {
+	case "off":
+		return "关"
+	case "minimal":
+		return "极低"
+	case "low":
+		return "低"
+	case "medium":
+		return "中"
+	case "high":
+		return "高"
+	case "xhigh", "max":
+		return "最高"
+	}
+	return level
+}
+
+// thinkingLevelsFor 当前模型可用档位（声明优先，未声明兜底 low/medium/high/xhigh）；
+// 关固定首位，与 Web 端思考菜单同口径
+func (m *model) thinkingLevelsFor() []pickLevel {
+	levels := []string{"low", "medium", "high", "xhigh"}
+	if rt := m.sess.AgentRuntime(); rt != nil {
+		if model := rt.State().Model; model != nil {
+			if declared := harness.DeclaredThinkingLevels(model); len(declared) > 0 {
+				levels = declared
+			}
+		}
+	}
+	cur := ""
+	if rt := m.sess.AgentRuntime(); rt != nil {
+		cur = strings.ToLower(rt.State().ThinkingLevel)
+	}
+	out := []pickLevel{{level: "off", label: "关", current: cur == "off"}}
+	for _, l := range levels {
+		if l == "off" {
+			continue
+		}
+		out = append(out, pickLevel{level: l, label: thinkingLevelLabel(l), current: l == cur})
+	}
+	return out
 }
 
 // showMesh renders the mesh network state (this node, connected peers,
@@ -1329,6 +1541,10 @@ func (m *model) handleMouse(msg tea.MouseMsg) {
 		switch {
 		case m.cmdMenu && len(m.cmdItems) > 0:
 			overlayLines = len(m.cmdItems) + 1
+		case m.modelPicker && len(m.modelItems) > 0:
+			overlayLines = len(m.modelItems) + 1
+		case m.thinkingPicker && len(m.thinkingItems) > 0:
+			overlayLines = len(m.thinkingItems) + 1
 		case m.sessPicker && len(m.sessItems) > 0:
 			overlayLines = len(m.sessItems) + 1
 		case m.showStats && m.statsText != "":
@@ -1473,6 +1689,12 @@ func (m *model) View() tea.View {
 	case m.cmdMenu && len(m.cmdItems) > 0:
 		overlayLines = len(m.cmdItems) + 1
 		overlayView = renderCommandMenu(m.cmdItems, m.cmdCursor)
+	case m.modelPicker && len(m.modelItems) > 0:
+		overlayLines = len(m.modelItems) + 1
+		overlayView = renderModelPicker(m.modelItems, m.modelCursor)
+	case m.thinkingPicker && len(m.thinkingItems) > 0:
+		overlayLines = len(m.thinkingItems) + 1
+		overlayView = renderThinkingPicker(m.thinkingItems, m.thinkingCursor)
 	case m.sessPicker && len(m.sessItems) > 0:
 		overlayLines = len(m.sessItems) + 1
 		overlayView = renderSessionPicker(m.sessItems, m.sessCursor, m.pendingDelete)
@@ -2231,6 +2453,47 @@ func renderSessionPicker(items []sessItem, cursor int, pendingDelete string) str
 			label = "[再按 d 确认删除] " + label
 		}
 		out.WriteString(marker + label + "\n")
+	}
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// renderModelPicker renders the /model picker above the input.
+func renderModelPicker(items []pickModel, cursor int) string {
+	var out strings.Builder
+	out.WriteString("模型（Enter 切换 / Esc 关闭）:\n")
+	for i, item := range items {
+		marker := "  "
+		if i == cursor {
+			marker = "❯ "
+		}
+		line := item.spec
+		if item.name != "" && item.name != item.spec {
+			line += "  " + item.name
+		}
+		if item.current {
+			line += "  （当前）"
+		} else if !item.available {
+			line += "  （不可用：缺密钥）"
+		}
+		out.WriteString(marker + line + "\n")
+	}
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// renderThinkingPicker renders the /thinking picker above the input.
+func renderThinkingPicker(items []pickLevel, cursor int) string {
+	var out strings.Builder
+	out.WriteString("思考级别（Enter 应用 / Esc 关闭）:\n")
+	for i, item := range items {
+		marker := "  "
+		if i == cursor {
+			marker = "❯ "
+		}
+		line := item.label + " (" + item.level + ")"
+		if item.current {
+			line += "  （当前）"
+		}
+		out.WriteString(marker + line + "\n")
 	}
 	return strings.TrimSuffix(out.String(), "\n")
 }

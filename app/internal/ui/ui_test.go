@@ -365,10 +365,14 @@ func TestHandleEvents(t *testing.T) {
 }
 
 type agentSessionStub struct {
-	messages []*ai.Message
-	sessions []session.SessionSummary
-	cwd      string
-	deleted  []string
+	messages    []*ai.Message
+	sessions    []session.SessionSummary
+	cwd         string
+	deleted     []string
+	models      []harness.ModelSummary
+	agentModel  *ai.Model
+	switched    string
+	thinkingSet string
 }
 
 func (s *agentSessionStub) CurrentMessages() []*ai.Message { return s.messages }
@@ -378,9 +382,14 @@ func (s *agentSessionStub) Subscribe(l harness.SessionListener, kind harness.Con
 func (s *agentSessionStub) Prompt(text string) error      { return nil }
 func (s *agentSessionStub) Abort()                        {}
 func (s *agentSessionStub) Compact() error                { return nil }
-func (s *agentSessionStub) SwitchModel(spec string) error { return nil }
-func (s *agentSessionStub) NewSession() error             { return nil }
-func (s *agentSessionStub) OpenSession(id string) error   { return nil }
+func (s *agentSessionStub) SwitchModel(spec string) error { s.switched = spec; return nil }
+func (s *agentSessionStub) SetThinkingLevel(level string) error {
+	s.thinkingSet = level
+	return nil
+}
+func (s *agentSessionStub) ListModels() []harness.ModelSummary { return s.models }
+func (s *agentSessionStub) NewSession() error                  { return nil }
+func (s *agentSessionStub) OpenSession(id string) error        { return nil }
 func (s *agentSessionStub) DeleteSession(id string) error {
 	s.deleted = append(s.deleted, id)
 	return nil
@@ -405,7 +414,11 @@ func (s *agentSessionStub) CostPolicyFor(provider, model string) harness.CostPol
 }
 func (s *agentSessionStub) ReloadConfig() error { return nil }
 func (s *agentSessionStub) AgentRuntime() *agent.Agent {
-	return agent.NewAgent(agent.AgentOptions{Model: &ai.Model{ID: "stub", Provider: "stub"}})
+	model := s.agentModel
+	if model == nil {
+		model = &ai.Model{ID: "stub", Provider: "stub"}
+	}
+	return agent.NewAgent(agent.AgentOptions{Model: model})
 }
 func (s *agentSessionStub) AnswerQuestion(id, text string) bool { return true }
 
@@ -571,7 +584,9 @@ func TestFooterKeepsError(t *testing.T) {
 }
 
 // fakeSession implements sessionLike for tests that call submit.
-type fakeSession struct{}
+type fakeSession struct {
+	thinkingLevel string
+}
 
 func (f *fakeSession) CurrentMessages() []*ai.Message { return nil }
 func (f *fakeSession) Subscribe(l harness.SessionListener, kind harness.ConsumerKind) (func(), func(harness.ConsumerKind)) {
@@ -581,6 +596,8 @@ func (f *fakeSession) Prompt(text string) error                        { return 
 func (f *fakeSession) Abort()                                          {}
 func (f *fakeSession) Compact() error                                  { return nil }
 func (f *fakeSession) SwitchModel(spec string) error                   { return nil }
+func (f *fakeSession) SetThinkingLevel(level string) error             { f.thinkingLevel = level; return nil }
+func (f *fakeSession) ListModels() []harness.ModelSummary              { return nil }
 func (f *fakeSession) NewSession() error                               { return nil }
 func (f *fakeSession) OpenSession(id string) error                     { return nil }
 func (f *fakeSession) DeleteSession(id string) error                   { return nil }
@@ -921,14 +938,22 @@ func TestCommandTabCompletion(t *testing.T) {
 	}
 
 	// Argument commands complete with a trailing space and close the menu.
-	m.input.SetValue("/mo")
+	m.input.SetValue("/o")
 	m.updateCommandMenu()
 	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if m.input.Value() != "/model " {
+	if m.input.Value() != "/open " {
 		t.Fatalf("needsArgs completion = %q", m.input.Value())
 	}
 	if m.cmdMenu {
 		t.Fatal("menu should close after completing an argument command")
+	}
+	// /model has become a plain command (Enter opens the picker); Tab keeps
+	// the menu open like /compact.
+	m.input.SetValue("/mo")
+	m.updateCommandMenu()
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if m.input.Value() != "/model" || !m.cmdMenu {
+		t.Fatalf("plain completion = %q menu=%v", m.input.Value(), m.cmdMenu)
 	}
 }
 
@@ -968,6 +993,119 @@ func TestSessionPickerDelete(t *testing.T) {
 	}
 	if m.pendingDelete != "" {
 		t.Fatalf("pendingDelete should reset: %q", m.pendingDelete)
+	}
+}
+
+func TestModelPickerFlow(t *testing.T) {
+	stub := &agentSessionStub{
+		cwd: "/tmp",
+		models: []harness.ModelSummary{
+			{Spec: "deepseek/deepseek-v4", Name: "deepseek", Available: true},
+			{Spec: "hy4/hy4-v4-pro", Name: "hy4 pro", Available: true},
+		},
+	}
+	m := &model{expandedThinking: map[string]bool{}, sess: stub, input: newInputBox(), cwd: "/tmp"}
+	m.input.Focus()
+
+	if cmd := m.runSlashCommand("/model"); cmd != nil {
+		t.Fatal("unexpected cmd")
+	}
+	if !m.modelPicker || len(m.modelItems) != 2 {
+		t.Fatalf("picker not open: %v %d", m.modelPicker, len(m.modelItems))
+	}
+	if view := m.View().Content; !strings.Contains(view, "hy4/hy4-v4-pro") {
+		t.Fatalf("view missing model spec:\n%s", view)
+	}
+	// Enter 切换到第一项并关闭选择器。
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if stub.switched != "deepseek/deepseek-v4" {
+		t.Fatalf("switched = %q", stub.switched)
+	}
+	if m.modelPicker {
+		t.Fatal("picker should close after enter")
+	}
+}
+
+func TestModelCommandArgsStillWorks(t *testing.T) {
+	stub := &agentSessionStub{cwd: "/tmp"}
+	m := &model{expandedThinking: map[string]bool{}, sess: stub, input: newInputBox(), cwd: "/tmp"}
+	m.runSlashCommand("/model deepseek/deepseek-v4")
+	if stub.switched != "deepseek/deepseek-v4" {
+		t.Fatalf("switched = %q", stub.switched)
+	}
+	if m.modelPicker {
+		t.Fatal("args path should not open picker")
+	}
+}
+
+func TestThinkingPickerFallbackLevels(t *testing.T) {
+	// AgentRuntime 为 nil（fakeSession）→ 兜底 low/medium/high/xhigh，关固定首位。
+	fake := &fakeSession{}
+	m := &model{expandedThinking: map[string]bool{}, sess: fake, input: newInputBox()}
+	m.runSlashCommand("/thinking")
+	if !m.thinkingPicker || len(m.thinkingItems) != 5 {
+		t.Fatalf("picker: %v %d", m.thinkingPicker, len(m.thinkingItems))
+	}
+	if m.thinkingItems[0].level != "off" || m.thinkingItems[0].label != "关" {
+		t.Fatalf("first item = %+v", m.thinkingItems[0])
+	}
+	for i, lv := range []string{"low", "medium", "high", "xhigh"} {
+		if m.thinkingItems[i+1].level != lv || m.thinkingItems[i+1].label != thinkingLevelLabel(lv) {
+			t.Fatalf("item %d = %+v", i+1, m.thinkingItems[i+1])
+		}
+	}
+	// 下移三次到 high，Enter 应用。
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if fake.thinkingLevel != "high" {
+		t.Fatalf("thinkingLevel = %q", fake.thinkingLevel)
+	}
+	if !strings.Contains(m.status, "思考级别") {
+		t.Fatalf("status = %q", m.status)
+	}
+}
+
+func TestThinkingPickerDeclaredLevels(t *testing.T) {
+	// 模型声明 ThinkingLevelMap → 按声明顺序（minimal 在前），off 仍固定首位。
+	stub := &agentSessionStub{
+		agentModel: &ai.Model{ID: "m", Provider: "p", ThinkingLevelMap: map[string]any{
+			"high": map[string]any{}, "minimal": map[string]any{}, "xhigh": map[string]any{},
+		}},
+	}
+	m := &model{expandedThinking: map[string]bool{}, sess: stub, input: newInputBox()}
+	m.runSlashCommand("/thinking")
+	if !m.thinkingPicker {
+		t.Fatal("picker not open")
+	}
+	want := []string{"off", "minimal", "high", "xhigh"}
+	if len(m.thinkingItems) != len(want) {
+		t.Fatalf("items = %d", len(m.thinkingItems))
+	}
+	for i, lv := range want {
+		if m.thinkingItems[i].level != lv {
+			t.Fatalf("item %d = %q want %q", i, m.thinkingItems[i].level, lv)
+		}
+	}
+	// Esc 关闭。
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if m.thinkingPicker {
+		t.Fatal("esc did not close picker")
+	}
+}
+
+func TestThinkingCommandArgs(t *testing.T) {
+	stub := &agentSessionStub{cwd: "/tmp"}
+	m := &model{expandedThinking: map[string]bool{}, sess: stub, input: newInputBox(), cwd: "/tmp"}
+	m.runSlashCommand("/thinking medium")
+	if stub.thinkingSet != "medium" || strings.Contains(m.status, "✗") {
+		t.Fatalf("set=%q status=%q", stub.thinkingSet, m.status)
+	}
+	stub.thinkingSet = ""
+	m.runSlashCommand("/thinking bogus")
+	if stub.thinkingSet != "" || !strings.Contains(m.status, "bogus") {
+		t.Fatalf("invalid level: set=%q status=%q", stub.thinkingSet, m.status)
 	}
 }
 
@@ -1021,7 +1159,7 @@ func TestStatsCommandAdvisorUsage(t *testing.T) {
 	if cmd := m.runSlashCommand("/stats"); cmd != nil {
 		t.Fatal("unexpected cmd")
 	}
-	for _, want := range []string{"✧ 顾问（独立统计，不与主模型混算）", "咨询次数: 2（失败 1）", "缓存", "9.6k", "13s"} {
+	for _, want := range []string{"✧ 顾问（独立统计，不与主模型混算）", "咨询次数", "2（失败 1）", "缓存", "9.6k", "13s"} {
 		if !strings.Contains(m.statsText, want) {
 			t.Errorf("stats missing %q:\n%s", want, m.statsText)
 		}
